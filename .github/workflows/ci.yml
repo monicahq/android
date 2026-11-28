@@ -213,6 +213,7 @@ jobs:
 
       - name: Authenticate to SonarQube Cloud
         if: env.ANALYSE == 'true'
+        id: auth
         uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
 
       # The scanner needs compiled classes; the tests already ran in the Unit tests job. On pull
@@ -221,3 +222,10 @@ jobs:
       - name: Analyse
         if: env.ANALYSE == 'true'
         run: ./gradlew compileDebugUnitTestKotlin sonar ${{ github.event_name == 'pull_request' && '-Dsonar.qualitygate.wait=true' || '' }}
+        env:
+          SONAR_SCANNER_JSON_PARAMS: >-
+            {
+              "sonar.organization": "${{ steps.auth.outputs.organization }}",
+              "sonar.projectKey": "${{ steps.auth.outputs.project-key }}"
+            }
+
