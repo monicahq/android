@@ -132,8 +132,6 @@ kover {
 // from the Unit tests job; the token comes from the job's OIDC exchange, never from this file.
 sonar {
     properties {
-        property("sonar.organization", "monicahq")
-        property("sonar.projectKey", "monicahq_android")
         property(
             "sonar.coverage.jacoco.xmlReportPaths",
             layout.buildDirectory
