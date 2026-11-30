@@ -24,10 +24,16 @@ class OfflineDatabaseTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val directory = File(context.noBackupFilesDir, "offline-test-${UUID.randomUUID()}")
     private val cipher = KeystoreTokenCipher("monica_offline_test")
-    private val copy = RoomOfflineCopy(context, directory, cipher, Dispatchers.IO)
+    private val now = 1_800_000_000_000L
+
+    /** The phone's clock as the copy sees it: set by each test, never the device's real time. */
+    private var time = now
+
+    private fun newCopy() = RoomOfflineCopy(context, directory, cipher, Dispatchers.IO, clock = { time })
+
+    private val copy = newCopy()
 
     private val jane = Owner("https://monica.test", "7")
-    private val now = 1_800_000_000_000L
 
     private val personal =
         Vault("v1", "Personal secret name", "A very private description", VaultColour.Blue, isDefault = true, contactCount = 3)
@@ -137,7 +143,7 @@ class OfflineDatabaseTest {
             // The Keystore lost the key (phone reset, security change): the files stay, unreadable.
             cipher.destroyKey()
 
-            val restarted = RoomOfflineCopy(context, directory, cipher, Dispatchers.IO)
+            val restarted = newCopy()
             restarted.openOrErase(jane, now)
 
             assertNull(restarted.vaults.all())
@@ -151,7 +157,8 @@ class OfflineDatabaseTest {
             copy.vaults.replaceAll(jane, listOf(personal), now)
             copy.close()
 
-            val restarted = RoomOfflineCopy(context, directory, cipher, Dispatchers.IO)
+            time = now + RoomOfflineCopy.MAX_AGE
+            val restarted = newCopy()
             restarted.openOrErase(jane, now + RoomOfflineCopy.MAX_AGE)
 
             assertEquals(listOf(personal), restarted.vaults.all()?.value)
@@ -166,11 +173,13 @@ class OfflineDatabaseTest {
                 jane to now + RoomOfflineCopy.MAX_AGE + 1,
                 jane to now - 1,
             )) {
+                time = now
                 copy.openOrErase(jane, now)
                 copy.vaults.replaceAll(jane, listOf(personal), now)
                 copy.close()
 
-                val restarted = RoomOfflineCopy(context, directory, cipher, Dispatchers.IO)
+                time = at
+                val restarted = newCopy()
                 restarted.openOrErase(owner, at)
 
                 assertNull("$owner at $at", restarted.vaults.all())
@@ -199,12 +208,14 @@ class OfflineDatabaseTest {
             copy.vaults.replaceAll(jane, listOf(personal), now)
             copy.close()
             // Opened ten days later (still fresh), then the clock is set back five days.
-            RoomOfflineCopy(context, directory, cipher, Dispatchers.IO).apply {
+            time = now + tenDays
+            newCopy().apply {
                 openOrErase(jane, now + tenDays)
                 close()
             }
 
-            val restarted = RoomOfflineCopy(context, directory, cipher, Dispatchers.IO)
+            time = now + tenDays / 2
+            val restarted = newCopy()
             restarted.openOrErase(jane, now + tenDays / 2)
 
             assertNull(restarted.vaults.all())
@@ -214,14 +225,12 @@ class OfflineDatabaseTest {
     @Test
     fun aCopyLeftOpenPast30DaysIsErasedOnTheNextRead() =
         runBlocking {
-            var clock = now
-            val open = RoomOfflineCopy(context, directory, cipher, Dispatchers.IO, clock = { clock })
-            open.openOrErase(jane, now)
-            open.vaults.replaceAll(jane, listOf(personal), now)
+            copy.openOrErase(jane, now)
+            copy.vaults.replaceAll(jane, listOf(personal), now)
 
-            clock = now + RoomOfflineCopy.MAX_AGE + 1
+            time = now + RoomOfflineCopy.MAX_AGE + 1
 
-            assertNull(open.vaults.all())
+            assertNull(copy.vaults.all())
             assertFalse(directory.exists())
         }
 }
