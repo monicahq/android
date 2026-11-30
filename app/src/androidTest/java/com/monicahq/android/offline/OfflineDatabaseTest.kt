@@ -35,11 +35,10 @@ class OfflineDatabaseTest {
     private val work = Vault("v3", "Work", null, VaultColour.Amber, isDefault = false, contactCount = 0)
 
     @After
-    fun tearDown() =
-        runBlocking {
-            copy.erase()
-            directory.deleteRecursively()
-        }
+    fun tearDown() {
+        runBlocking { copy.erase() }
+        directory.deleteRecursively()
+    }
 
     private fun databaseFile() = File(directory, RoomOfflineCopy.DATABASE_FILE)
 

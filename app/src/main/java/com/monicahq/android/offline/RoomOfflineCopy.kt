@@ -219,10 +219,11 @@ class RoomOfflineCopy(
     private fun openExistingLocked(): OfflineDatabase? {
         var opened: OfflineDatabase? = null
         return runCatching {
-            opened = build(passphrase.read())
+            val candidate = build(passphrase.read())
+            opened = candidate
             // Opening for real checks the key: a wrong or lost key throws here.
-            opened?.openHelper?.writableDatabase
-            opened
+            candidate.openHelper.writableDatabase
+            candidate
         }.getOrElse {
             opened?.close()
             null
