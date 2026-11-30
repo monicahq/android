@@ -69,7 +69,8 @@ class SessionLifecycleEndToEndTest {
         monica.close()
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            composeRule.waitForText("Can't reach this instance", substring = true)
+            // The vaults read at sign-in stay on screen from the copy kept on the phone.
+            composeRule.waitForText("Not up to date", substring = true)
             composeRule.onNodeWithText("All your vaults").assertExists()
         }
     }
