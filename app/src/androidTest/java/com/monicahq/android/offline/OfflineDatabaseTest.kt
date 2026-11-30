@@ -1,9 +1,12 @@
 package com.monicahq.android.offline
 
 import android.content.Context
+import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.monicahq.android.auth.KeystoreTokenCipher
+import com.monicahq.android.vault.Face
 import com.monicahq.android.vault.Vault
 import com.monicahq.android.vault.VaultColour
 import kotlinx.coroutines.Dispatchers
@@ -233,4 +236,74 @@ class OfflineDatabaseTest {
             assertNull(copy.vaults.all())
             assertFalse(directory.exists())
         }
+
+    // Card details (specs/005-vaults-list-details)
+
+    private val detailed =
+        personal.copy(
+            lastVisitedAt = now - 3_600_000L,
+            faces =
+                listOf(
+                    Face("c1", "Pam Beesly", "https://monica.test/api/v1/vaults/v1/contacts/c1/avatar"),
+                    Face("c2", "Dwight Schrute"),
+                ),
+            upcomingReminderCount = 2,
+        )
+
+    @Test
+    fun theCardDetailsReadBackWithoutAnyPhotoAddress() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+
+            copy.vaults.replaceAll(jane, listOf(detailed), now)
+
+            val kept =
+                copy.vaults
+                    .all()
+                    ?.value
+                    ?.single()
+            assertEquals(detailed.copy(faces = listOf(Face("c1", "Pam Beesly"), Face("c2", "Dwight Schrute"))), kept)
+            assertEquals(kept, copy.vaults.one("v1")?.value)
+        }
+
+    @Test
+    fun noFacesAndEmptyFacesStayApart() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+
+            copy.vaults.replaceAll(jane, listOf(personal, family.copy(faces = emptyList(), upcomingReminderCount = 0)), now)
+
+            val (older, empty) = checkNotNull(copy.vaults.all()).value
+            assertNull(older.faces)
+            assertNull(older.upcomingReminderCount)
+            assertEquals(emptyList<Face>(), empty.faces)
+            assertEquals(0, empty.upcomingReminderCount)
+        }
+
+    @Test
+    fun aVersionOneCopyMigratesAndReadsBackWithoutDetails() {
+        val name = "migration-test-${UUID.randomUUID()}"
+        val helper =
+            MigrationTestHelper(
+                InstrumentationRegistry.getInstrumentation(),
+                OfflineDatabase::class.java,
+            )
+        helper.createDatabase(name, 1).use { db ->
+            db.execSQL(
+                "INSERT INTO vaults (local_id, server_id, sync_state, server_updated_at, synced_at, name, description, colour, " +
+                    "is_default, contact_count, position) VALUES ('v1', 'v1', 'synced', NULL, 1, 'Personal', NULL, '#3f5fd0', 1, 3, 0)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(name, 2, true).use { db ->
+            db.query("SELECT name, last_visited_at, upcoming_reminder_count, faces FROM vaults").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals("Personal", row.getString(0))
+                assertTrue(row.isNull(1))
+                assertTrue(row.isNull(2))
+                assertTrue(row.isNull(3))
+            }
+        }
+        context.deleteDatabase(name)
+    }
 }

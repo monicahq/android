@@ -4,6 +4,7 @@ import com.monicahq.android.FakeMonica
 import com.monicahq.android.MainDispatcherRule
 import com.monicahq.android.TestGraph
 import com.monicahq.android.auth.AuthError
+import com.monicahq.android.contact.Avatar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -30,7 +31,7 @@ class VaultsViewModelTest {
 
     private suspend fun viewModel(): VaultsViewModel {
         graph.signIn(monica)
-        return VaultsViewModel(graph.vaultRepository)
+        return VaultsViewModel(graph.vaultRepository, graph.avatarRepository)
     }
 
     private suspend fun VaultsViewModel.awaitState(predicate: (VaultsUiState) -> Boolean): VaultsUiState =
@@ -228,7 +229,7 @@ class VaultsViewModelTest {
             }
 
             // A new screen, as after the app restarts.
-            val reopened = VaultsViewModel(graph.vaultRepository)
+            val reopened = VaultsViewModel(graph.vaultRepository, graph.avatarRepository)
             val states = mutableListOf<VaultsUiState>()
             val collecting = launch(mainDispatcherRule.dispatcher) { reopened.uiState.collect { states += it } }
             reopened.onShown()
@@ -250,7 +251,7 @@ class VaultsViewModelTest {
             viewModel.awaitState { it.content is VaultsContent.Loaded }
             failNextLoads()
 
-            val reopened = VaultsViewModel(graph.vaultRepository)
+            val reopened = VaultsViewModel(graph.vaultRepository, graph.avatarRepository)
             reopened.onShown()
             val stale = reopened.awaitState { it.staleSince != null }
 
@@ -288,5 +289,120 @@ class VaultsViewModelTest {
             val failed = viewModel.awaitState { !it.refreshing && it.refreshError != null }
 
             assertEquals(graph.now, failed.staleSince)
+        }
+
+    private fun withFaces(vararg faces: FakeMonica.Face) {
+        monica.vaults += FakeMonica.Vault(id = "vault-1", name = "Personal", contactCount = faces.size, faces = faces.toList())
+    }
+
+    private fun photoRequests() = monica.requests.count { it.url.encodedPath.endsWith("/avatar") }
+
+    @Test
+    fun `the photos of the faces arrive after the list`() =
+        runTest {
+            withFaces(
+                FakeMonica.Face("c1", "Pam Beesly", avatarUrl = monica.avatarUrl("vault-1", "c1")),
+                FakeMonica.Face("c2", "Dwight Schrute", avatarUrl = monica.avatarUrl("vault-1", "c2")),
+            )
+            monica.avatars["c1"] = byteArrayOf(1)
+            monica.avatars["c2"] = byteArrayOf(2)
+            val viewModel = viewModel()
+
+            viewModel.onShown()
+            val shown = viewModel.awaitState { it.avatars.size == 2 }
+
+            assertEquals(
+                mapOf(
+                    monica.avatarUrl("vault-1", "c1") to Avatar(byteArrayOf(1)),
+                    monica.avatarUrl("vault-1", "c2") to Avatar(byteArrayOf(2)),
+                ),
+                shown.avatars,
+            )
+        }
+
+    @Test
+    fun `a face without a photo is not asked for`() =
+        runTest {
+            withFaces(FakeMonica.Face("c1", "Pam Beesly"))
+            val viewModel = viewModel()
+
+            viewModel.onShown()
+            viewModel.awaitState { it.content is VaultsContent.Loaded }
+            viewModel.refresh()
+            viewModel.awaitState { !it.refreshing }
+
+            assertEquals(0, photoRequests())
+            assertTrue(
+                viewModel.uiState.value.avatars
+                    .isEmpty(),
+            )
+        }
+
+    @Test
+    fun `a photo that cannot be fetched is left out, and asked again with the next list`() =
+        runTest {
+            val url = monica.avatarUrl("vault-1", "c1")
+            withFaces(FakeMonica.Face("c1", "Pam Beesly", avatarUrl = url))
+            val viewModel = viewModel()
+            viewModel.onShown()
+            viewModel.awaitState { it.content is VaultsContent.Loaded }
+            withContext(Dispatchers.Default) { withTimeout(5_000) { while (photoRequests() < 1) Thread.sleep(10) } }
+            assertTrue(
+                viewModel.uiState.value.avatars
+                    .isEmpty(),
+            )
+
+            monica.avatars["c1"] = byteArrayOf(1)
+            // The failed fetch may still be finishing: a list shown meanwhile leaves it be, a later one asks again.
+            withContext(Dispatchers.Default) {
+                withTimeout(5_000) {
+                    while (viewModel.uiState.value.avatars
+                            .isEmpty()
+                    ) {
+                        viewModel.refresh()
+                        viewModel.uiState.first { !it.refreshing }
+                        Thread.sleep(20)
+                    }
+                }
+            }
+
+            assertEquals(Avatar(byteArrayOf(1)), viewModel.uiState.value.avatars[url])
+        }
+
+    @Test
+    fun `a photo already shown is not asked again with the next list`() =
+        runTest {
+            withFaces(FakeMonica.Face("c1", "Pam Beesly", avatarUrl = monica.avatarUrl("vault-1", "c1")))
+            monica.avatars["c1"] = byteArrayOf(1)
+            val viewModel = viewModel()
+            viewModel.onShown()
+            viewModel.awaitState { it.avatars.isNotEmpty() }
+            // Past the memory's hour: only the screen's own state can spare the request.
+            graph.now += 2 * 3_600_000L
+
+            viewModel.refresh()
+            viewModel.awaitState { !it.refreshing }
+
+            assertEquals(1, photoRequests())
+        }
+
+    @Test
+    fun `offline, the faces of the copy ask for no photo`() =
+        runTest {
+            withFaces(FakeMonica.Face("c1", "Pam Beesly", avatarUrl = monica.avatarUrl("vault-1", "c1")))
+            monica.avatars["c1"] = byteArrayOf(1)
+            val viewModel = viewModel()
+            viewModel.onShown()
+            viewModel.awaitState { it.avatars.isNotEmpty() }
+            failNextLoads()
+            monica.requests.clear()
+
+            val reopened = VaultsViewModel(graph.vaultRepository, graph.avatarRepository)
+            reopened.onShown()
+            val stale = reopened.awaitState { it.staleSince != null }
+
+            assertEquals(listOf(Face("c1", "Pam Beesly", avatarUrl = null)), (stale.content as VaultsContent.Loaded).vaults.single().faces)
+            assertTrue(stale.avatars.isEmpty())
+            assertEquals(0, photoRequests())
         }
 }

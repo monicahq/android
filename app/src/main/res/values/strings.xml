@@ -67,6 +67,23 @@
         <item quantity="one">%d contact</item>
         <item quantity="other">%d contacts</item>
     </plurals>
+    <!-- On a vault card, under its name. %1$s is a relative time, already in the person's language: "3 days ago", "now" -->
+    <string name="vault_opened">Opened %1$s</string>
+    <string name="vault_not_opened">Not opened yet</string>
+    <!-- On a vault card, in place of the faces of its contacts, when it holds nobody -->
+    <string name="vault_nobody_yet">Nobody in it yet</string>
+    <!-- After the four faces on a vault card: the contacts not shown -->
+    <plurals name="vault_more_faces">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">and %d more</item>
+    </plurals>
+    <!-- Caption under a number on a vault card: reminders to answer before the month is out, overdue ones included -->
+    <string name="vault_dates_this_month">Dates this month</string>
+    <!-- Read by TalkBack on a vault card, in place of the number and its caption -->
+    <plurals name="vault_dates_this_month_spoken">
+        <item quantity="one">%d date this month</item>
+        <item quantity="other">%d dates this month</item>
+    </plurals>
     <string name="vault_not_found">This vault no longer exists.</string>
     <string name="vault_back_to_list">Back to your vaults</string>
     <string name="navigate_back">Back</string>

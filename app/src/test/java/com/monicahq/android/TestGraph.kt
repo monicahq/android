@@ -9,6 +9,7 @@ import com.monicahq.android.auth.SignInIntent
 import com.monicahq.android.auth.SignInManager
 import com.monicahq.android.auth.StartResult
 import com.monicahq.android.auth.TokenEndpointClient
+import com.monicahq.android.contact.AvatarRepository
 import com.monicahq.android.instance.FakePreferencesDataStore
 import com.monicahq.android.instance.InstanceChecker
 import com.monicahq.android.instance.InstanceRepository
@@ -33,6 +34,7 @@ class TestGraph {
     val signInManager = SignInManager(store, checker, tokenClient, sessionManager, deviceName = "Test phone", clock = { now })
     val instanceRepository = InstanceRepository(FakePreferencesDataStore())
     val vaultRepository = VaultRepository(sessionManager, offlineCopy, clock = { now })
+    val avatarRepository = AvatarRepository(sessionManager, clock = { now })
 
     /** Starts a sign-in on [monica] and returns the authorization address the browser would open. */
     suspend fun startSignIn(

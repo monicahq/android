@@ -93,6 +93,10 @@ dependencies {
     testImplementation(libs.okhttp.tls)
 
     androidTestImplementation(libs.androidx.junit)
+    // AndroidJUnitRunner (testInstrumentationRunner); Espresso used to bring it in.
+    androidTestImplementation(libs.androidx.test.runner)
+    // MigrationTestHelper for the offline copy's schema versions (docs/testing.md).
+    androidTestImplementation(libs.androidx.room.testing)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

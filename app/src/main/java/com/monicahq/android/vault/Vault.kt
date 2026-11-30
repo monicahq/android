@@ -17,6 +17,36 @@ data class Vault(
     val contactCount: Int,
     /** When the instance last changed it (seconds since 1970), kept by the offline copy. */
     val serverUpdatedAt: Long? = null,
+    /** When it was last opened on the web (milliseconds). Null when never, or when the instance does not say. */
+    val lastVisitedAt: Long? = null,
+    /**
+     * Up to four of its newest listed contacts, in the instance's order. Null when the instance does
+     * not return them (older than Monica PR #8062): the card then shows none of the new details.
+     */
+    val faces: List<Face>? = null,
+    /** Dates awaiting an answer before the end of the month, overdue included. Null when not said. */
+    val upcomingReminderCount: Int? = null,
+) {
+    /** The instance returns the card's details: when it was opened, its faces and its dates. */
+    val hasCardDetails: Boolean get() = faces != null
+
+    /** How many contacts the faces leave out ("and 2 more"), as the web counts them. */
+    val moreFaces: Int get() = (contactCount - FACES_SHOWN).coerceAtLeast(0)
+
+    companion object {
+        /** The most faces a card shows, as the web (`Vault::FACES_SHOWN`). */
+        const val FACES_SHOWN = 4
+    }
+}
+
+/** One recent contact of a vault, shown on its card. */
+data class Face(
+    /** The contact's UUID. */
+    val id: String,
+    /** The name as the instance displays it; its initials stand in for a missing photo. */
+    val name: String,
+    /** The address of its small photo, answering only to the session. Null without one, and always in the offline copy. */
+    val avatarUrl: String? = null,
 )
 
 /**

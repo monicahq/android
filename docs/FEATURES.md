@@ -26,3 +26,9 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Vaults: The list appears at once when the app opens, then updates from the instance.
 * Vaults: A line says when what is shown is not up to date, and since when.
 * Privacy: The copy kept on the phone is encrypted, never backed up, and erased at sign-out, instance switch, session end, or after 30 days without reaching the instance.
+* Vaults: The list follows the web's order, the vault opened last coming first.
+* Vaults: Each card says when the vault was last opened.
+* Vaults: Each card shows the faces of up to four recent contacts, with their photo or initials, and how many more there are.
+* Vaults: Each card counts the dates of the vault this month, overdue ones included.
+* Vaults: Without a connection, the cards keep their details and show initials instead of photos.
+* Privacy: Contacts' photos are never stored on the phone.

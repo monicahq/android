@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.monicahq.android.auth.TokenCipher
+import com.monicahq.android.vault.Face
 import com.monicahq.android.vault.Vault
 import com.monicahq.android.vault.VaultColour
 import kotlinx.coroutines.CancellationException
@@ -11,6 +12,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -289,6 +292,10 @@ private fun Vault.toEntity(
     isDefault = isDefault,
     contactCount = contactCount,
     position = position,
+    lastVisitedAt = lastVisitedAt,
+    upcomingReminderCount = upcomingReminderCount,
+    // The photo address is left out: no photo is ever kept or asked for from the copy.
+    faces = faces?.let { faces -> facesJson.encodeToString(faces.map { KeptFace(it.id, it.name) }) },
 )
 
 private fun VaultEntity.toVault() =
@@ -300,4 +307,20 @@ private fun VaultEntity.toVault() =
         isDefault = isDefault,
         contactCount = contactCount,
         serverUpdatedAt = serverUpdatedAt,
+        lastVisitedAt = lastVisitedAt,
+        // Unreadable faces are no faces: the card shows what it showed before them.
+        faces =
+            faces?.let { json ->
+                runCatching { facesJson.decodeFromString<List<KeptFace>>(json).map { Face(it.id, it.name) } }.getOrNull()
+            },
+        upcomingReminderCount = upcomingReminderCount,
     )
+
+/** A face as the copy keeps it. */
+@Serializable
+private data class KeptFace(
+    val id: String,
+    val name: String,
+)
+
+private val facesJson = Json { ignoreUnknownKeys = true }

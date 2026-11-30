@@ -32,8 +32,12 @@ object HttpClients {
 /** A finished exchange: the status code and the whole body, already read. */
 class HttpAnswer(
     val code: Int,
-    val body: String,
-)
+    /** As received: a photo is bytes, not text. */
+    val bytes: ByteArray,
+) {
+    /** The body as text; every JSON answer is UTF-8. */
+    val body: String by lazy { bytes.decodeToString() }
+}
 
 /**
  * Runs the call on OkHttp's threads and reads the whole body there, so no network work ever runs
@@ -50,7 +54,7 @@ suspend fun Call.fetch(): HttpAnswer =
                     response: Response,
                 ) {
                     try {
-                        val answer = response.use { HttpAnswer(it.code, it.body.string()) }
+                        val answer = response.use { HttpAnswer(it.code, it.body.bytes()) }
                         continuation.resume(answer)
                     } catch (e: IOException) {
                         continuation.resumeWithException(e)
