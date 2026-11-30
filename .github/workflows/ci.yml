@@ -126,6 +126,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Device tests of code with no UI (Keystore, SQLCipher): the app has no UI tests (constitution, principle IV).
       # Compile the app and test APKs before the emulator starts, so the emulator step only installs and runs.
       - name: Build test APKs
         run: ./gradlew assembleDebug assembleDebugAndroidTest

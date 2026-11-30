@@ -22,24 +22,15 @@ is not done, whatever its tests say. The target is WCAG 2.2 AA applied to mobile
 | Gesture alternatives | Swipe, long press and drag actions are also offered as a visible control or as `customActions` in semantics. |
 | Language | Text comes from string resources so TalkBack reads it with the right voice. |
 
-## Automated checks in tests
+## Automated checks
 
-Every screen's UI test runs Android's Accessibility Test Framework (labels, contrast, touch target
-size, traversal order):
+The app has no UI tests (constitution, principle IV), so the automated checks are:
 
-```kotlin
-// import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
-@get:Rule val composeRule = createAndroidComposeRule<ComponentActivity>()
-
-@Test
-fun passesAccessibilityChecks() {
-    composeRule.enableAccessibilityChecks()
-    composeRule.setContent { MonicaTheme { WelcomeScreen(/* ... */) } }
-    composeRule.onRoot().tryPerformAccessibilityChecks()
-}
-```
-
-Run it in light and dark theme (see `WelcomeScreenTest`). Android Lint's accessibility checks also run in CI.
+- **Android Lint**'s accessibility checks, run in CI.
+- **The `accessibility-reviewer` agent**, run on every change to a screen.
+- **[Accessibility Scanner](https://play.google.com/store/apps/details?id=com.google.android.apps.accessibility.auditor)**
+  on an emulator or a device (labels, contrast, touch target size), in light and dark theme, on
+  every screen a change touches.
 
 ## Manual checks before a pull request
 

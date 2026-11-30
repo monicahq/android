@@ -68,17 +68,24 @@ Android developer and keeps it compatible with Jetpack tooling.
 
 Rationale: unit tests are fast and cheap; they are what lets us change code with confidence.
 
-### IV. Tested UI (NON-NEGOTIABLE)
+### IV. Thin, Stateless UI (No UI Tests)
 
-- Every screen MUST have Compose UI tests (`createComposeRule` / `createAndroidComposeRule`)
-  targeting the stateless screen composable, covering each visible state and the main user
-  interactions (clicks, input, navigation callbacks).
-- UI tests find nodes by user-visible text or semantics, not implementation details. `testTag`
-  is allowed only when no accessible alternative exists.
-- Each user journey defined in a spec MUST have at least one end-to-end instrumented test
-  running on the CI emulator.
+- The project has **no Compose UI tests and no end-to-end UI tests**: they run on an emulator, are
+  too slow for the value they bring, and were costing more than they caught. Confidence in a screen
+  comes from unit tests of what drives it.
+- So screens MUST stay thin: a stateless screen composable draws its `UiState` and forwards events.
+  Every decision (what to show, when, which message, what a tap does) lives in the `ViewModel` or in
+  a pure function of its own file, and is unit tested there.
+- Every screen state a spec defines MUST be reachable from a `ViewModel` test that asserts the
+  `UiState` producing it, and every user journey MUST be covered by `ViewModel` and repository tests
+  chaining its steps against the fake instance.
+- Every screen MUST have Compose previews of its states (light and dark), and is checked by hand on
+  an emulator or a device before a pull request (see Principle VII).
+- Instrumented tests in `src/androidTest` are kept only for code that cannot run on the JVM and
+  has no UI (the Android Keystore, SQLCipher, Room). They never drive a screen.
 
-Rationale: users experience the app through the UI; a screen that is not tested is not done.
+Rationale: unit tests run in seconds and test the logic people depend on; slow, flaky UI
+automation was costing more than it caught.
 
 ### V. Native Android Only
 
@@ -126,8 +133,9 @@ project. Every screen a change touches MUST:
 - respect the system setting that removes animations;
 - offer an alternative to any gesture-only action (swipe, long press, drag).
 
-Compose UI tests of a screen MUST run Android's automated accessibility checks, and a pull request
-that changes a screen MUST state how it was checked with TalkBack. See `docs/accessibility.md`.
+A change to a screen MUST be reviewed by the `accessibility-reviewer` agent, checked with
+Accessibility Scanner on an emulator or a device, and the pull request MUST state how it was checked
+with TalkBack. Android Lint's accessibility checks MUST pass. See `docs/accessibility.md`.
 
 Rationale: Monica holds what people know about the people they love. Nobody should be locked out
 of their own memories because of how they use their phone.
@@ -154,7 +162,7 @@ and brings the vault screens in line.
   done in one place and covers every kind of data kept: no feature erases its own copy.
 - Exceptions, which a spec MUST name explicitly when it uses them: searches answered by the server,
   billing, instance administration, and any action that writes.
-- Tests cover, for each such screen, the copy shown offline, the "not up to date" state, the update
+- Unit tests cover, for each such screen, the copy shown offline, the "not up to date" state, the update
   when the instance answers, and the erasure of its data when the session ends.
 
 Rationale: a phone is often without a network, and Monica is where people look up what they know
@@ -178,20 +186,20 @@ never outlives the session that loaded it.
 
 - Every feature follows Spec Kit: `/speckit-specify` → (`/speckit-clarify`) → `/speckit-plan` →
   `/speckit-tasks` → `/speckit-implement`. Specs live in `specs/`.
-- `tasks.md` MUST list unit test and UI test tasks for every user story; a story is not done
-  until its tests pass.
+- `tasks.md` MUST list unit test tasks for every user story, covering each of its screen states
+  and its journey (Principle IV); a story is not done until its tests pass.
 - A screen that shows instance data is not done until it reads offline under Principle VIII, or
   its spec names the exception it falls under.
 - Work happens on branches and lands on `main` only through pull requests. Nothing is ever
   committed or pushed directly to `main`, without exception.
 - CI (`.github/workflows/ci.yml`) MUST be green before merging: Spotless check, Android Lint,
-  unit tests, debug and release builds, instrumented tests on an emulator, and the SonarQube Cloud
+  unit tests, debug and release builds, the instrumented non-UI tests on an emulator, and the SonarQube Cloud
   analysis (job `Analysis`), which fails when the changed code fails the quality gate. The analysis
   is skipped for pull requests that cannot sign in to SonarQube Cloud (forks, Dependabot);
   they stay mergeable and are analysed once on `main`.
 - Coverage gate: Kover (`./gradlew koverVerifyDebug`, run by the CI "Unit tests" job) fails the
   build when non-UI line coverage drops below 80%. Composables, `*Screen.kt` files, previews,
-  `MainActivity` and the theme are excluded: the UI tests cover them.
+  `MainActivity` and the theme are excluded: they hold no logic (Principle IV).
 - Documentation is part of done: public classes and non-obvious functions have KDoc explaining
   *why*, and `README.md` / `docs/` are updated when a feature changes how the app is built,
   configured, or used.
@@ -207,4 +215,4 @@ never outlives the session that loaded it.
 - Versioning follows semantic versioning: MAJOR for removing or redefining a principle, MINOR for
   adding a principle or materially expanding guidance, PATCH for wording and clarifications.
 
-**Version**: 1.5.0 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-11-28
+**Version**: 2.0.0 | **Ratified**: 2026-11-25 | **Last Amended**: 2026-11-30

@@ -123,6 +123,14 @@ with the one class it needs now (docs/architecture.md: one package per resource)
 - `docs/FEATURES.md` via the `feature-documentator` skill.
 - `specs/003-vaults-list/spec.md` stays as written (history); this spec says what changed.
 
+## Testing after constitution 2.0.0
+
+Constitution 2.0.0 (merged while this feature was in review) removed every UI test. The Compose UI
+tests listed in tasks.md (T008, T019, T023) were deleted with `VaultsScreenTest`; what they checked
+on screen is now decided by the pure function `vault/VaultCard.kt` (`vaultCardContent`) and tested
+on the JVM in `VaultCardTest`. The device tests that remain are the offline copy's (SQLCipher,
+migration 1 → 2), which bring `room-testing` back as `docs/testing.md` asks.
+
 ## Complexity Tracking
 
 None.

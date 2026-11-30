@@ -1,11 +1,13 @@
 # Testing
 
-Every change ships with tests. Two kinds are mandatory (see the constitution, principles III and IV).
+Every change ships with unit tests (see the constitution, principles III and IV). The app has **no
+UI tests**: no Compose UI tests and no end-to-end tests driving `MainActivity`. They were too slow for
+what they caught. Screens stay thin, so what they show is decided, and tested, in their ViewModel.
 
 | Kind | Location | Runs on | Covers | Command |
 |------|----------|---------|--------|---------|
 | Unit | `app/src/test` | JVM | ViewModels, repositories, mappers, any non-UI logic | `./gradlew testDebugUnitTest` |
-| UI | `app/src/androidTest` | Emulator/device | Every screen's states and interactions, user journeys | `./gradlew connectedDebugAndroidTest` |
+| Device (non-UI) | `app/src/androidTest` | Emulator/device | Only code that needs Android: the Keystore, SQLCipher, Room | `./gradlew connectedDebugAndroidTest` |
 
 ## Unit tests
 
@@ -27,44 +29,32 @@ class ContactsViewModelTest {
 }
 ```
 
-## UI tests
+## Screens
 
-- Test the **stateless** screen composable: give it a `UiState`, assert what is shown, trigger
-  interactions, check the callbacks.
-- Find nodes by visible text or semantics (`onNodeWithText`, `onNodeWithContentDescription`).
-  Use `testTag` only as a last resort.
-- Each user journey from a spec gets at least one end-to-end test through `MainActivity`.
-- Each screen has a test running the automated accessibility checks
-  (`enableAccessibilityChecks()`), see [accessibility.md](accessibility.md).
-
-```kotlin
-class ContactsScreenTest {
-    @get:Rule val composeRule = createComposeRule()
-
-    @Test
-    fun showsContactNames() {
-        composeRule.setContent {
-            MonicaTheme { ContactsScreen(ContactsUiState.Success(listOf(aContact(name = "Ada"))), onContactClick = {}) }
-        }
-        composeRule.onNodeWithText("Ada").assertIsDisplayed()
-    }
-}
-```
+- No Compose UI tests and no end-to-end UI tests. Do not add `createComposeRule`, Espresso or
+  UI Automator tests.
+- A screen composable only draws its `UiState` and forwards events. Every decision (what to show,
+  when, which message, what a tap does) is in the ViewModel or in a pure function of its own file,
+  and tested on the JVM.
+- Every state a spec defines is asserted by a ViewModel test on the `UiState` producing it.
+- Every user journey is covered by ViewModel and repository tests chaining its steps against
+  `FakeMonica` / `TestGraph`.
+- Every screen has `@Preview`s of its states, in light and dark, and is checked by hand on an
+  emulator before a pull request, including the accessibility checks of
+  [accessibility.md](accessibility.md).
 
 ## Coverage
 
 Kover measures the unit tests' line coverage of non-UI code and fails under 80%
 (`app/build.gradle.kts`). Composables, `*Screen.kt` files, previews, `MainActivity` and the theme
-are excluded: they are covered by the UI tests. So keep logic out of screen files: a pure function
+are excluded: they hold no logic. So keep logic out of screen files: a pure function
 a screen needs (like `welcome/Highlight.kt`) goes in its own file, with its own unit test.
 
 ## Languages
 
 `StringResourcesParityTest` fails when a key or a placeholder is missing in one of the
-`values-*/strings.xml` files. UI tests show a screen in another language without changing the
-device's by providing `LocalResources` and `LocalConfiguration` for that locale (see
-`WelcomeScreenTest`). Keep the real `LocalContext`: bottom sheets and dialogs open their own
-window, which needs the activity's context.
+`values-*/strings.xml` files. Check a screen in French with a `@Preview(locale = "fr")` or the
+per-app language setting.
 
 ## ViewModels
 
@@ -82,10 +72,6 @@ window, which needs the activity's context.
   `TestGraph` wires the app's objects as `MonicaApplication` does, with a clock tests move.
 - Isolation tests run two `FakeMonica`s with different token prefixes and check that the second
   never receives anything from the first.
-- `TestMonica` (in `src/androidTest`) is the same server running on the device. End-to-end tests
-  (`EndToEnd`) launch `MainActivity` against it: Espresso-Intents catches the sign-in page the app
-  asks the browser to open, and the test plays the browser by sending
-  `com.monicahq.android:/oauth/callback?code=…&state=…` back as an intent.
 
 ## The offline copy
 
@@ -96,14 +82,15 @@ window, which needs the activity's context.
 - The real database (SQLCipher, the Keystore, the files) is tested on a device in
   `androidTest/offline/OfflineDatabaseTest`: order, owner check, encryption at rest, the
   `noBackupFilesDir` location, erasure, a lost key, a restart.
-- A later schema version comes with a `MigrationTestHelper` test against the JSON in `app/schemas/`.
+- A later schema version comes with a `MigrationTestHelper` test (add `room-testing` back to
+  `androidTestImplementation`) against the JSON in `app/schemas/`.
 
 ## Running locally
 
 ```sh
 ./gradlew testDebugUnitTest                 # fast, run all the time
 ./gradlew koverVerifyDebug                  # coverage gate; koverHtmlReportDebug for the report
-./gradlew connectedDebugAndroidTest         # needs a running emulator or a device
+./gradlew connectedDebugAndroidTest         # Keystore and SQLCipher; needs an emulator or a device
 ```
 
 Reports land in `app/build/reports/`. CI runs both suites on every pull request.

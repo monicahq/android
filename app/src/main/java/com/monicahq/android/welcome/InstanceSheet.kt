@@ -1,5 +1,6 @@
 package com.monicahq.android.welcome
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -43,9 +44,12 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.monicahq.android.R
+import com.monicahq.android.auth.AuthError
 import com.monicahq.android.instance.instanceHost
+import com.monicahq.android.ui.theme.MonicaTheme
 
 /** Connects [InstanceSheet] to its [InstanceSheetViewModel]. */
 @Composable
@@ -203,4 +207,47 @@ fun InstanceSheet(
             },
         )
     }
+}
+
+@Composable
+private fun InstanceSheetPreview(state: InstanceSheetState) {
+    MonicaTheme {
+        InstanceSheet(
+            state = state,
+            onDraftChange = {},
+            onReset = {},
+            onDismiss = {},
+            onSave = {},
+            onConfirmSwitch = {},
+            onCancelSwitch = {},
+        )
+    }
+}
+
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun InstanceSheetDraftPreview() {
+    InstanceSheetPreview(InstanceSheetState(draft = "https://monica.example.com"))
+}
+
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun InstanceSheetCheckingPreview() {
+    InstanceSheetPreview(InstanceSheetState(draft = "https://monica.example.com", isChecking = true))
+}
+
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun InstanceSheetErrorPreview() {
+    InstanceSheetPreview(InstanceSheetState(draft = "http://monica.example.com", error = AuthError.HttpsRequired, failedAttempts = 1))
+}
+
+@Preview(name = "Light")
+@Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun InstanceSheetSwitchPreview() {
+    InstanceSheetPreview(InstanceSheetState(draft = "https://monica.example.com", switchFrom = "app.monicahq.com"))
 }

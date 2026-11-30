@@ -41,8 +41,9 @@ Check each rule of `docs/accessibility.md` against the code:
 - **Motion and gestures.** No information conveyed only by animation. Swipe, long press and drag
   actions have a visible or `customActions` alternative.
 - **Strings.** Every accessibility text is a string resource present in every supported language.
-- **Tests.** The screen's UI tests include `enableAccessibilityChecks()` and
-  `tryPerformAccessibilityChecks()`, in light and dark theme.
+- **No UI tests.** The app has none (constitution, principle IV): do not ask for Compose UI tests
+  or `enableAccessibilityChecks()`. Accessibility state a ViewModel decides (a message, an error)
+  is covered by its unit test.
 
 ## How to report
 

@@ -93,20 +93,16 @@ dependencies {
     testImplementation(libs.okhttp.tls)
 
     androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.espresso.intents)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
-    androidTestImplementation(libs.mockwebserver3)
+    // AndroidJUnitRunner (testInstrumentationRunner); Espresso used to bring it in.
+    androidTestImplementation(libs.androidx.test.runner)
+    // MigrationTestHelper for the offline copy's schema versions (docs/testing.md).
     androidTestImplementation(libs.androidx.room.testing)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
-// Coverage gate for non-UI code (constitution, principle III). UI code is covered by the Compose
-// UI tests, which run on a device and are not measured here.
+// Coverage gate for non-UI code (constitution, principle III). Composables hold no logic and have
+// no automated tests (principle IV): they are checked with previews and by hand.
 kover {
     reports {
         filters {

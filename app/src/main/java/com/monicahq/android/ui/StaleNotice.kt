@@ -1,5 +1,6 @@
 package com.monicahq.android.ui
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,8 +18,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.monicahq.android.R
+import com.monicahq.android.ui.theme.MonicaTheme
+import java.util.concurrent.TimeUnit
 
 /**
  * Says that what the screen shows is the copy kept on the phone, not the instance's latest answer,
@@ -55,5 +59,15 @@ fun StaleNotice(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun StaleNoticePreview() {
+    val now = 1_800_000_000_000L
+    MonicaTheme {
+        StaleNotice(staleSince = now - TimeUnit.HOURS.toMillis(3), contentPadding = PaddingValues(16.dp), now = now)
     }
 }
