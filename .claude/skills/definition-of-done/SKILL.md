@@ -1,6 +1,6 @@
 ---
 name: definition-of-done
-description: The checklist a change passes before it is committed or put in a pull request. Formatting, Android Lint, unit tests, UI tests, builds, offline reading, documentation and the features list. Use before every commit, before every pull request, and when asked whether a change is finished.
+description: The checklist a change passes before it is committed or put in a pull request. Formatting, Android Lint, unit tests, previews and a check by hand, builds, offline reading, documentation and the features list. Use before every commit, before every pull request, and when asked whether a change is finished.
 ---
 
 # Definition of done
@@ -31,17 +31,20 @@ this step.
 `koverVerifyDebug` fails when non-UI line coverage drops below 80%. Keep logic out of `*Screen.kt`
 files (they are excluded from the measure) and test it on the JVM.
 
-## 3. UI tests
+## 3. Screens (no UI tests)
 
-Every changed screen has Compose UI tests for each of its states and its main interactions in
-`app/src/androidTest`. Run them on an emulator or a device:
+The app has no UI tests (constitution, principle IV); do not add any. Every changed screen:
+
+- stays thin: each state it shows comes from a `UiState` asserted by a ViewModel test;
+- has `@Preview`s of its states, in light and dark;
+- is checked by hand on an emulator or a device. When none is available, say so explicitly in the
+  summary of the change.
+
+When the change touches the Keystore, SQLCipher or Room code, run the device tests:
 
 ```bash
 ./gradlew connectedDebugAndroidTest
 ```
-
-When no emulator is available, say so explicitly in the summary of the change: CI runs them, but
-the change is not verified locally.
 
 Skip this step only when the change touches no Kotlin under `app/src/main` and no resource.
 
@@ -74,8 +77,8 @@ The release build runs R8: a class reached by reflection that it strips shows up
 Every user-visible text is in `app/src/main/res/values/strings.xml` and translated in every
 supported language (constitution, principle VI).
 
-Accessibility is mandatory (principle VII). Follow the `accessibility` skill: the screen's UI tests
-run the automated accessibility checks, the `accessibility-reviewer` agent has reviewed the change
+Accessibility is mandatory (principle VII). Follow the `accessibility` skill: Android Lint's
+accessibility checks pass, Accessibility Scanner was run on the changed screens, the `accessibility-reviewer` agent has reviewed the change
 and its confirmed findings are fixed, and the manual checks of `docs/accessibility.md` are done or
 explicitly reported as not done.
 
@@ -104,7 +107,7 @@ writes) has it named in its spec. Writing offline is never part of a change.
 ## 10. Constitution
 
 The change respects `.specify/memory/constitution.md`: simplest solution, official Android
-architecture, unit and UI tests, native only, multilingual, accessible, readable offline. A deviation is justified in the feature's `plan.md`.
+architecture, unit tests and thin screens without UI tests, native only, multilingual, accessible, readable offline. A deviation is justified in the feature's `plan.md`.
 
 ## 11. Commit
 

@@ -19,11 +19,13 @@ Summary of what it demands:
    with injected dispatchers, strings in resources, no `!!`. See `docs/architecture.md`.
 3. **Unit tested**: every ViewModel, repository and non-UI class has JVM tests in `src/test`,
    using fakes. Bug fixes start with a failing test. See `docs/testing.md`.
-4. **UI tested**: every screen has Compose UI tests for each state and main interaction.
+4. **No UI tests**: no Compose UI or end-to-end UI tests (too slow). Screens stay thin and
+   stateless; every state and journey is covered by ViewModel/repository unit tests, plus previews
+   and a check by hand. `src/androidTest` only holds non-UI device tests (Keystore, SQLCipher).
 5. **Native only**: no KMP, Compose Multiplatform, Flutter, RN or WebView UI. iOS is separate.
 6. **Multilingual**: every text in string resources; English default and fallback, French too.
-7. **Accessible (mandatory)**: WCAG 2.2 AA on mobile, automated checks in UI tests, TalkBack
-   checked. See `docs/accessibility.md` and the `accessibility` skill.
+7. **Accessible (mandatory)**: WCAG 2.2 AA on mobile, `accessibility-reviewer` agent,
+   Accessibility Scanner and TalkBack checked. See `docs/accessibility.md` and the `accessibility` skill.
 8. **Readable offline**: every screen showing instance data shows its last copy offline, says it
    is not up to date, and its copy is encrypted, per instance and account, never backed up, erased
    at every session end and after 30 days without contact. Writes stay online. Applies to features
@@ -39,9 +41,9 @@ Summary of what it demands:
 Follow the `definition-of-done` skill. In short:
 ```sh
 ./gradlew spotlessApply lintDebug testDebugUnitTest koverVerifyDebug assembleDebug
-./gradlew connectedDebugAndroidTest   # when UI changed and a device/emulator is available
+./gradlew connectedDebugAndroidTest   # when Keystore/SQLCipher code changed and a device is available
 ```
-CI (`.github/workflows/ci.yml`) runs all of these plus instrumented tests on an emulator, and a
+CI (`.github/workflows/ci.yml`) runs all of these plus the non-UI instrumented tests on an emulator, and a
 SonarQube Cloud analysis (job `Analysis`, settings in the `sonar { }` block of
 `app/build.gradle.kts`) whose failed quality gate blocks the merge.
 
@@ -54,7 +56,7 @@ ruleset and `.claude/hooks/block-push-to-main.sh`). Follow the `commits` skill: 
 ## Skills
 - `definition-of-done`: checklist before every commit and PR
 - `commits`: commit messages, branches, pull requests
-- `tests`: how to write unit and UI tests
+- `tests`: how to write unit tests
 - `accessibility`: accessibility rules for every screen; agent `accessibility-reviewer` reviews a change
 - `feature-documentator`: keep `docs/FEATURES.md` up to date after every feature
 - `take-screenshot`: capture the app on an emulator when asked (not required for pull requests)

@@ -61,7 +61,7 @@ fun ContactsRoute(viewModel: ContactsViewModel, onContactClick: (Long) -> Unit) 
     ContactsScreen(uiState = uiState, onContactClick = onContactClick)
 }
 
-// Stateless screen: pure function of its inputs. This is what UI tests target.
+// Stateless screen: pure function of its inputs, no logic. Its states are tested through the ViewModel.
 @Composable
 fun ContactsScreen(uiState: ContactsUiState, onContactClick: (Long) -> Unit) { /* ... */ }
 ```

@@ -1,5 +1,6 @@
 package com.monicahq.android.ui
 
+import android.content.res.Configuration
 import android.icu.text.RelativeDateTimeFormatter
 import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
 import android.icu.text.RelativeDateTimeFormatter.Direction
@@ -22,8 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.monicahq.android.R
+import com.monicahq.android.ui.theme.MonicaTheme
 import java.util.concurrent.TimeUnit
 
 /**
@@ -79,5 +82,15 @@ private fun relativeTime(
         hours < 1 -> formatter.format(minutes.toDouble(), Direction.LAST, RelativeUnit.MINUTES)
         days < 1 -> formatter.format(hours.toDouble(), Direction.LAST, RelativeUnit.HOURS)
         else -> formatter.format(days.toDouble(), Direction.LAST, RelativeUnit.DAYS)
+    }
+}
+
+@Preview(name = "Light", showBackground = true)
+@Preview(name = "Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun StaleNoticePreview() {
+    val now = 1_800_000_000_000L
+    MonicaTheme {
+        StaleNotice(staleSince = now - TimeUnit.HOURS.toMillis(3), contentPadding = PaddingValues(16.dp), now = now)
     }
 }
