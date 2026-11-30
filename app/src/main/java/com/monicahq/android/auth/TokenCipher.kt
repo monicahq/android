@@ -53,6 +53,12 @@ class KeystoreTokenCipher(
         if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
     }
 
+    /**
+     * The key does not require the person to authenticate (S6288): the app reads the session and
+     * the offline copy at every launch, without asking for the screen lock each time. It still never
+     * leaves the Keystore and is lost with the app's data.
+     */
+    @Suppress("kotlin:S6288")
     private fun key(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getKey(alias, null) as? SecretKey)?.let { return it }
