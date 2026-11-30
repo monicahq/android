@@ -166,7 +166,15 @@ fun VaultsScreen(
             }
 
             is VaultsContent.Loaded if state.vaults.isEmpty() -> {
-                Empty(onNewVault, content)
+                Column(content) {
+                    // An empty list from the copy may be out of date too: said so as for any list.
+                    StaleNotice(
+                        staleSince = uiState.staleSince,
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp),
+                    )
+                    Empty(onNewVault, Modifier.weight(1f))
+                }
             }
 
             is VaultsContent.Loaded -> {

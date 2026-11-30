@@ -286,6 +286,21 @@ class VaultsScreenTest {
     }
 
     @Test
+    fun anEmptyListFromTheCopySaysItIsNotUpToDate() {
+        setScreen(VaultsUiState(VaultsContent.Loaded(emptyList()), staleSince = System.currentTimeMillis() - 3 * 3_600_000L))
+
+        composeRule.onNodeWithText("Not up to date", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("No vault yet").assertIsDisplayed()
+    }
+
+    @Test
+    fun theEmptyStateFromTheCopyPassesAccessibilityChecksInDarkTheme() {
+        composeRule.enableAccessibilityChecks()
+        setScreen(VaultsUiState(VaultsContent.Loaded(emptyList()), staleSince = System.currentTimeMillis() - 60_000L), darkTheme = true)
+        composeRule.onRoot().tryPerformAccessibilityChecks()
+    }
+
+    @Test
     fun anUpToDateListSaysNothingMore() {
         setScreen()
 
