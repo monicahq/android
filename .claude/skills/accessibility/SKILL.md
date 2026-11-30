@@ -10,8 +10,8 @@ delivery condition, not a final pass.
 
 1. Read `docs/accessibility.md` before writing or changing a composable. Apply every rule of its
    table to what you write.
-2. Every screen's UI test includes a test that calls `enableAccessibilityChecks()` and
-   `tryPerformAccessibilityChecks()`, in light and dark theme.
+2. The app has no UI tests (constitution, principle IV). Run Accessibility Scanner on every
+   changed screen, in light and dark theme, and keep Android Lint's accessibility checks green.
 3. Every `contentDescription`, `onClickLabel` and state description is a string resource,
    translated in every supported language like any other text.
 4. Before a pull request that changes the UI, launch the `accessibility-reviewer` agent on the

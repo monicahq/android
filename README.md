@@ -15,7 +15,7 @@ any Monica instance through its public API. Written in Kotlin with Jetpack Compo
 ./gradlew assembleDebug              # build the debug APK
 ./gradlew installDebug               # install on a connected device or emulator
 ./gradlew testDebugUnitTest          # unit tests
-./gradlew connectedDebugAndroidTest  # instrumented tests (needs a device or emulator)
+./gradlew connectedDebugAndroidTest  # Keystore and SQLCipher tests (needs a device or emulator)
 ./gradlew lintDebug                  # Android Lint
 ./gradlew spotlessApply              # format Kotlin code (ktlint)
 ```
@@ -37,7 +37,7 @@ Cloud with the job's GitHub OIDC token: no stored secret.
 
 Coverage comes from the unit tests, through the same Kover run as the 80% coverage gate. Screens,
 sheets, the theme, `MainActivity.kt`, `MonicaApplication.kt` and `SignedInApp.kt` are left out, as
-they are from the Kover gate: the Compose UI tests cover them on a device. One difference remains:
+they are from the Kover gate: they hold no logic, and the app has no UI tests. One difference remains:
 Kover leaves out code by annotation (`@Composable`), the analysis by file, so the one function of
 `SignedInApp.kt` that is not a composable is measured by Kover only. A new file holding composables
 is named `*Screen.kt` or `*Sheet.kt`, or added to both lists (the `kover { }` and `sonar { }` blocks
@@ -67,7 +67,7 @@ emulator, enter `http://10.0.2.2:8000` (your Monica's port) as the instance, and
 ## Principles
 
 The project rules are in the [constitution](.specify/memory/constitution.md). In short: simple code,
-official Android best practices, everything unit tested, every screen UI tested, native Android only.
+official Android best practices, everything unit tested, thin screens without UI tests, native Android only.
 
 - [Architecture](docs/architecture.md): how screens, ViewModels and repositories fit together
 - [Testing](docs/testing.md): what to test and how
