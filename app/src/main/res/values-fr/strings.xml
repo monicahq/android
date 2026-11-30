@@ -63,6 +63,20 @@
         <item quantity="many">%d contacts</item>
         <item quantity="other">%d contacts</item>
     </plurals>
+    <string name="vault_opened">Ouvert %1$s</string>
+    <string name="vault_not_opened">Pas encore ouvert</string>
+    <string name="vault_nobody_yet">Personne dedans pour l’instant</string>
+    <plurals name="vault_more_faces">
+        <item quantity="one">et %d de plus</item>
+        <item quantity="many">et %d de plus</item>
+        <item quantity="other">et %d de plus</item>
+    </plurals>
+    <string name="vault_dates_this_month">Dates ce mois-ci</string>
+    <plurals name="vault_dates_this_month_spoken">
+        <item quantity="one">%d date ce mois-ci</item>
+        <item quantity="many">%d dates ce mois-ci</item>
+        <item quantity="other">%d dates ce mois-ci</item>
+    </plurals>
     <string name="vault_not_found">Ce coffre n’existe plus.</string>
     <string name="vault_back_to_list">Retour à vos coffres</string>
     <string name="navigate_back">Retour</string>

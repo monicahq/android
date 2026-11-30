@@ -9,6 +9,7 @@ import com.monicahq.android.auth.SignedInUser
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -242,5 +243,76 @@ class ApiClientTest {
 
             // A refusal (401) ends the session and erases the copy: SessionOfflineCopyTest covers it.
             assertEquals(before, graph.offlineCopy.lastContactAt)
+        }
+
+    private val photo = byteArrayOf(0x52, 0x49, 0x46, 0x46, 0x00, -0x01, 0x10)
+
+    private fun photoOn(monica: FakeMonica): String {
+        monica.addVaults("Personal")
+        monica.avatars["c1"] = photo
+        return monica.avatarUrl("vault-1", "c1")
+    }
+
+    @Test
+    fun `a photo is fetched whole, with the session's token`() =
+        runTest {
+            val client = signedInClient()
+            val url = photoOn(monica)
+
+            val result = client.getImage(url)
+
+            assertArrayEquals(photo, (result as ApiResult.Success).value)
+            val request = monica.requests.single()
+            assertEquals("Bearer access-1", request.headers["Authorization"])
+            assertEquals("image/*", request.headers["Accept"])
+        }
+
+    @Test
+    fun `a photo on another server is never asked for, so the token stays home`() =
+        runTest {
+            val client = signedInClient()
+            val url = photoOn(elsewhere)
+
+            assertEquals(ApiResult.NotFound, client.getImage(url))
+            assertTrue(elsewhere.requests.isEmpty())
+        }
+
+    @Test
+    fun `an address that is not one is not found, without a request`() =
+        runTest {
+            val client = signedInClient()
+
+            assertEquals(ApiResult.NotFound, client.getImage("not an address"))
+            assertTrue(monica.requests.isEmpty())
+        }
+
+    @Test
+    fun `a missing photo is not found`() =
+        runTest {
+            val client = signedInClient()
+            monica.addVaults("Personal")
+
+            assertEquals(ApiResult.NotFound, client.getImage(monica.avatarUrl("vault-1", "nobody")))
+        }
+
+    @Test
+    fun `a photo refused with 401 is renewed and asked once more`() =
+        runTest {
+            val client = signedInClient()
+            val url = photoOn(monica)
+            monica.validAccessToken = "rotated-elsewhere"
+
+            assertArrayEquals(photo, (client.getImage(url) as ApiResult.Success).value)
+            assertEquals("Bearer access-2", monica.requests.last().headers["Authorization"])
+        }
+
+    @Test
+    fun `a photo arriving after signing out is discarded`() =
+        runTest {
+            val client = signedInClient()
+            val url = photoOn(monica)
+            graph.sessionManager.logOut()
+
+            assertEquals(ApiResult.Discarded, client.getImage(url))
         }
 }

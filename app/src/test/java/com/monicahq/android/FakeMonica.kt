@@ -2,6 +2,7 @@ package com.monicahq.android
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -11,7 +12,9 @@ import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okio.Buffer
 import java.io.Closeable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -64,7 +67,7 @@ class FakeMonica(
                         "/oauth/revoke" -> revoke(request)
                         "/api/v1/me" -> me(request)
                         "/api/v1/vaults" -> if (request.method == "POST") createVault(request) else vaults(request)
-                        else -> if (path.startsWith("/api/v1/vaults/")) vault(request, path.substringAfterLast('/')) else notFound()
+                        else -> route(request, path)
                     }
                 }
             }
@@ -150,7 +153,55 @@ class FakeMonica(
         val colour: String = "#3f5fd0",
         val isDefault: Boolean = false,
         val contactCount: Int = 0,
+        /** Seconds since 1970; null when never opened. */
+        val lastVisitedAt: Long? = null,
+        /** Null answers as an instance older than Monica PR #8062: none of the three card attributes. */
+        val faces: List<Face>? = null,
+        val upcomingReminderCount: Int = 0,
     )
+
+    data class Face(
+        val id: String,
+        val name: String,
+        val avatarUrl: String? = null,
+    )
+
+    /** Photos served at [avatarUrl], by contact id. */
+    val avatars = ConcurrentHashMap<String, ByteArray>()
+
+    /** The address the instance gives for the photo of [contactId] in [vaultId]. */
+    fun avatarUrl(
+        vaultId: String,
+        contactId: String,
+    ): String = "$url/api/v1/vaults/$vaultId/contacts/$contactId/avatar"
+
+    private fun route(
+        request: RecordedRequest,
+        path: String,
+    ): MockResponse {
+        val avatar = AVATAR_PATH.matchEntire(path)
+        return when {
+            avatar != null -> avatar(request, avatar.groupValues[1], avatar.groupValues[2])
+            path.startsWith("/api/v1/vaults/") -> vault(request, path.substringAfterLast('/'))
+            else -> notFound()
+        }
+    }
+
+    private fun avatar(
+        request: RecordedRequest,
+        vaultId: String,
+        contactId: String,
+    ): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        val bytes = avatars[contactId]?.takeIf { vaults.any { it.id == vaultId } } ?: return notFound()
+        return MockResponse
+            .Builder()
+            .code(200)
+            .addHeader("Content-Type", "image/webp")
+            .addHeader("Cache-Control", "private, max-age=3600")
+            .body(Buffer().write(bytes))
+            .build()
+    }
 
     /** Adds vaults named [names], the first one default. */
     fun addVaults(vararg names: String) {
@@ -209,6 +260,24 @@ class FakeMonica(
                     put("position", vaults.indexOf(vault) + 1)
                     put("is_default", vault.isDefault)
                     put("contact_count", vault.contactCount)
+                    vault.faces?.let { faces ->
+                        put("last_visited_at", vault.lastVisitedAt)
+                        put("upcoming_reminder_count", vault.upcomingReminderCount)
+                        put(
+                            "faces",
+                            buildJsonArray {
+                                faces.forEach { face ->
+                                    add(
+                                        buildJsonObject {
+                                            put("id", face.id)
+                                            put("name", face.name)
+                                            put("avatar_url", face.avatarUrl)
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
                 },
             )
         }.toString()
@@ -218,6 +287,7 @@ class FakeMonica(
     companion object {
         const val CLIENT_ID = "0198f6a4-7c2e-7d3b-9a61-5e0b4c8d2f17"
         const val CODE = "the-code"
+        private val AVATAR_PATH = Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+)/avatar")
 
         fun json(
             body: String,

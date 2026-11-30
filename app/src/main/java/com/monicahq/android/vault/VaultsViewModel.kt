@@ -7,6 +7,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.monicahq.android.MonicaApplication
 import com.monicahq.android.auth.AuthError
+import com.monicahq.android.contact.Avatar
+import com.monicahq.android.contact.AvatarRepository
 import com.monicahq.android.network.ApiResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +30,8 @@ data class VaultsUiState(
      * first answer is still awaited.
      */
     val staleSince: Long? = null,
+    /** The photos of the faces fetched so far, by address. A face missing here shows its initials. */
+    val avatars: Map<String, Avatar> = emptyMap(),
 )
 
 sealed interface VaultsContent {
@@ -51,11 +55,15 @@ sealed interface VaultsContent {
  */
 class VaultsViewModel(
     private val repository: VaultRepository,
+    private val avatars: AvatarRepository,
 ) : ViewModel() {
     private val state = MutableStateFlow(VaultsUiState())
     val uiState: StateFlow<VaultsUiState> = state.asStateFlow()
 
     private var loading: Job? = null
+
+    /** Photo addresses being fetched, so a reload while they arrive does not ask twice. */
+    private val fetching = mutableSetOf<String>()
 
     /** The screen is shown, for the first time or again. */
     fun onShown() {
@@ -101,7 +109,32 @@ class VaultsViewModel(
                 val result = repository.vaults()
                 val staleSince = if (result is ApiResult.Success) null else repository.cachedVaults()?.syncedAt
                 state.update { current -> current.after(result, pulled, staleSince) }
+                fetchPhotos()
             }
+    }
+
+    /**
+     * Fetches the photos of the faces shown that are not on screen yet. Faces from the copy have no
+     * address, so offline nothing is asked. Runs in this screen's scope: leaving it cancels them.
+     */
+    private fun fetchPhotos() {
+        val shown = (state.value.content as? VaultsContent.Loaded)?.vaults ?: return
+        val urls =
+            shown
+                .flatMap { it.faces.orEmpty() }
+                .mapNotNull { it.avatarUrl }
+                .distinct()
+                .filter { it !in state.value.avatars && it !in fetching }
+        fetching += urls
+        urls.forEach { url ->
+            viewModelScope.launch {
+                try {
+                    avatars.avatar(url)?.let { avatar -> state.update { it.copy(avatars = it.avatars + (url to avatar)) } }
+                } finally {
+                    fetching -= url
+                }
+            }
+        }
     }
 
     private fun VaultsUiState.after(
@@ -131,7 +164,10 @@ class VaultsViewModel(
     companion object {
         val Factory =
             viewModelFactory {
-                initializer { VaultsViewModel((this[APPLICATION_KEY] as MonicaApplication).vaultRepository) }
+                initializer {
+                    val app = this[APPLICATION_KEY] as MonicaApplication
+                    VaultsViewModel(app.vaultRepository, app.avatarRepository)
+                }
             }
     }
 }

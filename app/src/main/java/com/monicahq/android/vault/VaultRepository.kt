@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.util.concurrent.TimeUnit
 
 /**
  * The vaults of the signed-in account, read from and written to the instance. This is where the
@@ -32,14 +33,21 @@ class VaultRepository(
     /** One vault kept on the phone, even if it was only ever received in the list. */
     suspend fun cachedVault(id: String): Cached<Vault>? = offlineCopy.vaults.one(id)
 
-    /** Every vault, in the order the account arranged them, asking page after page; kept on the phone. */
+    /**
+     * Every vault, in the web's order (last opened first, never opened last, then the account's
+     * arrangement), asking page after page; kept on the phone. An instance older than Monica PR
+     * #8062 ignores `sort` and answers in the arranged order.
+     */
     suspend fun vaults(): ApiResult<List<Vault>> {
         val owner = owner() ?: return ApiResult.Discarded
         val client = sessions.apiClient() ?: return ApiResult.Discarded
         val vaults = mutableListOf<Vault>()
         var page = 1
         while (true) {
-            val result = client.get("/api/v1/vaults?page=$page&per_page=$PER_PAGE") { json.decodeFromString(VaultPage.serializer(), it) }
+            val result =
+                client.get(
+                    "/api/v1/vaults?sort=recent&page=$page&per_page=$PER_PAGE",
+                ) { json.decodeFromString(VaultPage.serializer(), it) }
             if (result !is ApiResult.Success) return result.withoutValue()
             vaults += result.value.data.map { it.toVault() }
             // An empty page ends it too: vaults deleted while paging would otherwise loop forever.
@@ -134,6 +142,18 @@ private data class VaultAttributes(
     @SerialName("is_default") val isDefault: Boolean = false,
     @SerialName("contact_count") val contactCount: Int = 0,
     @SerialName("updated_at") val updatedAt: Long? = null,
+    /** Seconds since 1970. */
+    @SerialName("last_visited_at") val lastVisitedAt: Long? = null,
+    /** Absent from an instance older than Monica PR #8062, which says none of the card details. */
+    val faces: List<FaceObject>? = null,
+    @SerialName("upcoming_reminder_count") val upcomingReminderCount: Int? = null,
+)
+
+@Serializable
+private data class FaceObject(
+    val id: String,
+    val name: String,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
 )
 
 private fun VaultObject.toVault(): Vault =
@@ -145,4 +165,7 @@ private fun VaultObject.toVault(): Vault =
         isDefault = attributes.isDefault,
         contactCount = attributes.contactCount,
         serverUpdatedAt = attributes.updatedAt,
+        lastVisitedAt = attributes.lastVisitedAt?.let { TimeUnit.SECONDS.toMillis(it) },
+        faces = attributes.faces?.map { Face(id = it.id, name = it.name, avatarUrl = it.avatarUrl) },
+        upcomingReminderCount = attributes.upcomingReminderCount,
     )

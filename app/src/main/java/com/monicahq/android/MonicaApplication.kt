@@ -10,6 +10,7 @@ import com.monicahq.android.auth.KeystoreTokenCipher
 import com.monicahq.android.auth.SessionManager
 import com.monicahq.android.auth.SignInManager
 import com.monicahq.android.auth.TokenEndpointClient
+import com.monicahq.android.contact.AvatarRepository
 import com.monicahq.android.instance.InstanceChecker
 import com.monicahq.android.instance.InstanceRepository
 import com.monicahq.android.network.HttpClients
@@ -58,6 +59,7 @@ class MonicaApplication : Application() {
     val sessionManager: SessionManager by lazy { SessionManager(authStore, tokenClient, httpClient, offlineCopy) }
 
     val vaultRepository: VaultRepository by lazy { VaultRepository(sessionManager, offlineCopy) }
+    val avatarRepository: AvatarRepository by lazy { AvatarRepository(sessionManager) }
 
     val signInManager: SignInManager by lazy {
         SignInManager(authStore, instanceChecker, tokenClient, sessionManager, deviceName())

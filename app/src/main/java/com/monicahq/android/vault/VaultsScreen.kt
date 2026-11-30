@@ -1,6 +1,7 @@
 package com.monicahq.android.vault
 
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -9,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,12 +49,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -70,7 +77,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.monicahq.android.R
 import com.monicahq.android.auth.AuthError
+import com.monicahq.android.contact.Avatar
 import com.monicahq.android.ui.StaleNotice
+import com.monicahq.android.ui.relativeTime
 import com.monicahq.android.ui.theme.MonicaTheme
 import com.monicahq.android.ui.theme.colours
 
@@ -116,6 +125,8 @@ fun VaultsScreen(
     onTryAgain: () -> Unit,
     onRefreshErrorShown: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The time the opened lines are counted from; tests fix it. */
+    now: () -> Long = System::currentTimeMillis,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val refreshFailed = stringResource(R.string.vaults_refresh_failed)
@@ -207,7 +218,13 @@ fun VaultsScreen(
                         ) {
                             item { Title(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp)) }
                             items(state.vaults, key = { it.id }) { vault ->
-                                VaultCard(vault, onClick = { onVaultClick(vault.id) }, onRefresh = onRefresh)
+                                VaultCard(
+                                    vault = vault,
+                                    avatars = uiState.avatars,
+                                    now = now(),
+                                    onClick = { onVaultClick(vault.id) },
+                                    onRefresh = onRefresh,
+                                )
                             }
                         }
                     }
@@ -289,17 +306,27 @@ private fun Title(modifier: Modifier = Modifier) {
 }
 
 /**
- * One vault: its square, name, contacts and, for the default vault, a badge. One control for
- * TalkBack, read as "Personal, 25 contacts, Default".
+ * One vault: its square, its name, its badge when it is the default and, when the instance gives
+ * them, when it was opened, its faces and its dates this month (otherwise its number of contacts).
+ * One control for TalkBack, read as "Personal, Opened 3 days ago, Default vault, 25 contacts, 2
+ * dates this month".
  */
 @Composable
 private fun VaultCard(
     vault: Vault,
+    avatars: Map<String, Avatar>,
+    now: Long,
     onClick: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     val shape = RoundedCornerShape(8.dp)
     val refreshLabel = stringResource(R.string.vaults_refresh)
+    val contacts =
+        if (vault.contactCount == 0) {
+            stringResource(R.string.vault_no_contacts)
+        } else {
+            pluralStringResource(R.plurals.vault_contacts, vault.contactCount, vault.contactCount)
+        }
     Surface(
         onClick = onClick,
         shape = shape,
@@ -318,27 +345,193 @@ private fun VaultCard(
                     )
             },
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            VaultSquare(vault, Modifier.size(44.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(vault.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Column {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                VaultSquare(vault, Modifier.size(44.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(vault.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        text = if (vault.hasCardDetails) openedLine(vault.lastVisitedAt, now) else contacts,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (vault.isDefault) DefaultBadge()
+            }
+            if (vault.hasCardDetails) {
+                Faces(
+                    vault = vault,
+                    avatars = avatars,
+                    contacts = contacts,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                )
+                vault.upcomingReminderCount?.let { DatesThisMonth(it) }
+            }
+        }
+    }
+}
+
+/** "Opened 3 days ago", or "Not opened yet"; counted from [now], so a copy kept for days stays right. */
+@Composable
+private fun openedLine(
+    lastVisitedAt: Long?,
+    now: Long,
+): String =
+    if (lastVisitedAt == null) {
+        stringResource(R.string.vault_not_opened)
+    } else {
+        stringResource(R.string.vault_opened, relativeTime(lastVisitedAt, now))
+    }
+
+/** What one face shows: the photo when there is one that can be read, else initials, else a person shape. */
+private sealed interface FaceContent {
+    data class Photo(
+        val image: ImageBitmap,
+    ) : FaceContent
+
+    data class Initials(
+        val letters: String,
+    ) : FaceContent
+
+    data object Person : FaceContent
+}
+
+/**
+ * What a card's faces row shows, as words: "photo", the initials, or "person" for each face, then
+ * the line after them. Set only for UI tests: accessibility services never see custom keys, and
+ * TalkBack hears the number of contacts instead.
+ */
+internal val ShownFaces = SemanticsPropertyKey<List<String>>("ShownFaces")
+private var SemanticsPropertyReceiver.shownFaces by ShownFaces
+
+/** Up to four faces, then "and N more"; "Nobody in it yet" when there is none. Wraps at large font sizes. */
+@Composable
+private fun Faces(
+    vault: Vault,
+    avatars: Map<String, Avatar>,
+    contacts: String,
+    modifier: Modifier = Modifier,
+) {
+    val faces = vault.faces.orEmpty()
+    val contents = faces.map { face -> faceContent(face, face.avatarUrl?.let { avatars[it] }) }
+    val line =
+        when {
+            faces.isEmpty() -> stringResource(R.string.vault_nobody_yet)
+            vault.moreFaces > 0 -> pluralStringResource(R.plurals.vault_more_faces, vault.moreFaces, vault.moreFaces)
+            else -> null
+        }
+    FlowRow(
+        modifier =
+            modifier.fillMaxWidth().clearAndSetSemantics {
+                // The faces say who is in it; TalkBack hears how many instead.
+                contentDescription = contacts
+                shownFaces =
+                    contents.map {
+                        when (it) {
+                            is FaceContent.Photo -> "photo"
+                            is FaceContent.Initials -> it.letters
+                            FaceContent.Person -> "person"
+                        }
+                    } + listOfNotNull(line)
+            },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        contents.forEach { FaceCircle(it) }
+        if (line != null) {
+            Text(
+                text = line,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = if (faces.isEmpty()) 0.dp else 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun faceContent(
+    face: Face,
+    avatar: Avatar?,
+): FaceContent {
+    val image =
+        remember(avatar) {
+            avatar?.let { runCatching { BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size)?.asImageBitmap() }.getOrNull() }
+        }
+    val initials = remember(face.name) { personInitials(face.name) }
+    return when {
+        image != null -> FaceContent.Photo(image)
+        initials != null -> FaceContent.Initials(initials)
+        else -> FaceContent.Person
+    }
+}
+
+/** One face in a circle, decorative: its row speaks for it. */
+@Composable
+private fun FaceCircle(content: FaceContent) {
+    Box(
+        modifier =
+            Modifier
+                // Grows into a pill rather than cutting the letters at the largest font size.
+                .sizeIn(minWidth = 30.dp, minHeight = 30.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                // The muted text colour: the outline reaches 3:1 in light and dark, where outlineVariant does not.
+                .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (content) {
+            is FaceContent.Photo -> {
+                Image(content.image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(30.dp))
+            }
+
+            is FaceContent.Initials -> {
                 Text(
-                    text =
-                        if (vault.contactCount == 0) {
-                            stringResource(R.string.vault_no_contacts)
-                        } else {
-                            pluralStringResource(R.plurals.vault_contacts, vault.contactCount, vault.contactCount)
-                        },
-                    style = MaterialTheme.typography.bodySmall,
+                    text = content.letters,
+                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
-            if (vault.isDefault) DefaultBadge()
+
+            FaceContent.Person -> {
+                Icon(
+                    painterResource(R.drawable.ic_person),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
         }
+    }
+}
+
+/** The footer: how many dates the vault holds before the month is out, read as one sentence. */
+@Composable
+private fun DatesThisMonth(count: Int) {
+    val spoken = pluralStringResource(R.plurals.vault_dates_this_month_spoken, count, count)
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = 16.dp,
+                    vertical = 10.dp,
+                ).clearAndSetSemantics { contentDescription = spoken },
+    ) {
+        Text(count.toString(), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            text = stringResource(R.string.vault_dates_this_month),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -470,9 +663,31 @@ private fun Empty(
 
 private val previewVaults =
     listOf(
-        Vault("1", "Personal", null, VaultColour.Blue, isDefault = true, contactCount = 25),
-        Vault("2", "Family", null, VaultColour.Green, isDefault = false, contactCount = 12),
-        Vault("3", "Work", null, VaultColour.Amber, isDefault = false, contactCount = 1),
+        Vault(
+            "1",
+            "Personal",
+            null,
+            VaultColour.Blue,
+            isDefault = true,
+            contactCount = 25,
+            lastVisitedAt = System.currentTimeMillis() - 3 * 86_400_000L,
+            faces = listOf(Face("a", "Pam Beesly"), Face("b", "Dwight Schrute"), Face("c", "Jim Halpert"), Face("d", "Angela Martin")),
+            upcomingReminderCount = 2,
+        ),
+        Vault(
+            "2",
+            "Family",
+            null,
+            VaultColour.Green,
+            isDefault = false,
+            contactCount = 2,
+            lastVisitedAt = System.currentTimeMillis() - 3_600_000L,
+            faces = listOf(Face("e", "Marie Curie"), Face("f", "Pierre Curie")),
+            upcomingReminderCount = 0,
+        ),
+        Vault("3", "Work", null, VaultColour.Amber, isDefault = false, contactCount = 0, faces = emptyList(), upcomingReminderCount = 0),
+        // An instance older than the card details.
+        Vault("4", "Club", null, VaultColour.Teal, isDefault = false, contactCount = 1),
     )
 
 @Preview(name = "Light", showSystemUi = true)

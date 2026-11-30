@@ -1,9 +1,5 @@
 package com.monicahq.android.ui
 
-import android.icu.text.RelativeDateTimeFormatter
-import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
-import android.icu.text.RelativeDateTimeFormatter.Direction
-import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,7 +12,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -24,7 +19,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.monicahq.android.R
-import java.util.concurrent.TimeUnit
 
 /**
  * Says that what the screen shows is the copy kept on the phone, not the instance's latest answer,
@@ -61,23 +55,5 @@ fun StaleNotice(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-/** "3 hours ago" in the language the screen is shown in, so the sentence never mixes two languages. */
-@Composable
-private fun relativeTime(
-    since: Long,
-    now: Long,
-): String {
-    val formatter = RelativeDateTimeFormatter.getInstance(LocalConfiguration.current.locales[0])
-    val minutes = TimeUnit.MILLISECONDS.toMinutes((now - since).coerceAtLeast(0))
-    val hours = minutes / 60
-    val days = hours / 24
-    return when {
-        minutes < 1 -> formatter.format(Direction.PLAIN, AbsoluteUnit.NOW)
-        hours < 1 -> formatter.format(minutes.toDouble(), Direction.LAST, RelativeUnit.MINUTES)
-        days < 1 -> formatter.format(hours.toDouble(), Direction.LAST, RelativeUnit.HOURS)
-        else -> formatter.format(days.toDouble(), Direction.LAST, RelativeUnit.DAYS)
     }
 }

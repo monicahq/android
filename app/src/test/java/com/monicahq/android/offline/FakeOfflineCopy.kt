@@ -44,7 +44,7 @@ class FakeOfflineCopy : OfflineCopy {
         storedOwner = owner
         this.lastContactAt = lastContactAt
         rows.clear()
-        rows += vaults.mapIndexed { i, v -> VaultEntityLike(v, i) }
+        rows += vaults.mapIndexed { i, v -> VaultEntityLike(v.asKept(), i) }
         if (vaults.isNotEmpty()) this.syncedAt["vaults"] = syncedAt
     }
 
@@ -101,7 +101,7 @@ class FakeOfflineCopy : OfflineCopy {
                 now: Long,
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
-                val plan = planCollection(rows.toList(), vaults.mapIndexed { i, v -> VaultEntityLike(v, i) }) { row, _ -> row }
+                val plan = planCollection(rows.toList(), vaults.mapIndexed { i, v -> VaultEntityLike(v.asKept(), i) }) { row, _ -> row }
                 rows.removeAll { it.localId in plan.deletions }
                 plan.upserts.forEach { upsert -> rows.removeAll { it.localId == upsert.localId } }
                 rows += plan.upserts
@@ -115,7 +115,7 @@ class FakeOfflineCopy : OfflineCopy {
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
                 val current = rows.firstOrNull { it.serverId == vault.id }
-                val plan = planOne(current, VaultEntityLike(vault, current?.position ?: Int.MAX_VALUE)) { row, _ -> row }
+                val plan = planOne(current, VaultEntityLike(vault.asKept(), current?.position ?: Int.MAX_VALUE)) { row, _ -> row }
                 plan.upserts.forEach { upsert -> rows.removeAll { it.localId == upsert.localId } }
                 rows += plan.upserts
                 syncedAt["vault:${vault.id}"] = now
@@ -131,6 +131,9 @@ class FakeOfflineCopy : OfflineCopy {
                 syncedAt.remove("vault:$id")
             }
         }
+
+    /** What the real copy keeps of a vault: everything but the photo addresses (specs/005-vaults-list-details, R7). */
+    private fun Vault.asKept(): Vault = copy(faces = faces?.map { it.copy(avatarUrl = null) })
 
     private data class VaultEntityLike(
         val vault: Vault,

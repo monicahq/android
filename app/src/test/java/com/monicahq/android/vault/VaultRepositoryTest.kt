@@ -325,4 +325,71 @@ class VaultRepositoryTest {
             assertNull(repository.cachedVault("vault-2"))
             assertEquals(listOf("Personal"), repository.cachedVaults()?.value?.map { it.name })
         }
+
+    @Test
+    fun `the list is asked in the web order`() =
+        runTest {
+            signedIn().addVaults(*Array(150) { "Vault ${it + 1}" })
+
+            repository.vaults()
+
+            assertEquals(listOf("recent", "recent"), monica.requests.map { it.url.queryParameter("sort") })
+            assertEquals(listOf("100", "100"), monica.requests.map { it.url.queryParameter("per_page") })
+        }
+
+    @Test
+    fun `the card details come with the vault`() =
+        runTest {
+            val monica = signedIn()
+            monica.vaults +=
+                FakeMonica.Vault(
+                    id = "v1",
+                    name = "Personal",
+                    contactCount = 6,
+                    lastVisitedAt = 1_764_240_000,
+                    faces =
+                        listOf(
+                            FakeMonica.Face("c2", "Pam Beesly", avatarUrl = monica.avatarUrl("v1", "c2")),
+                            FakeMonica.Face("c1", "Dwight Schrute"),
+                        ),
+                    upcomingReminderCount = 2,
+                )
+
+            val vault = (repository.vaults() as ApiResult.Success).value.single()
+
+            assertEquals(1_764_240_000_000L, vault.lastVisitedAt)
+            assertEquals(
+                listOf(Face("c2", "Pam Beesly", monica.avatarUrl("v1", "c2")), Face("c1", "Dwight Schrute", null)),
+                vault.faces,
+            )
+            assertEquals(2, vault.upcomingReminderCount)
+            assertTrue(vault.hasCardDetails)
+            assertEquals(vault, (repository.vault("v1") as ApiResult.Success).value)
+        }
+
+    @Test
+    fun `a vault never opened and empty has its details, empty`() =
+        runTest {
+            signedIn().vaults += FakeMonica.Vault(id = "v1", name = "Work", faces = emptyList())
+
+            val vault = (repository.vaults() as ApiResult.Success).value.single()
+
+            assertNull(vault.lastVisitedAt)
+            assertEquals(emptyList<Face>(), vault.faces)
+            assertEquals(0, vault.upcomingReminderCount)
+            assertTrue(vault.hasCardDetails)
+        }
+
+    @Test
+    fun `an older instance gives no card details`() =
+        runTest {
+            signedIn().addVaults("Personal")
+
+            val vault = (repository.vaults() as ApiResult.Success).value.single()
+
+            assertNull(vault.lastVisitedAt)
+            assertNull(vault.faces)
+            assertNull(vault.upcomingReminderCount)
+            assertFalse(vault.hasCardDetails)
+        }
 }

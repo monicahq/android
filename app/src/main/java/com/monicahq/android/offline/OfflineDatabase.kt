@@ -1,5 +1,6 @@
 package com.monicahq.android.offline
 
+import androidx.room.AutoMigration
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
@@ -14,11 +15,14 @@ import androidx.room.Upsert
  * The offline copy's tables (specs/004-offline-reading/data-model.md). Every table holding instance
  * data has the five synchronisation columns. The schema is exported to `app/schemas/`: a new version
  * comes with a migration and its test, never a destructive fallback.
+ *
+ * Version 2 adds the vault card's details (specs/005-vaults-list-details/data-model.md).
  */
 @Database(
     entities = [VaultEntity::class, SyncMetaEntity::class, SessionMetaEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class OfflineDatabase : RoomDatabase() {
     abstract fun vaults(): VaultDao
@@ -42,6 +46,11 @@ data class VaultEntity(
     @ColumnInfo(name = "contact_count") val contactCount: Int,
     /** The vault's place in the instance's answer, so the list reads back in the same order. */
     val position: Int,
+    /** Milliseconds; null when never opened, not said, or kept before version 2. */
+    @ColumnInfo(name = "last_visited_at") val lastVisitedAt: Long? = null,
+    @ColumnInfo(name = "upcoming_reminder_count") val upcomingReminderCount: Int? = null,
+    /** The faces as JSON `[{"id": "…", "name": "…"}]`, never their photo address; null when not said. */
+    val faces: String? = null,
 ) : SyncedRow
 
 @Dao

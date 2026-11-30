@@ -119,7 +119,7 @@ middleware, a repository holds the Actions of one resource, a ViewModel is the c
 
 | Layer | Example | Knows | Never knows |
 |---|---|---|---|
-| `network/ApiClient` | `get(path, parse)`, `post(path, json, parse)` | the token, renewal, origins, status codes → `ApiResult` | any endpoint but `/me` |
+| `network/ApiClient` | `get(path, parse)`, `post(path, json, parse)`, `getImage(url)` | the token, renewal, origins, status codes → `ApiResult` | any endpoint but `/me` |
 | repository, one per resource | `vault/VaultRepository` | the resource's endpoints, its JSON, paging | screens |
 | ViewModel, one per screen | `vault/VaultsViewModel` | the screen's state and events | HTTP, JSON |
 | `UiState` + `*Screen` | `VaultsUiState`, `VaultsScreen` | how it looks | where data comes from |
@@ -163,6 +163,10 @@ offline/   OfflineCopy (interface), RoomOfflineCopy (Room + SQLCipher), OfflineD
 - Adding a resource: its table with the five columns, a migration tested against `app/schemas/`, a
   `cachedX()` read and a write after success in its repository, `staleSince` in its ViewModel,
   `StaleNotice` on its screen.
+- Contacts' photos are never kept: `contact/AvatarRepository` fetches them with `ApiClient.getImage`
+  (only on the instance's origin, with the token), holds them in memory for an hour, per session,
+  and nothing writes them to disk (the HTTP client has no cache). The copy keeps faces without their
+  photo address, so offline every face shows initials (specs/005-vaults-list-details, R4 and R7).
 
 ## Navigation
 

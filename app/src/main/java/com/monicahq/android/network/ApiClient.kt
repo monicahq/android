@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -75,7 +76,17 @@ class ApiClient internal constructor(
     internal suspend fun <T> get(
         path: String,
         parse: (String) -> T,
-    ): ApiResult<T> = request(path, jsonBody = null, parse)
+    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), jsonBody = null, JSON_ACCEPT) { parse(it.decodeToString()) }
+
+    /**
+     * `GET` an image at the absolute [url] the instance gave (a contact's photo), as bytes. Only an
+     * address of this instance's origin is asked for: any other is [ApiResult.NotFound] without a
+     * request, so the token never leaves the instance.
+     */
+    internal suspend fun getImage(url: String): ApiResult<ByteArray> {
+        val address = url.toHttpUrlOrNull()?.takeIf { it.sameOrigin(origin) } ?: return ApiResult.NotFound
+        return request(address, jsonBody = null, IMAGE_ACCEPT) { it }
+    }
 
     /**
      * `POST` [jsonBody] to [path]. Retried once after a renewal like a `GET`: the refused attempt
@@ -85,14 +96,14 @@ class ApiClient internal constructor(
         path: String,
         jsonBody: String,
         parse: (String) -> T,
-    ): ApiResult<T> = request(path, jsonBody, parse)
+    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), jsonBody, JSON_ACCEPT) { parse(it.decodeToString()) }
 
     private suspend fun <T> request(
-        path: String,
+        url: okhttp3.HttpUrl,
         jsonBody: String?,
-        parse: (String) -> T,
+        accept: String,
+        parse: (ByteArray) -> T,
     ): ApiResult<T> {
-        val url = (instanceUrl + path).toHttpUrl()
         val token =
             when (val access = sessions.access(generation)) {
                 is Access.Token -> access.value
@@ -100,7 +111,7 @@ class ApiClient internal constructor(
                 Access.Discarded -> return ApiResult.Discarded
                 is Access.Failed -> return ApiResult.Failed(access.error)
             }
-        val first = send(url, token, jsonBody)
+        val first = send(url, token, jsonBody, accept)
         if (first !is Sent.Answer || first.code != 401) return finish(first, parse)
 
         // Only an explicit "not authenticated" from this instance renews access, and only once.
@@ -111,7 +122,7 @@ class ApiClient internal constructor(
                 Access.Discarded -> return ApiResult.Discarded
                 is Access.Failed -> return ApiResult.Failed(access.error)
             }
-        val second = send(url, renewed, jsonBody)
+        val second = send(url, renewed, jsonBody, accept)
         if (second is Sent.Answer && second.code == 401) {
             sessions.rejected(generation)
             return ApiResult.SessionEnded
@@ -120,9 +131,9 @@ class ApiClient internal constructor(
     }
 
     private sealed interface Sent {
-        data class Answer(
+        class Answer(
             val code: Int,
-            val body: String,
+            val body: ByteArray,
         ) : Sent
 
         data class Failure(
@@ -134,12 +145,13 @@ class ApiClient internal constructor(
         url: okhttp3.HttpUrl,
         token: String,
         jsonBody: String?,
+        accept: String,
     ): Sent {
-        val request = Request.Builder().url(url).header("Accept", "application/json")
+        val request = Request.Builder().url(url).header("Accept", accept)
         if (jsonBody != null) request.post(jsonBody.toRequestBody(JSON))
         if (url.sameOrigin(origin)) request.header("Authorization", "Bearer $token")
         return try {
-            client.newCall(request.build()).fetch().let { Sent.Answer(it.code, it.body) }
+            client.newCall(request.build()).fetch().let { Sent.Answer(it.code, it.bytes) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -149,7 +161,7 @@ class ApiClient internal constructor(
 
     private suspend fun <T> finish(
         sent: Sent,
-        parse: (String) -> T,
+        parse: (ByteArray) -> T,
     ): ApiResult<T> {
         if (!sessions.isCurrent(generation)) return ApiResult.Discarded
         // An answer the instance only gives to an accepted token proves the session still holds
@@ -179,7 +191,7 @@ class ApiClient internal constructor(
                     }
 
                     422 -> {
-                        runCatching { invalid(sent.body) }.getOrElse { ApiResult.Failed(AuthError.ServerError) }
+                        runCatching { invalid(sent.body.decodeToString()) }.getOrElse { ApiResult.Failed(AuthError.ServerError) }
                     }
 
                     else -> {
@@ -202,6 +214,8 @@ class ApiClient internal constructor(
         val json = Json { ignoreUnknownKeys = true }
         val PROOF_OF_SESSION = (200..299) + listOf(403, 404, 422)
         val JSON = "application/json".toMediaType()
+        const val JSON_ACCEPT = "application/json"
+        const val IMAGE_ACCEPT = "image/*"
     }
 }
 
