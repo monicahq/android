@@ -89,6 +89,8 @@ import com.monicahq.android.R
 import com.monicahq.android.auth.AuthError
 import com.monicahq.android.contact.Avatar
 import com.monicahq.android.ui.StaleNotice
+import com.monicahq.android.ui.agoText
+import com.monicahq.android.ui.relativeFormatter
 import com.monicahq.android.ui.theme.MonicaTheme
 import com.monicahq.android.ui.theme.colours
 import java.time.LocalDate
@@ -104,6 +106,7 @@ fun VaultRoute(
     onAccountClick: () -> Unit,
     onOpenVault: (String) -> Unit,
     onAllVaults: () -> Unit,
+    onPeople: () -> Unit,
     onBack: () -> Unit,
     viewModel: VaultViewModel = viewModel(key = vaultId, factory = VaultViewModel.factory(vaultId)),
 ) {
@@ -129,6 +132,7 @@ fun VaultRoute(
                 onRefreshErrorShown = viewModel::refreshErrorShown,
                 onTryAgain = viewModel::tryAgain,
                 onTryAgainSection = viewModel::tryAgainSection,
+                onPeople = onPeople,
                 onBack = onBack,
             ),
     )
@@ -146,14 +150,15 @@ data class VaultActions(
     val onRefreshErrorShown: () -> Unit = {},
     val onTryAgain: () -> Unit = {},
     val onTryAgainSection: (SectionKind) -> Unit = {},
+    val onPeople: () -> Unit = {},
     val onBack: () -> Unit = {},
 )
 
 /**
  * A vault's dashboard, as in the design "Android · Vault sections (v2)": the account and the vault
  * switcher on top, the four sections of the web as cards that fold, and the vault's navigation at
- * the bottom. Search, "see all", the rows and the other tabs lead to screens that do not exist yet:
- * they are shown disabled (specs/006-vault-detail/research.md, R9). Stateless.
+ * the bottom. Search, "see all", the rows and the tabs other than People lead to screens that do not
+ * exist yet: they are shown disabled (specs/006-vault-detail/research.md, R9). Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -179,8 +184,24 @@ fun VaultScreen(
     Scaffold(
         modifier = modifier.fillMaxSize().semantics { paneTitle = name },
         containerColor = MaterialTheme.colorScheme.surface,
-        topBar = { DashboardTopBar(uiState, vault, accountInitials, actions) },
-        bottomBar = { VaultNavigationBar() },
+        topBar = {
+            VaultTopBar(
+                switcher =
+                    VaultSwitcherState(
+                        vault = vault,
+                        open = uiState.switcherOpen,
+                        vaults = uiState.vaults,
+                        onOpen = actions.onOpenSwitcher,
+                        onClose = actions.onCloseSwitcher,
+                        onOpenVault = actions.onOpenVault,
+                        onAllVaults = actions.onAllVaults,
+                    ),
+                accountInitials = accountInitials,
+                onAccountClick = actions.onAccountClick,
+                trailing = TopBarButton(R.drawable.ic_search, R.string.dashboard_search),
+            )
+        },
+        bottomBar = { VaultNavigationBar(VaultTab.Dashboard, onDashboard = {}, onPeople = actions.onPeople) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         val content = Modifier.padding(padding).fillMaxSize()
@@ -249,158 +270,6 @@ private fun Sections(
             }
         }
     }
-}
-
-// Top bar and vault switcher
-
-@Composable
-private fun DashboardTopBar(
-    uiState: VaultUiState,
-    vault: Vault?,
-    accountInitials: String?,
-    actions: VaultActions,
-) {
-    Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
-        // A row, not fixed paddings: the account pill grows with the font and never covers the switcher.
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AccountButton(accountInitials, actions.onAccountClick)
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                if (vault != null) VaultSwitcher(uiState, vault, actions)
-            }
-            IconButton(onClick = {}, enabled = false) {
-                Icon(
-                    painterResource(R.drawable.ic_search),
-                    contentDescription = stringResource(R.string.dashboard_search),
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    }
-}
-
-/** The current vault's square and name; opens the menu of every vault. */
-@Composable
-private fun VaultSwitcher(
-    uiState: VaultUiState,
-    vault: Vault,
-    actions: VaultActions,
-) {
-    val label = stringResource(R.string.dashboard_switch_vault, vault.name)
-    val state = stringResource(if (uiState.switcherOpen) R.string.dashboard_expanded else R.string.dashboard_collapsed)
-    val chevron by animateFloatAsState(if (uiState.switcherOpen) 180f else 0f, label = "chevron")
-    Box {
-        Row(
-            modifier =
-                Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (uiState.switcherOpen) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background,
-                    ).clickable(role = Role.DropdownList, onClick = actions.onOpenSwitcher)
-                    .padding(start = 6.dp, end = 10.dp)
-                    .clearAndSetSemantics {
-                        contentDescription = label
-                        stateDescription = state
-                        // The vault's name is the screen's title.
-                        heading()
-                    },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            VaultSquare(vault, Modifier.size(28.dp))
-            Text(
-                text = vault.name,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Icon(
-                painterResource(R.drawable.ic_chevron_down),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.size(16.dp).rotate(chevron),
-            )
-        }
-        DropdownMenu(
-            expanded = uiState.switcherOpen,
-            onDismissRequest = actions.onCloseSwitcher,
-            shape = RoundedCornerShape(12.dp),
-            containerColor = MaterialTheme.colorScheme.background,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.sizeIn(minWidth = 280.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.dashboard_your_vaults).uppercase(LocalConfiguration.current.locales[0]),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp).semantics { heading() },
-            )
-            uiState.vaults.forEach { item ->
-                VaultMenuItem(item, current = item.id == vault.id, onClick = { actions.onOpenVault(item.id) })
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.dashboard_all_vaults), style = MaterialTheme.typography.bodyLarge) },
-                onClick = actions.onAllVaults,
-                leadingIcon = { Icon(painterResource(R.drawable.ic_vault), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                trailingIcon = {
-                    Icon(
-                        painterResource(R.drawable.ic_chevron_right),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
-                modifier = Modifier.heightIn(min = 52.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun VaultMenuItem(
-    vault: Vault,
-    current: Boolean,
-    onClick: () -> Unit,
-) {
-    val contacts =
-        if (vault.contactCount == 0) {
-            stringResource(R.string.vault_no_contacts)
-        } else {
-            pluralStringResource(R.plurals.vault_contacts, vault.contactCount, vault.contactCount)
-        }
-    val details =
-        if (vault.isDefault) {
-            contacts + stringResource(R.string.dashboard_vault_details_separator) + stringResource(R.string.vault_default)
-        } else {
-            contacts
-        }
-    DropdownMenuItem(
-        text = {
-            Column(Modifier.padding(vertical = 8.dp)) {
-                Text(vault.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        onClick = onClick,
-        leadingIcon = { VaultSquare(vault, Modifier.size(36.dp)) },
-        trailingIcon =
-            if (current) {
-                { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp)) }
-            } else {
-                null
-            },
-        modifier =
-            Modifier
-                .heightIn(min = 56.dp)
-                .background(if (current) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background)
-                .semantics { selected = current },
-    )
 }
 
 // Sections
@@ -708,23 +577,6 @@ private fun RoundIcon(
 // Wording: ICU in the screen's language, never written by hand.
 
 @Composable
-private fun relativeFormatter(): RelativeDateTimeFormatter = RelativeDateTimeFormatter.getInstance(LocalConfiguration.current.locales[0])
-
-@Composable
-private fun agoText(ago: Ago): String {
-    val formatter = relativeFormatter()
-    return when (ago) {
-        Ago.Today -> stringResource(R.string.dashboard_today)
-        Ago.ThisMonth -> formatter.format(Direction.THIS, AbsoluteUnit.MONTH)
-        Ago.ThisYear -> formatter.format(Direction.THIS, AbsoluteUnit.YEAR)
-        is Ago.Days -> formatter.format(ago.count.toDouble(), Direction.LAST, RelativeUnit.DAYS)
-        is Ago.Weeks -> formatter.format(ago.count.toDouble(), Direction.LAST, RelativeUnit.WEEKS)
-        is Ago.Months -> formatter.format(ago.count.toDouble(), Direction.LAST, RelativeUnit.MONTHS)
-        is Ago.Years -> formatter.format(ago.count.toDouble(), Direction.LAST, RelativeUnit.YEARS)
-    }
-}
-
-@Composable
 private fun viewedText(viewed: Viewed): String =
     when (viewed) {
         Viewed.Today -> {
@@ -747,71 +599,6 @@ private fun today(now: Long): LocalDate =
         .ofEpochMilli(now)
         .atZone(ZoneId.systemDefault())
         .toLocalDate()
-
-// Bottom bar
-
-/** The vault's places, as in the design. Only the dashboard exists yet: the others are shown disabled. */
-@Composable
-private fun VaultNavigationBar() {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
-        val colours =
-            NavigationBarItemDefaults.colors(
-                selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                indicatorColor = MaterialTheme.colorScheme.outlineVariant,
-            )
-        NavigationBarItem(
-            selected = true,
-            onClick = {},
-            icon = { Icon(painterResource(R.drawable.ic_dashboard), contentDescription = null, modifier = Modifier.size(22.dp)) },
-            label = { Text(stringResource(R.string.dashboard_tab_dashboard)) },
-            colors = colours,
-        )
-        Tab(R.drawable.ic_people, R.string.dashboard_tab_people)
-        NavigationBarItem(
-            selected = false,
-            onClick = {},
-            enabled = false,
-            icon = {
-                Box(
-                    Modifier
-                        .size(width = 56.dp, height = 32.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = DISABLED_ALPHA)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_plus),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            },
-            label = { Text(stringResource(R.string.dashboard_tab_add)) },
-            colors = colours,
-        )
-        Tab(R.drawable.ic_things, R.string.dashboard_tab_things)
-        Tab(R.drawable.ic_knowledge, R.string.dashboard_tab_knowledge)
-    }
-}
-
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.Tab(
-    icon: Int,
-    label: Int,
-) {
-    NavigationBarItem(
-        selected = false,
-        onClick = {},
-        enabled = false,
-        icon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp)) },
-        label = { Text(stringResource(label)) },
-    )
-}
-
-/** Material's opacity for disabled content. */
-private const val DISABLED_ALPHA = 0.38f
 
 @Composable
 private fun Message(

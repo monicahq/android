@@ -230,6 +230,36 @@ class VaultRepositoryTest {
         }
 
     @Test
+    fun `the switcher lists the vaults kept on the phone`() =
+        runTest {
+            signedIn().addVaults("Personal", "Family")
+            repository.vaults()
+            monica.addVaults("Work")
+            monica.requests.clear()
+
+            assertEquals(listOf("Personal", "Family"), repository.switcherVaults(null).map { it.name })
+            assertTrue(monica.requests.isEmpty())
+        }
+
+    @Test
+    fun `the switcher asks the instance when nothing is kept`() =
+        runTest {
+            signedIn().addVaults("Personal", "Family")
+
+            assertEquals(listOf("Personal", "Family"), repository.switcherVaults(null).map { it.name })
+        }
+
+    @Test
+    fun `the switcher holds at least the vault on screen`() =
+        runTest {
+            signedIn()
+            monica.overrides["/api/v1/vaults"] = { FakeMonica.json("{}", code = 500) }
+            val current = Vault("v1", "Personal", null, VaultColour.Blue, isDefault = true, contactCount = 3)
+
+            assertEquals(listOf(current), repository.switcherVaults(current))
+        }
+
+    @Test
     fun `nothing is kept before the first answer`() =
         runTest {
             signedIn()

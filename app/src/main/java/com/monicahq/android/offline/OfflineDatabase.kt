@@ -17,18 +17,27 @@ import androidx.room.Upsert
  * comes with a migration and its test, never a destructive fallback.
  *
  * Version 2 adds the vault card's details (specs/005-vaults-list-details/data-model.md); version 3
- * the sections of the vault dashboards (specs/006-vault-detail/data-model.md).
+ * the sections of the vault dashboards (specs/006-vault-detail/data-model.md); version 4 the People
+ * lists (specs/007-people-list/data-model.md).
  */
 @Database(
-    entities = [VaultEntity::class, VaultSectionEntity::class, SyncMetaEntity::class, SessionMetaEntity::class],
-    version = 3,
+    entities = [
+        VaultEntity::class,
+        VaultSectionEntity::class,
+        PeopleListEntity::class,
+        SyncMetaEntity::class,
+        SessionMetaEntity::class,
+    ],
+    version = 4,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class OfflineDatabase : RoomDatabase() {
     abstract fun vaults(): VaultDao
 
     abstract fun sections(): VaultSectionDao
+
+    abstract fun people(): PeopleListDao
 
     abstract fun syncMeta(): SyncMetaDao
 
@@ -103,6 +112,41 @@ interface VaultSectionDao {
     suspend fun deleteForVault(vaultId: String)
 
     @Query("DELETE FROM vault_sections WHERE vault_id NOT IN (:vaultIds) AND sync_state = 'synced'")
+    suspend fun deleteForVaultsOtherThan(vaultIds: List<String>)
+}
+
+/** One filter's list of one vault's People screen, as JSON: always read and written whole (research R9). */
+@Entity(
+    tableName = "people_lists",
+    indices = [Index(value = ["server_id"], unique = true), Index(value = ["vault_id"])],
+)
+data class PeopleListEntity(
+    /** `{vaultId}:{filter}`: a list has no id of its own on the instance. */
+    @PrimaryKey @ColumnInfo(name = "local_id") override val localId: String,
+    @ColumnInfo(name = "server_id") override val serverId: String?,
+    @ColumnInfo(name = "sync_state", defaultValue = "synced") override val syncState: String,
+    /** Always null: the endpoint gives no version. */
+    @ColumnInfo(name = "server_updated_at") val serverUpdatedAt: Long?,
+    @ColumnInfo(name = "synced_at") val syncedAt: Long,
+    @ColumnInfo(name = "vault_id") val vaultId: String,
+    /** One of `PeopleFilter.stored`. */
+    val filter: String,
+    /** The list as JSON, without any photo address. */
+    val content: String,
+) : SyncedRow
+
+@Dao
+interface PeopleListDao {
+    @Query("SELECT * FROM people_lists WHERE local_id = :localId")
+    suspend fun byLocalId(localId: String): PeopleListEntity?
+
+    @Upsert
+    suspend fun upsert(rows: List<PeopleListEntity>)
+
+    @Query("DELETE FROM people_lists WHERE vault_id = :vaultId AND sync_state = 'synced'")
+    suspend fun deleteForVault(vaultId: String)
+
+    @Query("DELETE FROM people_lists WHERE vault_id NOT IN (:vaultIds) AND sync_state = 'synced'")
     suspend fun deleteForVaultsOtherThan(vaultIds: List<String>)
 }
 

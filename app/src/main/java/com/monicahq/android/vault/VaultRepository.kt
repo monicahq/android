@@ -30,6 +30,15 @@ class VaultRepository(
     /** The vault list kept on the phone, shown before (or instead of) the instance's answer. */
     suspend fun cachedVaults(): Cached<List<Vault>>? = offlineCopy.vaults.all()
 
+    /**
+     * The vaults a vault switcher lists: those kept on the phone, else the instance's answer, else
+     * only [current], so the menu always holds the vault on screen.
+     */
+    suspend fun switcherVaults(current: Vault?): List<Vault> =
+        cachedVaults()?.value?.takeIf { it.isNotEmpty() }
+            ?: (vaults() as? ApiResult.Success)?.value
+            ?: listOfNotNull(current)
+
     /** One vault kept on the phone, even if it was only ever received in the list. */
     suspend fun cachedVault(id: String): Cached<Vault>? = offlineCopy.vaults.one(id)
 

@@ -3,6 +3,7 @@ package com.monicahq.android
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -204,6 +205,14 @@ class FakeMonica(
         val hasAvatar: Boolean = false,
         /** Seconds since 1970; null when never viewed. */
         val lastConsultedAt: Long? = null,
+        val isPartial: Boolean = false,
+        val isMe: Boolean = false,
+        val avatarColour: String = "#0ea5e9",
+        /** Seconds since 1970; null when they never spoke. */
+        val lastInteractionAt: Long? = null,
+        val emails: List<String> = emptyList(),
+        val phones: List<String> = emptyList(),
+        val nickname: String? = null,
     )
 
     /** By vault id. */
@@ -278,18 +287,27 @@ class FakeMonica(
                             }
 
                             request.url.queryParameter("filter") == "favourites" -> {
-                                all.filter { it.isFavourite }.sortedBy { it.name }
+                                all.filter { it.isFavourite && !it.isPartial }.sortedBy { it.name }
                             }
 
+                            request.url.queryParameter("filter") == "names-only" -> {
+                                all.filter { it.isPartial }.sortedBy { it.name }
+                            }
+
+                            // As the instance does: partial contacts are only in names-only, favourites first.
                             else -> {
-                                all.sortedBy { it.name }
+                                all.filter { !it.isPartial }.sortedWith(compareBy<Contact>({ !it.isFavourite }, { it.name }, { it.id }))
                             }
                         }
-                    chosen.map { contactJson(vaultId, it) }
+                    val query = request.url.queryParameter("query")?.lowercase()
+                    chosen
+                        .filter { query == null || query in it.name.lowercase() || query == it.nickname?.lowercase() }
+                        .map { contactJson(vaultId, it) }
                 }
             }
-        val data = items.take(perPage).joinToString(",")
-        return json("""{"data":[$data],"meta":{"page":1,"per_page":$perPage,"total":${items.size}}}""")
+        val page = request.url.queryParameter("page")?.toIntOrNull() ?: 1
+        val data = items.drop((page - 1) * perPage).take(perPage).joinToString(",")
+        return json("""{"data":[$data],"meta":{"page":$page,"per_page":$perPage,"total":${items.size}}}""")
     }
 
     private fun lifeEventJson(event: LifeEvent): JsonObject =
@@ -359,7 +377,11 @@ class FakeMonica(
                 buildJsonObject {
                     put("name", contact.name)
                     put("is_favourite", contact.isFavourite)
+                    put("is_partial", contact.isPartial)
+                    put("is_me", contact.isMe)
+                    put("avatar_colour", contact.avatarColour)
                     put("last_consulted_at", contact.lastConsultedAt)
+                    put("last_interaction_at", contact.lastInteractionAt)
                     if (contact.hasAvatar) {
                         put(
                             "avatar",
@@ -370,6 +392,22 @@ class FakeMonica(
                         )
                     } else {
                         put("avatar", JsonNull)
+                    }
+                },
+            )
+            // The vault's default columns, as the instance writes them.
+            put(
+                "columns",
+                buildJsonArray {
+                    listOf("email" to contact.emails, "phone" to contact.phones, "last-spoke" to emptyList()).forEach { (source, values) ->
+                        add(
+                            buildJsonObject {
+                                put("source", source)
+                                put("section", JsonNull)
+                                put("field_key", JsonNull)
+                                put("values", buildJsonArray { values.forEach { add(JsonPrimitive(it)) } })
+                            },
+                        )
                     }
                 },
             )

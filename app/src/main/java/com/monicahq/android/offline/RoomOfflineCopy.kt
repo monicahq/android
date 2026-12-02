@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.monicahq.android.auth.TokenCipher
+import com.monicahq.android.contact.PeopleFilter
+import com.monicahq.android.contact.PeopleList
 import com.monicahq.android.vault.Face
 import com.monicahq.android.vault.SectionContent
 import com.monicahq.android.vault.SectionKind
@@ -168,8 +170,9 @@ class RoomOfflineCopy(
                 val plan = planCollection(dao.all(), answer) { row, localId -> row.copy(localId = localId) }
                 dao.delete(plan.deletions)
                 dao.upsert(plan.upserts)
-                // A vault no longer listed takes its dashboard with it.
+                // A vault no longer listed takes its dashboard and its people lists with it.
                 db.sections().deleteForVaultsOtherThan(vaults.map { it.id })
+                db.people().deleteForVaultsOtherThan(vaults.map { it.id })
                 db.syncMeta().upsert(SyncMetaEntity(VAULTS, now))
             }
 
@@ -196,6 +199,7 @@ class RoomOfflineCopy(
                 val dao = db.vaults()
                 dao.delete(planRemoval(dao.byServerId(id)).deletions)
                 db.sections().deleteForVault(id)
+                db.people().deleteForVault(id)
                 db.syncMeta().delete(vaultResource(id))
             }
         }
@@ -232,6 +236,43 @@ class RoomOfflineCopy(
                         kind = content.kind.stored,
                         // The photo addresses are left out: no photo is ever kept or asked for from the copy.
                         content = sectionsJson.encodeToString(content.withoutPhotos()),
+                    )
+                dao.upsert(planOne(dao.byLocalId(id), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
+            }
+        }
+
+    override val people: PeopleCopy =
+        object : PeopleCopy {
+            override suspend fun one(
+                vaultId: String,
+                filter: PeopleFilter,
+            ): Cached<PeopleList>? =
+                read { db ->
+                    val row = db.people().byLocalId(peopleId(vaultId, filter)) ?: return@read null
+                    // Content that cannot be read back (an older format) is no copy.
+                    val list = runCatching { sectionsJson.decodeFromString<PeopleList>(row.content) }.getOrNull()
+                    list?.takeIf { it.filter == filter }?.let { Cached(it, row.syncedAt) }
+                }
+
+            override suspend fun replace(
+                owner: Owner,
+                vaultId: String,
+                list: PeopleList,
+                now: Long,
+            ) = write(owner) { db ->
+                val dao = db.people()
+                val id = peopleId(vaultId, list.filter)
+                val row =
+                    PeopleListEntity(
+                        localId = id,
+                        serverId = id,
+                        syncState = SyncState.Synced.stored,
+                        serverUpdatedAt = null,
+                        syncedAt = now,
+                        vaultId = vaultId,
+                        filter = list.filter.stored,
+                        // The photo addresses are left out: no photo is ever kept or asked for from the copy.
+                        content = sectionsJson.encodeToString(list.withoutPhotos()),
                     )
                 dao.upsert(planOne(dao.byLocalId(id), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
             }
@@ -316,6 +357,11 @@ class RoomOfflineCopy(
         private const val VAULTS = "vaults"
 
         private fun vaultResource(id: String) = "vault:$id"
+
+        private fun peopleId(
+            vaultId: String,
+            filter: PeopleFilter,
+        ) = "$vaultId:${filter.stored}"
 
         private fun sectionId(
             vaultId: String,

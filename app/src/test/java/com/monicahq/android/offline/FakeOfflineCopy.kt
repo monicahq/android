@@ -1,5 +1,7 @@
 package com.monicahq.android.offline
 
+import com.monicahq.android.contact.PeopleFilter
+import com.monicahq.android.contact.PeopleList
 import com.monicahq.android.vault.SectionContent
 import com.monicahq.android.vault.SectionKind
 import com.monicahq.android.vault.Vault
@@ -35,8 +37,16 @@ class FakeOfflineCopy : OfflineCopy {
     /** The dashboard sections, by vault id and kind, as the real copy keeps them (no photo address). */
     private val sectionRows = mutableMapOf<Pair<String, SectionKind>, Cached<SectionContent>>()
 
+    /** The People lists, by vault id and filter, as the real copy keeps them (no photo address). */
+    private val peopleRows = mutableMapOf<Pair<String, PeopleFilter>, Cached<PeopleList>>()
+
     /** True when something is kept, open or not. */
-    val hasData: Boolean get() = storedOwner != null || rows.isNotEmpty() || syncedAt.isNotEmpty() || sectionRows.isNotEmpty()
+    val hasData: Boolean
+        get() =
+            storedOwner != null || rows.isNotEmpty() || syncedAt.isNotEmpty() || sectionRows.isNotEmpty() || peopleRows.isNotEmpty()
+
+    /** How many People lists are kept, for every vault. */
+    val peopleListCount: Int get() = peopleRows.size
 
     /** How many dashboard sections are kept, for every vault. */
     val sectionCount: Int get() = sectionRows.size
@@ -83,6 +93,7 @@ class FakeOfflineCopy : OfflineCopy {
         rows.clear()
         syncedAt.clear()
         sectionRows.clear()
+        peopleRows.clear()
     }
 
     override suspend fun contacted(now: Long) {
@@ -116,6 +127,7 @@ class FakeOfflineCopy : OfflineCopy {
                 rows += plan.upserts
                 val listed = vaults.map { it.id }.toSet()
                 sectionRows.keys.removeAll { it.first !in listed }
+                peopleRows.keys.removeAll { it.first !in listed }
                 syncedAt["vaults"] = now
             }
 
@@ -140,6 +152,7 @@ class FakeOfflineCopy : OfflineCopy {
                 val plan = planRemoval(rows.firstOrNull { it.serverId == id })
                 rows.removeAll { it.localId in plan.deletions }
                 sectionRows.keys.removeAll { it.first == id }
+                peopleRows.keys.removeAll { it.first == id }
                 syncedAt.remove("vault:$id")
             }
         }
@@ -159,6 +172,24 @@ class FakeOfflineCopy : OfflineCopy {
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
                 sectionRows[vaultId to content.kind] = Cached(content.withoutPhotos(), now)
+            }
+        }
+
+    override val people: PeopleCopy =
+        object : PeopleCopy {
+            override suspend fun one(
+                vaultId: String,
+                filter: PeopleFilter,
+            ): Cached<PeopleList>? = if (owner == null) null else peopleRows[vaultId to filter]
+
+            override suspend fun replace(
+                owner: Owner,
+                vaultId: String,
+                list: PeopleList,
+                now: Long,
+            ) {
+                if (owner != this@FakeOfflineCopy.owner) return
+                peopleRows[vaultId to list.filter] = Cached(list.withoutPhotos(), now)
             }
         }
 

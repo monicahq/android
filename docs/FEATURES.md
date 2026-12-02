@@ -37,3 +37,8 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Vault: The vault's name at the top opens a menu to switch to another vault or go back to all vaults.
 * Vault: The dashboard stays readable without a connection, each section from its own copy, and reloads when pulled down.
 * Vault: Search, the vault's other tabs and the "see all" buttons are shown, disabled until their screens exist.
+* People: The People tab of a vault lists its contacts by name, favourites first under their own header, with each person's photo or initials, their email and phone, and when you last spoke.
+* People: Searching filters the list as you type, and the Everybody, Favourites and Partial contacts filters show how many people each holds.
+* People: The list loads more people as you scroll, and reloads when pulled down.
+* People: The list stays readable without a connection, each filter from its own copy; searching says it needs a connection.
+* People: Statistics, sorting, adding a contact, the Things and Knowledge tabs and opening a person are shown, disabled until their screens exist.

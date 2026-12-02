@@ -6,6 +6,10 @@ import android.icu.text.RelativeDateTimeFormatter.Direction
 import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import com.monicahq.android.R
+import com.monicahq.android.vault.Ago
+import com.monicahq.android.vault.timelineAgo
 import java.util.concurrent.TimeUnit
 
 /**
@@ -26,5 +30,24 @@ internal fun relativeTime(
         hours < 1 -> formatter.format(minutes.toDouble(), Direction.LAST, RelativeUnit.MINUTES)
         days < 1 -> formatter.format(hours.toDouble(), Direction.LAST, RelativeUnit.HOURS)
         else -> formatter.format(days.toDouble(), Direction.LAST, RelativeUnit.DAYS)
+    }
+}
+
+/** ICU's relative formatter in the screen's language. */
+@Composable
+internal fun relativeFormatter(): RelativeDateTimeFormatter = RelativeDateTimeFormatter.getInstance(LocalConfiguration.current.locales[0])
+
+/** "3 weeks ago", "Today", "this month": how long ago a day was, as [timelineAgo] measured it. */
+@Composable
+internal fun agoText(ago: Ago): String {
+    val formatter = relativeFormatter()
+    return when (ago) {
+        Ago.Today -> stringResource(R.string.dashboard_today)
+        Ago.ThisMonth -> formatter.format(Direction.THIS, AbsoluteUnit.MONTH)
+        Ago.ThisYear -> formatter.format(Direction.THIS, AbsoluteUnit.YEAR)
+        is Ago.Days -> formatter.format(ago.count.toDouble(), Direction.LAST, RelativeUnit.DAYS)
+        is Ago.Weeks -> formatter.format(ago.count.toDouble(), Direction.LAST, RelativeUnit.WEEKS)
+        is Ago.Months -> formatter.format(ago.count.toDouble(), Direction.LAST, RelativeUnit.MONTHS)
+        is Ago.Years -> formatter.format(ago.count.toDouble(), Direction.LAST, RelativeUnit.YEARS)
     }
 }

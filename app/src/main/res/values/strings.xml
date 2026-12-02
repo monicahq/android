@@ -151,4 +151,35 @@
     <string name="dashboard_tab_knowledge">Knowledge</string>
     <string name="dashboard_expanded">Expanded</string>
     <string name="dashboard_collapsed">Collapsed</string>
+    <!-- People (specs/007-people-list) -->
+    <string name="people_title">People</string>
+    <plurals name="people_count">
+        <item quantity="one">%d person</item>
+        <item quantity="other">%d people</item>
+    </plurals>
+    <string name="people_loading">Loading the people</string>
+    <string name="people_search_placeholder">Search names and nicknames</string>
+    <string name="people_filter_everybody">Everybody</string>
+    <string name="people_filter_favourites">Favourites</string>
+    <string name="people_filter_partial">Partial contacts</string>
+    <string name="people_group_favourites">Favourites</string>
+    <string name="people_group_others">Everybody else</string>
+    <string name="people_label_count">%1$s, %2$s</string>
+    <string name="people_sorted_by_name">Sorted by name</string>
+    <string name="people_last_spoke">Last spoke</string>
+    <string name="people_last_spoke_description">Last spoke: %1$s</string>
+    <string name="people_not_yet">Not yet</string>
+    <string name="people_you">You</string>
+    <string name="people_favourite">Favourite</string>
+    <string name="people_partial_contact">Partial contact</string>
+    <string name="people_details_separator">"\u0020·\u0020"</string>
+    <string name="people_statistics">Statistics</string>
+    <string name="people_empty_title">Nobody here yet</string>
+    <string name="people_empty_body">This vault holds nobody so far. Everybody you write down here appears on this list.</string>
+    <string name="people_nothing_matches">Nothing matches</string>
+    <string name="people_nothing_matches_body">Try a shorter search, or another filter above.</string>
+    <string name="people_search_offline">Searching needs a connection.</string>
+    <string name="people_load_more_failed">These people could not be loaded.</string>
+    <string name="people_refresh_failed">The people could not be updated.</string>
+    <string name="people_clear_search">Clear the search</string>
 </resources>
