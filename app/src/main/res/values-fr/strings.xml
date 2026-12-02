@@ -79,7 +79,6 @@
     </plurals>
     <string name="vault_not_found">Ce coffre n’existe plus.</string>
     <string name="vault_back_to_list">Retour à vos coffres</string>
-    <string name="navigate_back">Retour</string>
     <string name="account_button">Votre compte</string>
 
     <string name="new_vault_title">Nouveau coffre</string>
@@ -107,4 +106,38 @@
     <string name="vault_title">Coffre</string>
     <string name="vault_loading">Chargement du coffre</string>
     <string name="stale_notice">Pas à jour. Mis à jour %1$s.</string>
+
+    <!-- Tableau de bord d’un coffre (specs/006-vault-detail) -->
+    <string name="dashboard_timeline">Chronologie</string>
+    <string name="dashboard_attention">À traiter</string>
+    <string name="dashboard_favourites">Personnes favorites</string>
+    <string name="dashboard_recent">Consultés récemment</string>
+    <string name="dashboard_timeline_empty">Rien dans la chronologie pour l’instant</string>
+    <string name="dashboard_attention_empty">Rien à faire cette semaine</string>
+    <string name="dashboard_favourites_empty">Personne ici pour le moment</string>
+    <string name="dashboard_recent_empty">Aucune page ouverte pour le moment</string>
+    <string name="dashboard_timeline_see_all">Voir toute la chronologie</string>
+    <string name="dashboard_attention_see_all">Tous les rappels</string>
+    <string name="dashboard_favourites_see_all">Tous les favoris</string>
+    <string name="dashboard_recent_see_all">Tout voir</string>
+    <string name="dashboard_section_heading">%1$s, %2$d</string>
+    <string name="dashboard_with">Avec %1$s</string>
+    <string name="dashboard_list_separator">",\u0020"</string>
+    <string name="dashboard_overdue">En retard</string>
+    <string name="dashboard_today">Aujourd’hui</string>
+    <string name="dashboard_yesterday">Hier</string>
+    <string name="dashboard_deleted_contact">Un contact supprimé</string>
+    <string name="dashboard_section_loading">Chargement de %1$s</string>
+    <string name="dashboard_your_vaults">Vos coffres</string>
+    <string name="dashboard_all_vaults">Tous mes coffres</string>
+    <string name="dashboard_switch_vault">Changer de coffre, %1$s</string>
+    <string name="dashboard_vault_details_separator">"\u0020·\u0020"</string>
+    <string name="dashboard_search">Rechercher</string>
+    <string name="dashboard_tab_dashboard">Tableau de bord</string>
+    <string name="dashboard_tab_people">Personnes</string>
+    <string name="dashboard_tab_add">Ajouter un contact</string>
+    <string name="dashboard_tab_things">Objets</string>
+    <string name="dashboard_tab_knowledge">Connaissances</string>
+    <string name="dashboard_expanded">Déplié</string>
+    <string name="dashboard_collapsed">Replié</string>
 </resources>

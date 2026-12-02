@@ -1,5 +1,7 @@
 package com.monicahq.android.offline
 
+import com.monicahq.android.vault.SectionContent
+import com.monicahq.android.vault.SectionKind
 import com.monicahq.android.vault.Vault
 
 /** Whom the offline copy belongs to: one account on one instance. */
@@ -41,6 +43,28 @@ interface OfflineCopy {
     suspend fun contacted(now: Long)
 
     val vaults: VaultCopy
+
+    val sections: SectionCopy
+}
+
+/**
+ * The sections of the vaults' dashboards, one per vault and kind, each with the time the instance
+ * answered it (specs/006-vault-detail/data-model.md). Photo addresses are never kept.
+ */
+interface SectionCopy {
+    /** The section last received, or null when never received or unreadable. */
+    suspend fun one(
+        vaultId: String,
+        kind: SectionKind,
+    ): Cached<SectionContent>?
+
+    /** Replaces the section with the instance's answer. */
+    suspend fun replace(
+        owner: Owner,
+        vaultId: String,
+        content: SectionContent,
+        now: Long,
+    )
 }
 
 /** The vaults part of the copy. */

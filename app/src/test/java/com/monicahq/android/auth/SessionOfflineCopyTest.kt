@@ -5,6 +5,10 @@ import com.monicahq.android.TestGraph
 import com.monicahq.android.network.ApiResult
 import com.monicahq.android.offline.Owner
 import com.monicahq.android.offline.RoomOfflineCopy
+import com.monicahq.android.vault.DatePrecision
+import com.monicahq.android.vault.SectionKind
+import com.monicahq.android.vault.TimelineEntry
+import com.monicahq.android.vault.TimelineSection
 import com.monicahq.android.vault.Vault
 import com.monicahq.android.vault.VaultColour
 import kotlinx.coroutines.flow.first
@@ -95,6 +99,47 @@ class SessionOfflineCopyTest {
 
             assertErasedBeforeSignedOut()
             assertEquals(SessionState.SignedOut(SignOutReason.Revoked), sessions.state.value)
+        }
+
+    /** A dashboard section kept on the phone, as the vault screen leaves it (spec 006, FR-022). */
+    private suspend fun withASection() {
+        copy.vaults.replaceAll(jane, listOf(personal), graph.now)
+        copy.sections.replace(
+            jane,
+            "v1",
+            TimelineSection(1, listOf(TimelineEntry("e1", "Trip", emptyList(), "2026-11-01", DatePrecision.Day))),
+            graph.now,
+        )
+        assertEquals(1, copy.sectionCount)
+    }
+
+    @Test
+    fun `the dashboard sections are erased with the copy at sign-out and when the session ends`() =
+        runTest {
+            signedIn()
+            withASection()
+            sessions.logOut()
+            assertErasedBeforeSignedOut()
+            assertEquals(0, copy.sectionCount)
+
+            signedIn()
+            withASection()
+            monica.validAccessToken = "rotated-elsewhere"
+            monica.validRefreshToken = null
+            assertEquals(ApiResult.SessionEnded, checkNotNull(sessions.apiClient()).me())
+            assertErasedBeforeSignedOut()
+            assertEquals(0, copy.sectionCount)
+        }
+
+    @Test
+    fun `switching instance never shows the first instance's sections`() =
+        runTest {
+            signedIn()
+            withASection()
+
+            graph.signIn(other)
+
+            assertNull(copy.sections.one("v1", SectionKind.Timeline))
         }
 
     @Test

@@ -167,13 +167,17 @@ offline/   OfflineCopy (interface), RoomOfflineCopy (Room + SQLCipher), OfflineD
   (only on the instance's origin, with the token), holds them in memory for an hour, per session,
   and nothing writes them to disk (the HTTP client has no cache). The copy keeps faces without their
   photo address, so offline every face shows initials (specs/005-vaults-list-details, R4 and R7).
+- A screen made of parts that load on their own keeps one row per part, so each has its own
+  freshness: the vault dashboard stores each section as one JSON row of `vault_sections`
+  (`vaultId:kind`), deleted with its vault (specs/006-vault-detail, R4).
 
 ## Navigation
 
 Navigation Compose with type-safe routes, in `SignedInApp.kt`: `VaultsDestination` (start),
 `VaultDestination(id)`, `NewVaultDestination(hasVaults)`. A ViewModel that needs its route's
 arguments gets them through its factory (`VaultViewModel.factory(id)`), so it stays a plain class in
-unit tests.
+unit tests. Opening another vault from the vault switcher replaces the current vault screen
+(`popUpTo<VaultsDestination>()`), so back always leads to the list.
 
 ### HTTPS and local development
 

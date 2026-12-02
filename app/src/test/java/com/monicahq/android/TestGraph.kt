@@ -15,6 +15,7 @@ import com.monicahq.android.instance.InstanceChecker
 import com.monicahq.android.instance.InstanceRepository
 import com.monicahq.android.network.HttpClients
 import com.monicahq.android.offline.FakeOfflineCopy
+import com.monicahq.android.vault.VaultDashboardRepository
 import com.monicahq.android.vault.VaultRepository
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
@@ -35,6 +36,7 @@ class TestGraph {
     val instanceRepository = InstanceRepository(FakePreferencesDataStore())
     val vaultRepository = VaultRepository(sessionManager, offlineCopy, clock = { now })
     val avatarRepository = AvatarRepository(sessionManager, clock = { now })
+    val dashboardRepository = VaultDashboardRepository(sessionManager, offlineCopy, clock = { now })
 
     /** Starts a sign-in on [monica] and returns the authorization address the browser would open. */
     suspend fun startSignIn(

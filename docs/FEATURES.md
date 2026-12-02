@@ -32,3 +32,8 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Vaults: Each card counts the dates of the vault this month, overdue ones included.
 * Vaults: Without a connection, the cards keep their details and show initials instead of photos.
 * Privacy: Contacts' photos are never stored on the phone.
+* Vault: Opening a vault shows its dashboard, with the web's four sections: the last life events, the dates needing attention, the favourite people and the people viewed recently.
+* Vault: Each section folds and unfolds from its header, and stays as left while the screen is open.
+* Vault: The vault's name at the top opens a menu to switch to another vault or go back to all vaults.
+* Vault: The dashboard stays readable without a connection, each section from its own copy, and reloads when pulled down.
+* Vault: Search, the vault's other tabs and the "see all" buttons are shown, disabled until their screens exist.

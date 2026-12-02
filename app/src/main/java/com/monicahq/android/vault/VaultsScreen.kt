@@ -253,7 +253,7 @@ private fun TopBar(
 
 /** The person's initials in a circle, or a person icon when their name has no letters. */
 @Composable
-private fun AccountButton(
+internal fun AccountButton(
     initials: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -418,7 +418,10 @@ private fun Faces(
 
 /** One face in a circle, decorative: its row speaks for it. A photo that cannot be read shows the initials. */
 @Composable
-private fun FaceCircle(face: FaceShown) {
+internal fun FaceCircle(
+    face: FaceShown,
+    size: androidx.compose.ui.unit.Dp = 30.dp,
+) {
     val photo = (face as? FaceShown.Photo)?.avatar
     val image =
         remember(photo) {
@@ -434,7 +437,7 @@ private fun FaceCircle(face: FaceShown) {
         modifier =
             Modifier
                 // Grows into a pill rather than cutting the letters at the largest font size.
-                .sizeIn(minWidth = 30.dp, minHeight = 30.dp)
+                .sizeIn(minWidth = size, minHeight = size)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 // The muted text colour: the outline reaches 3:1 in light and dark, where outlineVariant does not.
@@ -443,7 +446,7 @@ private fun FaceCircle(face: FaceShown) {
     ) {
         when {
             image != null -> {
-                Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(30.dp))
+                Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
             }
 
             initials != null -> {

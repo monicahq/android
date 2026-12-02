@@ -5,6 +5,8 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import com.monicahq.android.auth.TokenCipher
 import com.monicahq.android.vault.Face
+import com.monicahq.android.vault.SectionContent
+import com.monicahq.android.vault.SectionKind
 import com.monicahq.android.vault.Vault
 import com.monicahq.android.vault.VaultColour
 import kotlinx.coroutines.CancellationException
@@ -166,6 +168,8 @@ class RoomOfflineCopy(
                 val plan = planCollection(dao.all(), answer) { row, localId -> row.copy(localId = localId) }
                 dao.delete(plan.deletions)
                 dao.upsert(plan.upserts)
+                // A vault no longer listed takes its dashboard with it.
+                db.sections().deleteForVaultsOtherThan(vaults.map { it.id })
                 db.syncMeta().upsert(SyncMetaEntity(VAULTS, now))
             }
 
@@ -191,7 +195,45 @@ class RoomOfflineCopy(
             ) = write(owner) { db ->
                 val dao = db.vaults()
                 dao.delete(planRemoval(dao.byServerId(id)).deletions)
+                db.sections().deleteForVault(id)
                 db.syncMeta().delete(vaultResource(id))
+            }
+        }
+
+    override val sections: SectionCopy =
+        object : SectionCopy {
+            override suspend fun one(
+                vaultId: String,
+                kind: SectionKind,
+            ): Cached<SectionContent>? =
+                read { db ->
+                    val row = db.sections().byLocalId(sectionId(vaultId, kind)) ?: return@read null
+                    // Content that cannot be read back (an older format) is no copy.
+                    val content = runCatching { sectionsJson.decodeFromString<SectionContent>(row.content) }.getOrNull()
+                    content?.takeIf { it.kind == kind }?.let { Cached(it, row.syncedAt) }
+                }
+
+            override suspend fun replace(
+                owner: Owner,
+                vaultId: String,
+                content: SectionContent,
+                now: Long,
+            ) = write(owner) { db ->
+                val dao = db.sections()
+                val id = sectionId(vaultId, content.kind)
+                val row =
+                    VaultSectionEntity(
+                        localId = id,
+                        serverId = id,
+                        syncState = SyncState.Synced.stored,
+                        serverUpdatedAt = null,
+                        syncedAt = now,
+                        vaultId = vaultId,
+                        kind = content.kind.stored,
+                        // The photo addresses are left out: no photo is ever kept or asked for from the copy.
+                        content = sectionsJson.encodeToString(content.withoutPhotos()),
+                    )
+                dao.upsert(planOne(dao.byLocalId(id), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
             }
         }
 
@@ -274,6 +316,11 @@ class RoomOfflineCopy(
         private const val VAULTS = "vaults"
 
         private fun vaultResource(id: String) = "vault:$id"
+
+        private fun sectionId(
+            vaultId: String,
+            kind: SectionKind,
+        ) = "$vaultId:${kind.stored}"
     }
 }
 
@@ -324,3 +371,5 @@ private data class KeptFace(
 )
 
 private val facesJson = Json { ignoreUnknownKeys = true }
+
+private val sectionsJson = Json { ignoreUnknownKeys = true }
