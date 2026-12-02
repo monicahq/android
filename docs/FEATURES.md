@@ -42,3 +42,10 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * People: The list loads more people as you scroll, and reloads when pulled down.
 * People: The list stays readable without a connection, each filter from its own copy; searching says it needs a connection.
 * People: Statistics, sorting, adding a contact, the Things and Knowledge tabs and opening a person are shown, disabled until their screens exist.
+* Vault: The Search button of a vault's dashboard opens the vault's search, like the web's Search page.
+* Search: Typing finds people by their name, what is written on them and the people linked to them, showing where the words were found.
+* Search: The words typed are highlighted, archived people are marked, and more results load as you scroll.
+* Search: A choice between this vault and every vault, each person showing their vault.
+* Search: Without a connection, the people kept on the phone are searched by name, email and phone, saying the results are partial and how old they are.
+* Search: When the instance's search engine is down, the screen says so instead of saying nothing matches.
+* Errors: An instance that cannot answer for a moment now says so instead of showing an unexpected answer.
