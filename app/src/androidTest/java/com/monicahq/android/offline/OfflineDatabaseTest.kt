@@ -6,7 +6,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.monicahq.android.auth.KeystoreTokenCipher
+import com.monicahq.android.vault.DatePrecision
 import com.monicahq.android.vault.Face
+import com.monicahq.android.vault.FavouritesSection
+import com.monicahq.android.vault.PersonRow
+import com.monicahq.android.vault.SectionContent
+import com.monicahq.android.vault.SectionKind
+import com.monicahq.android.vault.TimelineEntry
+import com.monicahq.android.vault.TimelineSection
 import com.monicahq.android.vault.Vault
 import com.monicahq.android.vault.VaultColour
 import kotlinx.coroutines.Dispatchers
@@ -306,4 +313,88 @@ class OfflineDatabaseTest {
         }
         context.deleteDatabase(name)
     }
+
+    @Test
+    fun aVersionTwoCopyMigratesWithAnEmptySectionsTable() {
+        val name = "migration-test-${UUID.randomUUID()}"
+        val helper =
+            MigrationTestHelper(
+                InstrumentationRegistry.getInstrumentation(),
+                OfflineDatabase::class.java,
+            )
+        helper.createDatabase(name, 2).use { db ->
+            db.execSQL(
+                "INSERT INTO vaults (local_id, server_id, sync_state, server_updated_at, synced_at, name, description, colour, " +
+                    "is_default, contact_count, position) VALUES ('v1', 'v1', 'synced', NULL, 1, 'Personal', NULL, '#3f5fd0', 1, 3, 0)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(name, 3, true).use { db ->
+            db.query("SELECT name FROM vaults").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals("Personal", row.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM vault_sections").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals(0, row.getInt(0))
+            }
+        }
+        context.deleteDatabase(name)
+    }
+
+    // The dashboard's sections (spec 006, FR-019–FR-022)
+
+    private val timeline =
+        TimelineSection(
+            716,
+            listOf(TimelineEntry("e1", "Trip to London", listOf("Phoebe Buffay"), "2026-11-28", DatePrecision.Day)),
+        )
+
+    private val favourites =
+        FavouritesSection(1, listOf(PersonRow("c1", "Rachel Green", avatarUrl = "https://monica.test/api/v1/vaults/v1/contacts/c1/avatar")))
+
+    @Test
+    fun aSectionReadsBackWithoutAnyPhotoAddress() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+            copy.vaults.replaceAll(jane, listOf(personal), now)
+
+            copy.sections.replace(jane, "v1", timeline, now)
+            copy.sections.replace(jane, "v1", favourites, now + 1)
+
+            assertEquals(Cached<SectionContent>(timeline, now), copy.sections.one("v1", SectionKind.Timeline))
+            assertEquals(
+                Cached<SectionContent>(FavouritesSection(1, listOf(PersonRow("c1", "Rachel Green"))), now + 1),
+                copy.sections.one("v1", SectionKind.Favourites),
+            )
+            assertNull(copy.sections.one("v1", SectionKind.Recent))
+        }
+
+    @Test
+    fun aSectionForAnotherOwnerIsDropped() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+
+            copy.sections.replace(Owner("https://elsewhere.test", "7"), "v1", timeline, now)
+
+            assertNull(copy.sections.one("v1", SectionKind.Timeline))
+        }
+
+    @Test
+    fun theSectionsOfAVaultLeaveWithIt() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+            copy.vaults.replaceAll(jane, listOf(personal, family, work), now)
+            copy.sections.replace(jane, "v1", timeline, now)
+            copy.sections.replace(jane, "v2", timeline, now)
+            copy.sections.replace(jane, "v3", timeline, now)
+
+            // Gone from the list, then gone on its own.
+            copy.vaults.replaceAll(jane, listOf(personal, work), now + 1)
+            copy.vaults.remove(jane, "v3")
+
+            assertEquals(Cached<SectionContent>(timeline, now), copy.sections.one("v1", SectionKind.Timeline))
+            assertNull(copy.sections.one("v2", SectionKind.Timeline))
+            assertNull(copy.sections.one("v3", SectionKind.Timeline))
+        }
 }

@@ -86,7 +86,6 @@
     </plurals>
     <string name="vault_not_found">This vault no longer exists.</string>
     <string name="vault_back_to_list">Back to your vaults</string>
-    <string name="navigate_back">Back</string>
     <string name="account_button">Your account</string>
 
     <string name="new_vault_title">New vault</string>
@@ -118,4 +117,38 @@
     <!-- Shown when a screen shows the copy kept on the phone because the instance cannot be reached.
          %1$s is a relative time, already in the person's language: "3 hours ago" -->
     <string name="stale_notice">Not up to date. Last updated %1$s.</string>
+
+    <!-- Vault dashboard (specs/006-vault-detail) -->
+    <string name="dashboard_timeline">Timeline</string>
+    <string name="dashboard_attention">Needs your attention</string>
+    <string name="dashboard_favourites">Favourite people</string>
+    <string name="dashboard_recent">Recently viewed</string>
+    <string name="dashboard_timeline_empty">Nothing on the timeline yet</string>
+    <string name="dashboard_attention_empty">Nothing due this week</string>
+    <string name="dashboard_favourites_empty">Nobody here yet</string>
+    <string name="dashboard_recent_empty">Nobody opened yet</string>
+    <string name="dashboard_timeline_see_all">See the whole timeline</string>
+    <string name="dashboard_attention_see_all">All reminders</string>
+    <string name="dashboard_favourites_see_all">All favourites</string>
+    <string name="dashboard_recent_see_all">See all</string>
+    <string name="dashboard_section_heading">%1$s, %2$d</string>
+    <string name="dashboard_with">With %1$s</string>
+    <string name="dashboard_list_separator">",\u0020"</string>
+    <string name="dashboard_overdue">Overdue</string>
+    <string name="dashboard_today">Today</string>
+    <string name="dashboard_yesterday">Yesterday</string>
+    <string name="dashboard_deleted_contact">A deleted contact</string>
+    <string name="dashboard_section_loading">Loading %1$s</string>
+    <string name="dashboard_your_vaults">Your vaults</string>
+    <string name="dashboard_all_vaults">All my vaults</string>
+    <string name="dashboard_switch_vault">Switch vault, %1$s</string>
+    <string name="dashboard_vault_details_separator">"\u0020·\u0020"</string>
+    <string name="dashboard_search">Search</string>
+    <string name="dashboard_tab_dashboard">Dashboard</string>
+    <string name="dashboard_tab_people">People</string>
+    <string name="dashboard_tab_add">Add contact</string>
+    <string name="dashboard_tab_things">Things</string>
+    <string name="dashboard_tab_knowledge">Knowledge</string>
+    <string name="dashboard_expanded">Expanded</string>
+    <string name="dashboard_collapsed">Collapsed</string>
 </resources>

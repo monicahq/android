@@ -16,16 +16,19 @@ import androidx.room.Upsert
  * data has the five synchronisation columns. The schema is exported to `app/schemas/`: a new version
  * comes with a migration and its test, never a destructive fallback.
  *
- * Version 2 adds the vault card's details (specs/005-vaults-list-details/data-model.md).
+ * Version 2 adds the vault card's details (specs/005-vaults-list-details/data-model.md); version 3
+ * the sections of the vault dashboards (specs/006-vault-detail/data-model.md).
  */
 @Database(
-    entities = [VaultEntity::class, SyncMetaEntity::class, SessionMetaEntity::class],
-    version = 2,
+    entities = [VaultEntity::class, VaultSectionEntity::class, SyncMetaEntity::class, SessionMetaEntity::class],
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class OfflineDatabase : RoomDatabase() {
     abstract fun vaults(): VaultDao
+
+    abstract fun sections(): VaultSectionDao
 
     abstract fun syncMeta(): SyncMetaDao
 
@@ -66,6 +69,41 @@ interface VaultDao {
 
     @Query("DELETE FROM vaults WHERE local_id IN (:localIds)")
     suspend fun delete(localIds: List<String>)
+}
+
+/** One section of one vault's dashboard, as JSON: always read and written whole (research R4). */
+@Entity(
+    tableName = "vault_sections",
+    indices = [Index(value = ["server_id"], unique = true), Index(value = ["vault_id"])],
+)
+data class VaultSectionEntity(
+    /** `{vaultId}:{kind}`: a section has no id of its own on the instance. */
+    @PrimaryKey @ColumnInfo(name = "local_id") override val localId: String,
+    @ColumnInfo(name = "server_id") override val serverId: String?,
+    @ColumnInfo(name = "sync_state", defaultValue = "synced") override val syncState: String,
+    /** Always null: the endpoints give no version. */
+    @ColumnInfo(name = "server_updated_at") val serverUpdatedAt: Long?,
+    @ColumnInfo(name = "synced_at") val syncedAt: Long,
+    @ColumnInfo(name = "vault_id") val vaultId: String,
+    /** One of `SectionKind.stored`. */
+    val kind: String,
+    /** The section as JSON, without any photo address. */
+    val content: String,
+) : SyncedRow
+
+@Dao
+interface VaultSectionDao {
+    @Query("SELECT * FROM vault_sections WHERE local_id = :localId")
+    suspend fun byLocalId(localId: String): VaultSectionEntity?
+
+    @Upsert
+    suspend fun upsert(rows: List<VaultSectionEntity>)
+
+    @Query("DELETE FROM vault_sections WHERE vault_id = :vaultId AND sync_state = 'synced'")
+    suspend fun deleteForVault(vaultId: String)
+
+    @Query("DELETE FROM vault_sections WHERE vault_id NOT IN (:vaultIds) AND sync_state = 'synced'")
+    suspend fun deleteForVaultsOtherThan(vaultIds: List<String>)
 }
 
 /** When a collection (`vaults`) or a record (`vault:<id>`) was last answered by the instance. */

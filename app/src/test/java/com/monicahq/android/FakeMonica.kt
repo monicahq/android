@@ -1,6 +1,8 @@
 package com.monicahq.android
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -175,13 +177,53 @@ class FakeMonica(
         contactId: String,
     ): String = "$url/api/v1/vaults/$vaultId/contacts/$contactId/avatar"
 
+    /** A past life event of a vault, as the life events endpoint answers it. */
+    data class LifeEvent(
+        val id: String,
+        val name: String,
+        val participants: List<String> = emptyList(),
+        val happenedOn: String = "2026-11-01",
+        val precision: String = "day",
+    )
+
+    /** A reminder date of a vault: overdue, today or upcoming. */
+    data class Occurrence(
+        val id: String?,
+        val name: String,
+        val date: String,
+        val category: String,
+        /** type, id, name; null once the record is gone. */
+        val subject: Triple<String, String, String>? = null,
+    )
+
+    /** A contact of a vault. */
+    data class Contact(
+        val id: String,
+        val name: String,
+        val isFavourite: Boolean = false,
+        val hasAvatar: Boolean = false,
+        /** Seconds since 1970; null when never viewed. */
+        val lastConsultedAt: Long? = null,
+    )
+
+    /** By vault id. */
+    val lifeEvents = ConcurrentHashMap<String, List<LifeEvent>>()
+    val occurrences = ConcurrentHashMap<String, List<Occurrence>>()
+    val contacts = ConcurrentHashMap<String, List<Contact>>()
+
+    /** False for an instance older than the `sort=last-viewed` change: it answers 422. */
+    @Volatile
+    var supportsLastViewed = true
+
     private fun route(
         request: RecordedRequest,
         path: String,
     ): MockResponse {
         val avatar = AVATAR_PATH.matchEntire(path)
+        val list = VAULT_LIST_PATH.matchEntire(path)
         return when {
             avatar != null -> avatar(request, avatar.groupValues[1], avatar.groupValues[2])
+            list != null -> vaultList(request, list.groupValues[1], list.groupValues[2])
             path.startsWith("/api/v1/vaults/") -> vault(request, path.substringAfterLast('/'))
             else -> notFound()
         }
@@ -202,6 +244,136 @@ class FakeMonica(
             .body(Buffer().write(bytes))
             .build()
     }
+
+    private fun vaultList(
+        request: RecordedRequest,
+        vaultId: String,
+        resource: String,
+    ): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (vaults.none { it.id == vaultId }) return notFound()
+        val perPage = request.url.queryParameter("per_page")?.toIntOrNull() ?: 25
+        val items: List<JsonObject> =
+            when (resource) {
+                "life-events" -> {
+                    lifeEvents[vaultId].orEmpty().map { lifeEventJson(it) }
+                }
+
+                "reminder-occurrences" -> {
+                    occurrences[vaultId].orEmpty().map { occurrenceJson(it) }
+                }
+
+                else -> {
+                    val all = contacts[vaultId].orEmpty()
+                    val chosen =
+                        when {
+                            request.url.queryParameter("sort") == "last-viewed" -> {
+                                if (!supportsLastViewed) {
+                                    return json(
+                                        """{"message":"The selected sort is invalid.","errors":{"sort":["Invalid."]}}""",
+                                        code = 422,
+                                    )
+                                }
+                                all.sortedWith(compareBy<Contact> { it.lastConsultedAt == null }.thenByDescending { it.lastConsultedAt })
+                            }
+
+                            request.url.queryParameter("filter") == "favourites" -> {
+                                all.filter { it.isFavourite }.sortedBy { it.name }
+                            }
+
+                            else -> {
+                                all.sortedBy { it.name }
+                            }
+                        }
+                    chosen.map { contactJson(vaultId, it) }
+                }
+            }
+        val data = items.take(perPage).joinToString(",")
+        return json("""{"data":[$data],"meta":{"page":1,"per_page":$perPage,"total":${items.size}}}""")
+    }
+
+    private fun lifeEventJson(event: LifeEvent): JsonObject =
+        buildJsonObject {
+            put("type", "life_event")
+            put("id", event.id)
+            put(
+                "attributes",
+                buildJsonObject {
+                    put("name", event.name)
+                    put("happened_on", event.happenedOn)
+                    put("date_precision", event.precision)
+                    put(
+                        "participants",
+                        buildJsonArray {
+                            event.participants.forEachIndexed { i, name ->
+                                add(
+                                    buildJsonObject {
+                                        put("id", "p-$i")
+                                        put("name", name)
+                                        put("position", i)
+                                    },
+                                )
+                            }
+                        },
+                    )
+                },
+            )
+        }
+
+    private fun occurrenceJson(occurrence: Occurrence): JsonObject =
+        buildJsonObject {
+            put("type", "reminder_occurrence")
+            put("id", occurrence.id)
+            put(
+                "attributes",
+                buildJsonObject {
+                    put("name", occurrence.name)
+                    put("date", occurrence.date)
+                    put("category", occurrence.category)
+                    val subject = occurrence.subject
+                    if (subject == null) {
+                        put("subject", JsonNull)
+                    } else {
+                        put(
+                            "subject",
+                            buildJsonObject {
+                                put("type", subject.first)
+                                put("id", subject.second)
+                                put("name", subject.third)
+                            },
+                        )
+                    }
+                },
+            )
+        }
+
+    private fun contactJson(
+        vaultId: String,
+        contact: Contact,
+    ): JsonObject =
+        buildJsonObject {
+            put("type", "contact")
+            put("id", contact.id)
+            put(
+                "attributes",
+                buildJsonObject {
+                    put("name", contact.name)
+                    put("is_favourite", contact.isFavourite)
+                    put("last_consulted_at", contact.lastConsultedAt)
+                    if (contact.hasAvatar) {
+                        put(
+                            "avatar",
+                            buildJsonObject {
+                                put("id", "file-${contact.id}")
+                                put("url", "$url/vaults/$vaultId/files/file-${contact.id}")
+                            },
+                        )
+                    } else {
+                        put("avatar", JsonNull)
+                    }
+                },
+            )
+        }
 
     /** Adds vaults named [names], the first one default. */
     fun addVaults(vararg names: String) {
@@ -288,6 +460,7 @@ class FakeMonica(
         const val CLIENT_ID = "0198f6a4-7c2e-7d3b-9a61-5e0b4c8d2f17"
         const val CODE = "the-code"
         private val AVATAR_PATH = Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+)/avatar")
+        private val VAULT_LIST_PATH = Regex("/api/v1/vaults/([^/]+)/(life-events|reminder-occurrences|contacts)")
 
         fun json(
             body: String,

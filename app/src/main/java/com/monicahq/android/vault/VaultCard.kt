@@ -65,7 +65,7 @@ fun vaultCardContent(
     val faces = vault.faces ?: return VaultCardContent(CardSubtitle.Contacts(vault.contactCount), null, null, null)
     return VaultCardContent(
         subtitle = vault.lastVisitedAt?.let { CardSubtitle.Opened(it) } ?: CardSubtitle.NotOpened,
-        faces = faces.map { face -> faceShown(face, face.avatarUrl?.let { avatars[it] }) },
+        faces = faces.map { face -> faceShown(face.name, face.avatarUrl?.let { avatars[it] }) },
         facesLine =
             when {
                 faces.isEmpty() -> FacesLine.Nobody
@@ -76,11 +76,12 @@ fun vaultCardContent(
     )
 }
 
-private fun faceShown(
-    face: Face,
+/** A person's face: the photo when there is one, else their initials, else a person shape. */
+internal fun faceShown(
+    name: String,
     avatar: Avatar?,
 ): FaceShown {
-    val initials = personInitials(face.name)
+    val initials = personInitials(name)
     return when {
         avatar != null -> FaceShown.Photo(avatar, initials)
         initials != null -> FaceShown.Initials(initials)

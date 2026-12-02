@@ -1,5 +1,7 @@
 package com.monicahq.android.offline
 
+import com.monicahq.android.vault.SectionContent
+import com.monicahq.android.vault.SectionKind
 import com.monicahq.android.vault.Vault
 
 /**
@@ -30,8 +32,14 @@ class FakeOfflineCopy : OfflineCopy {
     private val rows = mutableListOf<VaultEntityLike>()
     private val syncedAt = mutableMapOf<String, Long>()
 
+    /** The dashboard sections, by vault id and kind, as the real copy keeps them (no photo address). */
+    private val sectionRows = mutableMapOf<Pair<String, SectionKind>, Cached<SectionContent>>()
+
     /** True when something is kept, open or not. */
-    val hasData: Boolean get() = storedOwner != null || rows.isNotEmpty() || syncedAt.isNotEmpty()
+    val hasData: Boolean get() = storedOwner != null || rows.isNotEmpty() || syncedAt.isNotEmpty() || sectionRows.isNotEmpty()
+
+    /** How many dashboard sections are kept, for every vault. */
+    val sectionCount: Int get() = sectionRows.size
 
     /** Pretends a copy for [owner] was left on disk by an earlier run, and the app just started: nothing is open. */
     fun leaveOnDisk(
@@ -74,6 +82,7 @@ class FakeOfflineCopy : OfflineCopy {
         lastContactAt = null
         rows.clear()
         syncedAt.clear()
+        sectionRows.clear()
     }
 
     override suspend fun contacted(now: Long) {
@@ -105,6 +114,8 @@ class FakeOfflineCopy : OfflineCopy {
                 rows.removeAll { it.localId in plan.deletions }
                 plan.upserts.forEach { upsert -> rows.removeAll { it.localId == upsert.localId } }
                 rows += plan.upserts
+                val listed = vaults.map { it.id }.toSet()
+                sectionRows.keys.removeAll { it.first !in listed }
                 syncedAt["vaults"] = now
             }
 
@@ -128,7 +139,26 @@ class FakeOfflineCopy : OfflineCopy {
                 if (owner != this@FakeOfflineCopy.owner) return
                 val plan = planRemoval(rows.firstOrNull { it.serverId == id })
                 rows.removeAll { it.localId in plan.deletions }
+                sectionRows.keys.removeAll { it.first == id }
                 syncedAt.remove("vault:$id")
+            }
+        }
+
+    override val sections: SectionCopy =
+        object : SectionCopy {
+            override suspend fun one(
+                vaultId: String,
+                kind: SectionKind,
+            ): Cached<SectionContent>? = if (owner == null) null else sectionRows[vaultId to kind]
+
+            override suspend fun replace(
+                owner: Owner,
+                vaultId: String,
+                content: SectionContent,
+                now: Long,
+            ) {
+                if (owner != this@FakeOfflineCopy.owner) return
+                sectionRows[vaultId to content.kind] = Cached(content.withoutPhotos(), now)
             }
         }
 

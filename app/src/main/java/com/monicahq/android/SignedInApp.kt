@@ -59,7 +59,17 @@ fun SignedInApp(
             )
         }
         composable<VaultDestination> { entry ->
-            VaultRoute(vaultId = entry.toRoute<VaultDestination>().id, onBack = { entry.ifOnTop { navController.popBackStack() } })
+            VaultRoute(
+                vaultId = entry.toRoute<VaultDestination>().id,
+                accountInitials = account.initials,
+                onAccountClick = accountViewModel::openSheet,
+                // Another vault replaces this one: back still leads to the list.
+                onOpenVault = { id ->
+                    entry.ifOnTop { navController.navigate(VaultDestination(id)) { popUpTo<VaultsDestination>() } }
+                },
+                onAllVaults = { entry.ifOnTop { navController.popBackStack(VaultsDestination, inclusive = false) } },
+                onBack = { entry.ifOnTop { navController.popBackStack() } },
+            )
         }
         composable<NewVaultDestination> { entry ->
             NewVaultRoute(
