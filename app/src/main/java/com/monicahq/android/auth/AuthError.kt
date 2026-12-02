@@ -33,6 +33,9 @@ enum class AuthError(
     SessionRevoked(R.string.auth_error_session_revoked),
     NotAllowed(R.string.auth_error_not_allowed),
     ServerError(R.string.auth_error_server),
+
+    /** The instance answered 503: down for maintenance, or a service it needs (search) is. */
+    Unavailable(R.string.auth_error_unavailable),
     ;
 
     companion object {

@@ -16,6 +16,7 @@ import com.monicahq.android.instance.InstanceChecker
 import com.monicahq.android.instance.InstanceRepository
 import com.monicahq.android.network.HttpClients
 import com.monicahq.android.offline.RoomOfflineCopy
+import com.monicahq.android.search.SearchRepository
 import com.monicahq.android.vault.VaultDashboardRepository
 import com.monicahq.android.vault.VaultRepository
 import kotlinx.coroutines.CoroutineScope
@@ -64,6 +65,7 @@ class MonicaApplication : Application() {
     val avatarRepository: AvatarRepository by lazy { AvatarRepository(sessionManager) }
     val dashboardRepository: VaultDashboardRepository by lazy { VaultDashboardRepository(sessionManager, offlineCopy) }
     val peopleRepository: PeopleRepository by lazy { PeopleRepository(sessionManager, offlineCopy) }
+    val searchRepository: SearchRepository by lazy { SearchRepository(sessionManager, offlineCopy) }
 
     val signInManager: SignInManager by lazy {
         SignInManager(authStore, instanceChecker, tokenClient, sessionManager, deviceName())

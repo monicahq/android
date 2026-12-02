@@ -224,14 +224,34 @@ class FakeMonica(
     @Volatile
     var supportsLastViewed = true
 
+    /** What the vault search finds, by vault id (`GET /vaults/{vault}/search`). */
+    val searchable = ConcurrentHashMap<String, List<Searchable>>()
+
+    /** True while the instance's search engine is down: the search answers 503. */
+    @Volatile
+    var searchUnavailable = false
+
+    /** A contact the search can find, and through what. */
+    data class Searchable(
+        val id: String,
+        val name: String,
+        /** Where the words are found besides the name: label to text (null for a link or sensitive value). */
+        val values: List<Pair<String, String?>> = emptyList(),
+        val archived: Boolean = false,
+        /** A record that is not a contact, which the app must skip. */
+        val type: String = "contact",
+    )
+
     private fun route(
         request: RecordedRequest,
         path: String,
     ): MockResponse {
         val avatar = AVATAR_PATH.matchEntire(path)
         val list = VAULT_LIST_PATH.matchEntire(path)
+        val search = SEARCH_PATH.matchEntire(path)
         return when {
             avatar != null -> avatar(request, avatar.groupValues[1], avatar.groupValues[2])
+            search != null -> search(request, search.groupValues[1])
             list != null -> vaultList(request, list.groupValues[1], list.groupValues[2])
             path.startsWith("/api/v1/vaults/") -> vault(request, path.substringAfterLast('/'))
             else -> notFound()
@@ -252,6 +272,78 @@ class FakeMonica(
             .addHeader("Cache-Control", "private, max-age=3600")
             .body(Buffer().write(bytes))
             .build()
+    }
+
+    /**
+     * The vault search, people group only, as `SearchRecords` answers: every word in the name or a
+     * value, `page` honoured only with a `group`, `data` empty when nothing is found.
+     */
+    private fun search(
+        request: RecordedRequest,
+        vaultId: String,
+    ): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (vaults.none { it.id == vaultId }) return notFound()
+        val query = request.url.queryParameter("query").orEmpty()
+        if (query.count { it.isLetterOrDigit() } < 2) {
+            return json(
+                """{"message":"Type at least two letters or digits to search.","errors":{"query":["Too short."]}}""",
+                code = 422,
+            )
+        }
+        if (searchUnavailable) return json("""{"message":"Search is unavailable right now"}""", code = 503)
+        val words = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val inScope = if (request.url.queryParameter("scope") == "account") vaults.map { it.id } else listOf(vaultId)
+        val found =
+            inScope.flatMap { id ->
+                searchable[id].orEmpty().mapNotNull { record ->
+                    val inName = words.all { it in record.name.lowercase() }
+                    val value = record.values.firstOrNull { (label, text) -> words.all { it in (text ?: label).lowercase() } }
+                    when {
+                        inName -> Triple(id, record, null)
+                        value != null -> Triple(id, record, value)
+                        else -> null
+                    }
+                }
+            }
+        if (found.isEmpty()) return json("""{"data":[],"meta":{"query":"$query","scope":"vault"}}""")
+        val group = request.url.queryParameter("group")
+        val page = if (group == null) 1 else request.url.queryParameter("page")?.toIntOrNull() ?: 1
+        val perPage = request.url.queryParameter("per_page")?.toIntOrNull() ?: 25
+        val results =
+            found.drop((page - 1) * perPage).take(perPage).map { (id, record, value) ->
+                buildJsonObject {
+                    put("type", record.type)
+                    put("id", record.id)
+                    put("name", record.name)
+                    put(
+                        "vault",
+                        buildJsonObject {
+                            put("id", id)
+                            put("name", vaults.first { it.id == id }.name)
+                        },
+                    )
+                    put("archived", record.archived)
+                    put("date", JsonNull)
+                    if (value == null) {
+                        put("matched", JsonNull)
+                    } else {
+                        put(
+                            "matched",
+                            buildJsonObject {
+                                put("label", value.first)
+                                put("excerpt", value.second?.let { JsonPrimitive(it) } ?: JsonNull)
+                            },
+                        )
+                    }
+                }
+            }
+        val nextPage = if (page * perPage < found.size) (page + 1).toString() else "null"
+        val data = results.joinToString(",")
+        return json(
+            """{"data":[{"group":"people","label":"People","total":${found.size},"next_page":$nextPage,"results":[$data]}],""" +
+                """"meta":{"query":"$query","scope":"vault"}}""",
+        )
     }
 
     private fun vaultList(
@@ -498,6 +590,7 @@ class FakeMonica(
         const val CLIENT_ID = "0198f6a4-7c2e-7d3b-9a61-5e0b4c8d2f17"
         const val CODE = "the-code"
         private val AVATAR_PATH = Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+)/avatar")
+        private val SEARCH_PATH = Regex("/api/v1/vaults/([^/]+)/search")
         private val VAULT_LIST_PATH = Regex("/api/v1/vaults/([^/]+)/(life-events|reminder-occurrences|contacts)")
 
         fun json(

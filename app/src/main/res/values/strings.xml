@@ -143,7 +143,7 @@
     <string name="dashboard_all_vaults">All my vaults</string>
     <string name="dashboard_switch_vault">Switch vault, %1$s</string>
     <string name="dashboard_vault_details_separator">"\u0020·\u0020"</string>
-    <string name="dashboard_search">Search</string>
+    <string name="dashboard_search">Search this vault</string>
     <string name="dashboard_tab_dashboard">Dashboard</string>
     <string name="dashboard_tab_people">People</string>
     <string name="dashboard_tab_add">Add contact</string>
@@ -182,4 +182,40 @@
     <string name="people_load_more_failed">These people could not be loaded.</string>
     <string name="people_refresh_failed">The people could not be updated.</string>
     <string name="people_clear_search">Clear the search</string>
+    <!-- Contact search (specs/008-contact-search) -->
+    <string name="search_title">Search</string>
+    <string name="search_back">Back</string>
+    <string name="search_label">Search for</string>
+    <string name="search_placeholder">A name, a word, a detail</string>
+    <string name="search_help">Looks in names, field values, life event descriptions, and the names of linked people and records.</string>
+    <string name="search_clear">Clear the search</string>
+    <string name="search_scope_label">Where to search</string>
+    <string name="search_scope_vault">This vault</string>
+    <string name="search_scope_account">Every vault</string>
+    <string name="search_idle_title">Nothing searched yet</string>
+    <string name="search_idle_body">Finds people by their name, what is written on them, and the people linked to them.</string>
+    <string name="search_too_short">Type at least two letters or digits to search.</string>
+    <string name="search_searching">Searching</string>
+    <plurals name="search_count_vault">
+        <item quantity="one">%1$d result for “%2$s” in this vault</item>
+        <item quantity="other">%1$d results for “%2$s” in this vault</item>
+    </plurals>
+    <plurals name="search_count_account">
+        <item quantity="one">%1$d result for “%2$s” in every vault</item>
+        <item quantity="other">%1$d results for “%2$s” in every vault</item>
+    </plurals>
+    <string name="search_nothing_title">Nothing matches “%1$s”</string>
+    <string name="search_nothing_hint_vault">Try another spelling, or search every vault.</string>
+    <string name="search_nothing_hint_account">Try another spelling or a shorter word.</string>
+    <string name="search_unavailable_title">Search is unavailable right now</string>
+    <string name="search_unavailable_body">The search engine of this instance cannot be reached. Everything else works, and what you save now will be found once it is back.</string>
+    <string name="search_offline_notice">Offline: only the names and details of the people kept on this phone are searched. Last updated %1$s.</string>
+    <string name="search_offline_nothing">Nobody kept on this phone matches “%1$s”.</string>
+    <string name="search_needs_connection">Searching needs a connection.</string>
+    <string name="search_try_again">Try again</string>
+    <string name="search_load_more_failed">These results could not be loaded.</string>
+    <string name="search_loading_more">Loading more results</string>
+    <string name="search_spoken_separator">", "</string>
+    <string name="search_archived">Archived</string>
+    <string name="auth_error_unavailable">The instance cannot answer right now. Try again in a moment.</string>
 </resources>

@@ -132,7 +132,7 @@
     <string name="dashboard_all_vaults">Tous mes coffres</string>
     <string name="dashboard_switch_vault">Changer de coffre, %1$s</string>
     <string name="dashboard_vault_details_separator">"\u0020·\u0020"</string>
-    <string name="dashboard_search">Rechercher</string>
+    <string name="dashboard_search">Chercher dans ce coffre</string>
     <string name="dashboard_tab_dashboard">Tableau de bord</string>
     <string name="dashboard_tab_people">Personnes</string>
     <string name="dashboard_tab_add">Ajouter un contact</string>
@@ -172,4 +172,42 @@
     <string name="people_load_more_failed">Ces personnes n’ont pas pu être chargées.</string>
     <string name="people_refresh_failed">Les personnes n’ont pas pu être mises à jour.</string>
     <string name="people_clear_search">Effacer la recherche</string>
+    <!-- Contact search (specs/008-contact-search) -->
+    <string name="search_title">Rechercher</string>
+    <string name="search_back">Retour</string>
+    <string name="search_label">Rechercher</string>
+    <string name="search_placeholder">Un nom, un mot, un détail</string>
+    <string name="search_help">Cherche dans les noms, les valeurs des champs, les descriptions des événements de vie et les noms des personnes et fiches liées.</string>
+    <string name="search_clear">Effacer la recherche</string>
+    <string name="search_scope_label">Où rechercher</string>
+    <string name="search_scope_vault">Ce coffre</string>
+    <string name="search_scope_account">Tous les coffres</string>
+    <string name="search_idle_title">Aucune recherche pour l’instant</string>
+    <string name="search_idle_body">Trouve les personnes par leur nom, ce qui est écrit sur elles et les personnes qui leur sont liées.</string>
+    <string name="search_too_short">Saisissez au moins deux lettres ou chiffres pour lancer la recherche.</string>
+    <string name="search_searching">Recherche en cours</string>
+    <plurals name="search_count_vault">
+        <item quantity="one">%1$d résultat pour « %2$s » dans ce coffre</item>
+        <item quantity="many">%1$d résultats pour « %2$s » dans ce coffre</item>
+        <item quantity="other">%1$d résultats pour « %2$s » dans ce coffre</item>
+    </plurals>
+    <plurals name="search_count_account">
+        <item quantity="one">%1$d résultat pour « %2$s » dans tous les coffres</item>
+        <item quantity="many">%1$d résultats pour « %2$s » dans tous les coffres</item>
+        <item quantity="other">%1$d résultats pour « %2$s » dans tous les coffres</item>
+    </plurals>
+    <string name="search_nothing_title">Rien ne correspond à « %1$s »</string>
+    <string name="search_nothing_hint_vault">Essayez une autre orthographe, ou cherchez dans tous les coffres.</string>
+    <string name="search_nothing_hint_account">Essayez une autre orthographe ou un mot plus court.</string>
+    <string name="search_unavailable_title">La recherche est indisponible pour le moment</string>
+    <string name="search_unavailable_body">Le moteur de recherche de cette instance est injoignable. Tout le reste fonctionne, et ce que vous enregistrez maintenant sera retrouvé dès son retour.</string>
+    <string name="search_offline_notice">Hors ligne : seuls les noms et détails des personnes gardées sur ce téléphone sont cherchés. Mis à jour %1$s.</string>
+    <string name="search_offline_nothing">Personne parmi celles gardées sur ce téléphone ne correspond à « %1$s ».</string>
+    <string name="search_needs_connection">La recherche nécessite une connexion.</string>
+    <string name="search_try_again">Réessayer</string>
+    <string name="search_load_more_failed">Ces résultats n’ont pas pu être chargés.</string>
+    <string name="search_loading_more">Chargement d’autres résultats</string>
+    <string name="search_spoken_separator">", "</string>
+    <string name="search_archived">Archivé</string>
+    <string name="auth_error_unavailable">L’instance ne peut pas répondre pour le moment. Réessayez dans un instant.</string>
 </resources>

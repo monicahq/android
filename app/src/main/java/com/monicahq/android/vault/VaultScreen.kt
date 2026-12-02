@@ -107,6 +107,7 @@ fun VaultRoute(
     onOpenVault: (String) -> Unit,
     onAllVaults: () -> Unit,
     onPeople: () -> Unit,
+    onSearch: () -> Unit,
     onBack: () -> Unit,
     viewModel: VaultViewModel = viewModel(key = vaultId, factory = VaultViewModel.factory(vaultId)),
 ) {
@@ -133,6 +134,7 @@ fun VaultRoute(
                 onTryAgain = viewModel::tryAgain,
                 onTryAgainSection = viewModel::tryAgainSection,
                 onPeople = onPeople,
+                onSearch = onSearch,
                 onBack = onBack,
             ),
     )
@@ -151,13 +153,14 @@ data class VaultActions(
     val onTryAgain: () -> Unit = {},
     val onTryAgainSection: (SectionKind) -> Unit = {},
     val onPeople: () -> Unit = {},
+    val onSearch: () -> Unit = {},
     val onBack: () -> Unit = {},
 )
 
 /**
  * A vault's dashboard, as in the design "Android · Vault sections (v2)": the account and the vault
  * switcher on top, the four sections of the web as cards that fold, and the vault's navigation at
- * the bottom. Search, "see all", the rows and the tabs other than People lead to screens that do not
+ * the bottom. "See all", the rows and the tabs other than People lead to screens that do not
  * exist yet: they are shown disabled (specs/006-vault-detail/research.md, R9). Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -198,7 +201,7 @@ fun VaultScreen(
                     ),
                 accountInitials = accountInitials,
                 onAccountClick = actions.onAccountClick,
-                trailing = TopBarButton(R.drawable.ic_search, R.string.dashboard_search),
+                trailing = TopBarButton(R.drawable.ic_search, R.string.dashboard_search, actions.onSearch),
             )
         },
         bottomBar = { VaultNavigationBar(VaultTab.Dashboard, onDashboard = {}, onPeople = actions.onPeople) },

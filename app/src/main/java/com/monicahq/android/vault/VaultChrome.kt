@@ -64,10 +64,12 @@ data class VaultSwitcherState(
     val onAllVaults: () -> Unit,
 )
 
-/** The trailing button of the top bar: shown as in the design, disabled until its screen exists. */
+/** The trailing button of the top bar: disabled, as in the design, until its screen exists. */
 data class TopBarButton(
     val icon: Int,
     val label: Int,
+    /** Null while the screen it leads to does not exist yet. */
+    val onClick: (() -> Unit)? = null,
 )
 
 @Composable
@@ -87,7 +89,7 @@ fun VaultTopBar(
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 switcher.vault?.let { VaultSwitcher(switcher, it) }
             }
-            IconButton(onClick = {}, enabled = false) {
+            IconButton(onClick = trailing.onClick ?: {}, enabled = trailing.onClick != null) {
                 Icon(
                     painterResource(trailing.icon),
                     contentDescription = stringResource(trailing.label),

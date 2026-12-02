@@ -194,6 +194,10 @@ class ApiClient internal constructor(
                         runCatching { invalid(sent.body.decodeToString()) }.getOrElse { ApiResult.Failed(AuthError.ServerError) }
                     }
 
+                    503 -> {
+                        ApiResult.Failed(AuthError.Unavailable)
+                    }
+
                     else -> {
                         ApiResult.Failed(AuthError.ServerError)
                     }

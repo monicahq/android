@@ -14,6 +14,7 @@ import com.monicahq.android.account.AccountSheet
 import com.monicahq.android.account.AccountViewModel
 import com.monicahq.android.account.SignOutDialog
 import com.monicahq.android.contact.PeopleRoute
+import com.monicahq.android.search.SearchRoute
 import com.monicahq.android.vault.NewVaultRoute
 import com.monicahq.android.vault.VaultRoute
 import com.monicahq.android.vault.VaultsRoute
@@ -34,6 +35,12 @@ data class VaultDestination(
 /** The people of one vault; above its dashboard, so back returns to it. */
 @Serializable
 data class PeopleDestination(
+    val vaultId: String,
+)
+
+/** The search of one vault; above its dashboard, so back returns to it. */
+@Serializable
+data class SearchDestination(
     val vaultId: String,
 )
 
@@ -79,6 +86,16 @@ fun SignedInApp(
                     val id = entry.toRoute<VaultDestination>().id
                     entry.ifOnTop { navController.navigate(PeopleDestination(id)) }
                 },
+                onSearch = {
+                    val id = entry.toRoute<VaultDestination>().id
+                    entry.ifOnTop { navController.navigate(SearchDestination(id)) }
+                },
+                onBack = { entry.ifOnTop { navController.popBackStack() } },
+            )
+        }
+        composable<SearchDestination> { entry ->
+            SearchRoute(
+                vaultId = entry.toRoute<SearchDestination>().vaultId,
                 onBack = { entry.ifOnTop { navController.popBackStack() } },
             )
         }

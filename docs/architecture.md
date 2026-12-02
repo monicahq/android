@@ -126,7 +126,8 @@ middleware, a repository holds the Actions of one resource, a ViewModel is the c
 
 - A repository takes `SessionManager.apiClient()` at each call and never keeps it, so no call can
   reach a previous instance.
-- `ApiResult` says how a call ended: `Success`, `Failed(AuthError)` (offline, server error...),
+- `ApiResult` says how a call ended: `Success`, `Failed(AuthError)` (offline, server error,
+  `Unavailable` for a 503...),
   `NotFound` (404), `Invalid(message, fields)` (422, the instance's own words for each field),
   `SessionEnded` (the app goes back to the welcome screen by itself) and `Discarded` (signed out
   meanwhile). Screens show `Invalid` texts as they are: the instance decides, in the account's
@@ -173,14 +174,21 @@ offline/   OfflineCopy (interface), RoomOfflineCopy (Room + SQLCipher), OfflineD
 - A paged list keeps what was loaded as one JSON row: the People screen stores each filter's rows
   (pages appended) in `people_lists` (`vaultId:filter`), deleted with its vault. A search is never
   kept, and offline it says that it needs a connection (specs/007-people-list).
+- A search answered by the instance is never kept (the constitution's named exception). Offline,
+  the vault search (`search/SearchRepository`) reads the People lists already kept, for the vault or
+  every vault, and matches names and list columns on the phone, ignoring case and accents
+  (`search/SearchText.kt`). It stores nothing of its own, so it needs no table and no erasure
+  (specs/008-contact-search).
 
 ## Navigation
 
 Navigation Compose with type-safe routes, in `SignedInApp.kt`: `VaultsDestination` (start),
-`VaultDestination(id)`, `PeopleDestination(vaultId)` (above its vault's dashboard),
+`VaultDestination(id)`, `PeopleDestination(vaultId)` and `SearchDestination(vaultId)` (each above
+its vault's dashboard),
 `NewVaultDestination(hasVaults)`. A ViewModel that needs its route's
 arguments gets them through its factory (`VaultViewModel.factory(id)`), so it stays a plain class in
-unit tests. Opening another vault from the vault switcher replaces the current vault screen
+unit tests. What must survive the system stopping the app (the search's text and scope) goes in a
+`SavedStateHandle` given by the factory (`createSavedStateHandle()`); tests pass their own. Opening another vault from the vault switcher replaces the current vault screen
 (`popUpTo<VaultsDestination>()`), so back always leads to the list; from People, the new vault's
 People screen opens above its dashboard. The chrome every vault screen shares (top bar, vault
 switcher, bottom bar) lives in `vault/VaultChrome.kt`.

@@ -83,6 +83,19 @@ class ApiClientTest {
         }
 
     @Test
+    fun `a 503 is unavailable and keeps the session, while 429 stays a server error`() =
+        runTest {
+            val client = signedInClient()
+            monica.overrides["/api/v1/me"] = { FakeMonica.json("{}", code = 503) }
+
+            assertEquals(ApiResult.Failed(AuthError.Unavailable), client.me())
+            assertTrue(graph.sessionManager.state.value is SessionState.SignedIn)
+
+            monica.overrides["/api/v1/me"] = { FakeMonica.json("{}", code = 429) }
+            assertEquals(ApiResult.Failed(AuthError.ServerError), client.me())
+        }
+
+    @Test
     fun `an unexpected body is a server error`() =
         runTest {
             val client = signedInClient()
