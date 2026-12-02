@@ -6,6 +6,9 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.monicahq.android.auth.KeystoreTokenCipher
+import com.monicahq.android.contact.PeopleFilter
+import com.monicahq.android.contact.PeopleList
+import com.monicahq.android.contact.PersonListed
 import com.monicahq.android.vault.DatePrecision
 import com.monicahq.android.vault.Face
 import com.monicahq.android.vault.FavouritesSection
@@ -396,5 +399,96 @@ class OfflineDatabaseTest {
             assertEquals(Cached<SectionContent>(timeline, now), copy.sections.one("v1", SectionKind.Timeline))
             assertNull(copy.sections.one("v2", SectionKind.Timeline))
             assertNull(copy.sections.one("v3", SectionKind.Timeline))
+        }
+
+    @Test
+    fun aVersionThreeCopyMigratesWithAnEmptyPeopleTable() {
+        val name = "migration-test-${UUID.randomUUID()}"
+        val helper =
+            MigrationTestHelper(
+                InstrumentationRegistry.getInstrumentation(),
+                OfflineDatabase::class.java,
+            )
+        helper.createDatabase(name, 3).use { db ->
+            db.execSQL(
+                "INSERT INTO vaults (local_id, server_id, sync_state, server_updated_at, synced_at, name, description, colour, " +
+                    "is_default, contact_count, position) VALUES ('v1', 'v1', 'synced', NULL, 1, 'Personal', NULL, '#3f5fd0', 1, 3, 0)",
+            )
+            db.execSQL(
+                "INSERT INTO vault_sections (local_id, server_id, sync_state, server_updated_at, synced_at, vault_id, kind, content) " +
+                    "VALUES ('v1:timeline', 'v1:timeline', 'synced', NULL, 1, 'v1', 'timeline', '{}')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(name, 4, true).use { db ->
+            db.query("SELECT COUNT(*) FROM vault_sections").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals(1, row.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM people_lists").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals(0, row.getInt(0))
+            }
+        }
+        context.deleteDatabase(name)
+    }
+
+    // The People lists (spec 007, FR-013–FR-016)
+
+    private val everybody =
+        PeopleList(
+            PeopleFilter.Everybody,
+            listOf(
+                PersonListed(
+                    "c1",
+                    "Rachel Green",
+                    avatarUrl = "https://monica.test/api/v1/vaults/v1/contacts/c1/avatar",
+                    colour = VaultColour.Teal,
+                    isFavourite = true,
+                    details = listOf("rachel@example.com", "+1 555 0100"),
+                    lastSpokeAt = 1_799_000_000_000L,
+                ),
+            ),
+            total = 130,
+            nextPage = 2,
+        )
+
+    @Test
+    fun aPeopleListReadsBackWithoutAnyPhotoAddress() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+            copy.vaults.replaceAll(jane, listOf(personal), now)
+
+            copy.people.replace(jane, "v1", everybody, now)
+
+            assertEquals(Cached(everybody.withoutPhotos(), now), copy.people.one("v1", PeopleFilter.Everybody))
+            assertNull(copy.people.one("v1", PeopleFilter.Favourites))
+        }
+
+    @Test
+    fun aPeopleListForAnotherOwnerIsDropped() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+
+            copy.people.replace(Owner("https://elsewhere.test", "7"), "v1", everybody, now)
+
+            assertNull(copy.people.one("v1", PeopleFilter.Everybody))
+        }
+
+    @Test
+    fun thePeopleListsOfAVaultLeaveWithIt() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+            copy.vaults.replaceAll(jane, listOf(personal, family, work), now)
+            copy.people.replace(jane, "v1", everybody, now)
+            copy.people.replace(jane, "v2", everybody, now)
+            copy.people.replace(jane, "v3", everybody, now)
+
+            copy.vaults.replaceAll(jane, listOf(personal, work), now + 1)
+            copy.vaults.remove(jane, "v3")
+
+            assertEquals(Cached(everybody.withoutPhotos(), now), copy.people.one("v1", PeopleFilter.Everybody))
+            assertNull(copy.people.one("v2", PeopleFilter.Everybody))
+            assertNull(copy.people.one("v3", PeopleFilter.Everybody))
         }
 }

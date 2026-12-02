@@ -1,5 +1,7 @@
 package com.monicahq.android.offline
 
+import com.monicahq.android.contact.PeopleFilter
+import com.monicahq.android.contact.PeopleList
 import com.monicahq.android.vault.SectionContent
 import com.monicahq.android.vault.SectionKind
 import com.monicahq.android.vault.Vault
@@ -45,6 +47,28 @@ interface OfflineCopy {
     val vaults: VaultCopy
 
     val sections: SectionCopy
+
+    val people: PeopleCopy
+}
+
+/**
+ * The People screen's lists, one per vault and filter, each with the time the instance answered it
+ * (specs/007-people-list/data-model.md). Searches are never kept, nor photo addresses.
+ */
+interface PeopleCopy {
+    /** The list last received, or null when never received or unreadable. */
+    suspend fun one(
+        vaultId: String,
+        filter: PeopleFilter,
+    ): Cached<PeopleList>?
+
+    /** Replaces the list with the instance's answer, every page loaded so far. */
+    suspend fun replace(
+        owner: Owner,
+        vaultId: String,
+        list: PeopleList,
+        now: Long,
+    )
 }
 
 /**

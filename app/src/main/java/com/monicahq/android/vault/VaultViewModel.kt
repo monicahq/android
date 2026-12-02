@@ -9,6 +9,7 @@ import com.monicahq.android.MonicaApplication
 import com.monicahq.android.auth.AuthError
 import com.monicahq.android.contact.Avatar
 import com.monicahq.android.contact.AvatarRepository
+import com.monicahq.android.contact.PhotoFetcher
 import com.monicahq.android.network.ApiResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -98,8 +99,15 @@ class VaultViewModel(
 
     private var loading: Job? = null
 
-    /** Photo addresses being fetched, so a reload while they arrive does not ask twice. */
-    private val fetching = mutableSetOf<String>()
+    private val photos =
+        PhotoFetcher(avatars, viewModelScope) { url, avatar ->
+            state.update {
+                it.copy(
+                    avatars =
+                        it.avatars + (url to avatar),
+                )
+            }
+        }
 
     init {
         load(pulled = false)
@@ -142,10 +150,7 @@ class VaultViewModel(
     fun openSwitcher() {
         state.update { it.copy(switcherOpen = true) }
         viewModelScope.launch {
-            val listed =
-                vaults.cachedVaults()?.value?.takeIf { it.isNotEmpty() }
-                    ?: (vaults.vaults() as? ApiResult.Success)?.value
-                    ?: listOfNotNull((state.value.vault as? VaultState.Loaded)?.vault)
+            val listed = vaults.switcherVaults((state.value.vault as? VaultState.Loaded)?.vault)
             state.update { it.copy(vaults = listed) }
         }
     }
@@ -269,18 +274,7 @@ class VaultViewModel(
                 .mapNotNull { (it as? SectionState.Loaded)?.content }
                 .flatMap { it.rows }
                 .mapNotNull { (it as? PersonRow)?.avatarUrl }
-                .distinct()
-                .filter { it !in state.value.avatars && it !in fetching }
-        fetching += urls
-        urls.forEach { url ->
-            viewModelScope.launch {
-                try {
-                    avatars.avatar(url)?.let { avatar -> state.update { it.copy(avatars = it.avatars + (url to avatar)) } }
-                } finally {
-                    fetching -= url
-                }
-            }
-        }
+        photos.fetch(urls, state.value.avatars.keys)
     }
 
     companion object {

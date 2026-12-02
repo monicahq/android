@@ -78,6 +78,7 @@ import com.monicahq.android.contact.Avatar
 import com.monicahq.android.ui.StaleNotice
 import com.monicahq.android.ui.relativeTime
 import com.monicahq.android.ui.theme.MonicaTheme
+import com.monicahq.android.ui.theme.VaultColourPair
 import com.monicahq.android.ui.theme.colours
 
 /** Connects [VaultsScreen] to its view model; reloads the list each time it is shown again. */
@@ -416,11 +417,17 @@ private fun Faces(
     }
 }
 
-/** One face in a circle, decorative: its row speaks for it. A photo that cannot be read shows the initials. */
+/**
+ * One face in a circle, decorative: its row speaks for it. A photo that cannot be read shows the
+ * initials. With [colours], the initials are drawn in the contact's measured colour pair (at least
+ * 4.5:1, specs/007-people-list/research.md R7); without, in the neutral outlined face.
+ */
 @Composable
 internal fun FaceCircle(
     face: FaceShown,
     size: androidx.compose.ui.unit.Dp = 30.dp,
+    colours: VaultColourPair? = null,
+    initialsSize: androidx.compose.ui.unit.TextUnit = 11.sp,
 ) {
     val photo = (face as? FaceShown.Photo)?.avatar
     val image =
@@ -439,11 +446,19 @@ internal fun FaceCircle(
                 // Grows into a pill rather than cutting the letters at the largest font size.
                 .sizeIn(minWidth = size, minHeight = size)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                // The muted text colour: the outline reaches 3:1 in light and dark, where outlineVariant does not.
-                .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape),
+                .then(
+                    if (colours != null) {
+                        Modifier.background(colours.tint)
+                    } else {
+                        // The muted text colour: the outline reaches 3:1 in light and dark, where outlineVariant does not.
+                        Modifier
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+                    },
+                ),
         contentAlignment = Alignment.Center,
     ) {
+        val ink = colours?.initial ?: MaterialTheme.colorScheme.onSurfaceVariant
         when {
             image != null -> {
                 Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(size))
@@ -452,9 +467,9 @@ internal fun FaceCircle(
             initials != null -> {
                 Text(
                     text = initials,
-                    fontSize = 11.sp,
+                    fontSize = initialsSize,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = ink,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
@@ -463,7 +478,7 @@ internal fun FaceCircle(
                 Icon(
                     painterResource(R.drawable.ic_person),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = ink,
                     modifier = Modifier.size(16.dp),
                 )
             }

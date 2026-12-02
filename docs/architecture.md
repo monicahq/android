@@ -170,14 +170,20 @@ offline/   OfflineCopy (interface), RoomOfflineCopy (Room + SQLCipher), OfflineD
 - A screen made of parts that load on their own keeps one row per part, so each has its own
   freshness: the vault dashboard stores each section as one JSON row of `vault_sections`
   (`vaultId:kind`), deleted with its vault (specs/006-vault-detail, R4).
+- A paged list keeps what was loaded as one JSON row: the People screen stores each filter's rows
+  (pages appended) in `people_lists` (`vaultId:filter`), deleted with its vault. A search is never
+  kept, and offline it says that it needs a connection (specs/007-people-list).
 
 ## Navigation
 
 Navigation Compose with type-safe routes, in `SignedInApp.kt`: `VaultsDestination` (start),
-`VaultDestination(id)`, `NewVaultDestination(hasVaults)`. A ViewModel that needs its route's
+`VaultDestination(id)`, `PeopleDestination(vaultId)` (above its vault's dashboard),
+`NewVaultDestination(hasVaults)`. A ViewModel that needs its route's
 arguments gets them through its factory (`VaultViewModel.factory(id)`), so it stays a plain class in
 unit tests. Opening another vault from the vault switcher replaces the current vault screen
-(`popUpTo<VaultsDestination>()`), so back always leads to the list.
+(`popUpTo<VaultsDestination>()`), so back always leads to the list; from People, the new vault's
+People screen opens above its dashboard. The chrome every vault screen shares (top bar, vault
+switcher, bottom bar) lives in `vault/VaultChrome.kt`.
 
 ### HTTPS and local development
 

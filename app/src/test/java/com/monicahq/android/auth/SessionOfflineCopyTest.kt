@@ -2,6 +2,9 @@ package com.monicahq.android.auth
 
 import com.monicahq.android.FakeMonica
 import com.monicahq.android.TestGraph
+import com.monicahq.android.contact.PeopleFilter
+import com.monicahq.android.contact.PeopleList
+import com.monicahq.android.contact.PersonListed
 import com.monicahq.android.network.ApiResult
 import com.monicahq.android.offline.Owner
 import com.monicahq.android.offline.RoomOfflineCopy
@@ -140,6 +143,47 @@ class SessionOfflineCopyTest {
             graph.signIn(other)
 
             assertNull(copy.sections.one("v1", SectionKind.Timeline))
+        }
+
+    /** A People list kept on the phone, as the People screen leaves it (spec 007, FR-016). */
+    private suspend fun withAPeopleList() {
+        copy.vaults.replaceAll(jane, listOf(personal), graph.now)
+        copy.people.replace(
+            jane,
+            "v1",
+            PeopleList(PeopleFilter.Everybody, listOf(PersonListed("c1", "Rachel Green", colour = VaultColour.Blue)), 1, null),
+            graph.now,
+        )
+        assertEquals(1, copy.peopleListCount)
+    }
+
+    @Test
+    fun `the people lists are erased with the copy at sign-out and when the session ends`() =
+        runTest {
+            signedIn()
+            withAPeopleList()
+            sessions.logOut()
+            assertErasedBeforeSignedOut()
+            assertEquals(0, copy.peopleListCount)
+
+            signedIn()
+            withAPeopleList()
+            monica.validAccessToken = "rotated-elsewhere"
+            monica.validRefreshToken = null
+            assertEquals(ApiResult.SessionEnded, checkNotNull(sessions.apiClient()).me())
+            assertErasedBeforeSignedOut()
+            assertEquals(0, copy.peopleListCount)
+        }
+
+    @Test
+    fun `switching instance never shows the first instance's people`() =
+        runTest {
+            signedIn()
+            withAPeopleList()
+
+            graph.signIn(other)
+
+            assertNull(copy.people.one("v1", PeopleFilter.Everybody))
         }
 
     @Test

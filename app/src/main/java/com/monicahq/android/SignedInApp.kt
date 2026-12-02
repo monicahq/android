@@ -13,6 +13,7 @@ import androidx.navigation.toRoute
 import com.monicahq.android.account.AccountSheet
 import com.monicahq.android.account.AccountViewModel
 import com.monicahq.android.account.SignOutDialog
+import com.monicahq.android.contact.PeopleRoute
 import com.monicahq.android.vault.NewVaultRoute
 import com.monicahq.android.vault.VaultRoute
 import com.monicahq.android.vault.VaultsRoute
@@ -28,6 +29,12 @@ data object VaultsDestination
 @Serializable
 data class VaultDestination(
     val id: String,
+)
+
+/** The people of one vault; above its dashboard, so back returns to it. */
+@Serializable
+data class PeopleDestination(
+    val vaultId: String,
 )
 
 /** The vault creation form; the default option is offered only when the account has vaults. */
@@ -68,7 +75,27 @@ fun SignedInApp(
                     entry.ifOnTop { navController.navigate(VaultDestination(id)) { popUpTo<VaultsDestination>() } }
                 },
                 onAllVaults = { entry.ifOnTop { navController.popBackStack(VaultsDestination, inclusive = false) } },
+                onPeople = {
+                    val id = entry.toRoute<VaultDestination>().id
+                    entry.ifOnTop { navController.navigate(PeopleDestination(id)) }
+                },
                 onBack = { entry.ifOnTop { navController.popBackStack() } },
+            )
+        }
+        composable<PeopleDestination> { entry ->
+            PeopleRoute(
+                vaultId = entry.toRoute<PeopleDestination>().vaultId,
+                accountInitials = account.initials,
+                onAccountClick = accountViewModel::openSheet,
+                // Another vault's people, above that vault's dashboard: back leads to it, then to the list.
+                onOpenVault = { id ->
+                    entry.ifOnTop {
+                        navController.navigate(VaultDestination(id)) { popUpTo<VaultsDestination>() }
+                        navController.navigate(PeopleDestination(id))
+                    }
+                },
+                onAllVaults = { entry.ifOnTop { navController.popBackStack(VaultsDestination, inclusive = false) } },
+                onDashboard = { entry.ifOnTop { navController.popBackStack() } },
             )
         }
         composable<NewVaultDestination> { entry ->

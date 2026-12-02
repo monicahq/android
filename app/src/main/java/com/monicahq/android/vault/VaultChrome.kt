@@ -1,0 +1,303 @@
+package com.monicahq.android.vault
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.monicahq.android.R
+
+// The chrome every screen of a vault shares (specs/007-people-list/research.md, R11): the account
+// and the vault switcher on top, the vault's places at the bottom.
+
+/** What the vault switcher shows and can ask for. */
+data class VaultSwitcherState(
+    val vault: Vault?,
+    val open: Boolean,
+    /** Every vault of the account; filled when the menu opens. */
+    val vaults: List<Vault>,
+    val onOpen: () -> Unit,
+    val onClose: () -> Unit,
+    val onOpenVault: (String) -> Unit,
+    val onAllVaults: () -> Unit,
+)
+
+/** The trailing button of the top bar: shown as in the design, disabled until its screen exists. */
+data class TopBarButton(
+    val icon: Int,
+    val label: Int,
+)
+
+@Composable
+fun VaultTopBar(
+    switcher: VaultSwitcherState,
+    accountInitials: String?,
+    onAccountClick: () -> Unit,
+    trailing: TopBarButton,
+) {
+    Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        // A row, not fixed paddings: the account pill grows with the font and never covers the switcher.
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AccountButton(accountInitials, onAccountClick)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                switcher.vault?.let { VaultSwitcher(switcher, it) }
+            }
+            IconButton(onClick = {}, enabled = false) {
+                Icon(
+                    painterResource(trailing.icon),
+                    contentDescription = stringResource(trailing.label),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+/** The current vault's square and name; opens the menu of every vault. */
+@Composable
+private fun VaultSwitcher(
+    switcher: VaultSwitcherState,
+    vault: Vault,
+) {
+    val label = stringResource(R.string.dashboard_switch_vault, vault.name)
+    val state = stringResource(if (switcher.open) R.string.dashboard_expanded else R.string.dashboard_collapsed)
+    val chevron by animateFloatAsState(if (switcher.open) 180f else 0f, label = "chevron")
+    Box {
+        Row(
+            modifier =
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (switcher.open) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background,
+                    ).clickable(role = Role.DropdownList, onClick = switcher.onOpen)
+                    .padding(start = 6.dp, end = 10.dp)
+                    .clearAndSetSemantics {
+                        contentDescription = label
+                        stateDescription = state
+                        // The vault's name is the screen's title.
+                        heading()
+                    },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            VaultSquare(vault, Modifier.size(28.dp))
+            Text(
+                text = vault.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(
+                painterResource(R.drawable.ic_chevron_down),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.size(16.dp).rotate(chevron),
+            )
+        }
+        DropdownMenu(
+            expanded = switcher.open,
+            onDismissRequest = switcher.onClose,
+            shape = RoundedCornerShape(12.dp),
+            containerColor = MaterialTheme.colorScheme.background,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.sizeIn(minWidth = 280.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.dashboard_your_vaults).uppercase(LocalConfiguration.current.locales[0]),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp).semantics { heading() },
+            )
+            switcher.vaults.forEach { item ->
+                VaultMenuItem(item, current = item.id == vault.id, onClick = { switcher.onOpenVault(item.id) })
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.dashboard_all_vaults), style = MaterialTheme.typography.bodyLarge) },
+                onClick = switcher.onAllVaults,
+                leadingIcon = { Icon(painterResource(R.drawable.ic_vault), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                trailingIcon = {
+                    Icon(
+                        painterResource(R.drawable.ic_chevron_right),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+                modifier = Modifier.heightIn(min = 52.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun VaultMenuItem(
+    vault: Vault,
+    current: Boolean,
+    onClick: () -> Unit,
+) {
+    val contacts =
+        if (vault.contactCount == 0) {
+            stringResource(R.string.vault_no_contacts)
+        } else {
+            pluralStringResource(R.plurals.vault_contacts, vault.contactCount, vault.contactCount)
+        }
+    val details =
+        if (vault.isDefault) {
+            contacts + stringResource(R.string.dashboard_vault_details_separator) + stringResource(R.string.vault_default)
+        } else {
+            contacts
+        }
+    DropdownMenuItem(
+        text = {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                Text(vault.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        onClick = onClick,
+        leadingIcon = { VaultSquare(vault, Modifier.size(36.dp)) },
+        trailingIcon =
+            if (current) {
+                { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(18.dp)) }
+            } else {
+                null
+            },
+        modifier =
+            Modifier
+                .heightIn(min = 56.dp)
+                .background(if (current) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background)
+                .semantics { selected = current },
+    )
+}
+
+/** The places of a vault that exist on Android. */
+enum class VaultTab { Dashboard, People }
+
+/**
+ * The vault's places, as in the design. Dashboard and People work; Add contact, Things and
+ * Knowledge lead to screens that do not exist yet and are shown disabled.
+ */
+@Composable
+fun VaultNavigationBar(
+    current: VaultTab,
+    onDashboard: () -> Unit,
+    onPeople: () -> Unit,
+) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
+        Place(R.drawable.ic_dashboard, R.string.dashboard_tab_dashboard, current == VaultTab.Dashboard, onDashboard)
+        Place(R.drawable.ic_people, R.string.dashboard_tab_people, current == VaultTab.People, onPeople)
+        NavigationBarItem(
+            selected = false,
+            onClick = {},
+            enabled = false,
+            icon = {
+                Box(
+                    Modifier
+                        .size(width = 56.dp, height = 32.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = DISABLED_ALPHA)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_plus),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            },
+            label = { Text(stringResource(R.string.dashboard_tab_add)) },
+        )
+        Disabled(R.drawable.ic_things, R.string.dashboard_tab_things)
+        Disabled(R.drawable.ic_knowledge, R.string.dashboard_tab_knowledge)
+    }
+}
+
+/** A place that works: selected when it is the current one, which a tap then leaves as it is. */
+@Composable
+private fun RowScope.Place(
+    icon: Int,
+    label: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    NavigationBarItem(
+        selected = selected,
+        onClick = { if (!selected) onClick() },
+        icon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp)) },
+        // Bolder when current: the state is not told by the pill's colour alone.
+        label = { Text(stringResource(label), fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
+        colors =
+            NavigationBarItemDefaults.colors(
+                selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                indicatorColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
+    )
+}
+
+@Composable
+private fun RowScope.Disabled(
+    icon: Int,
+    label: Int,
+) {
+    NavigationBarItem(
+        selected = false,
+        onClick = {},
+        enabled = false,
+        icon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp)) },
+        label = { Text(stringResource(label)) },
+    )
+}
+
+/** Material's opacity for disabled content. */
+private const val DISABLED_ALPHA = 0.38f

@@ -140,4 +140,36 @@
     <string name="dashboard_tab_knowledge">Connaissances</string>
     <string name="dashboard_expanded">Déplié</string>
     <string name="dashboard_collapsed">Replié</string>
+    <!-- People (specs/007-people-list) -->
+    <string name="people_title">Personnes</string>
+    <plurals name="people_count">
+        <item quantity="one">%d personne</item>
+        <item quantity="many">%d personnes</item>
+        <item quantity="other">%d personnes</item>
+    </plurals>
+    <string name="people_loading">Chargement des personnes</string>
+    <string name="people_search_placeholder">Rechercher un nom ou un surnom</string>
+    <string name="people_filter_everybody">Tout le monde</string>
+    <string name="people_filter_favourites">Favoris</string>
+    <string name="people_filter_partial">Contacts partiels</string>
+    <string name="people_group_favourites">Favoris</string>
+    <string name="people_group_others">Tous les autres</string>
+    <string name="people_label_count">%1$s, %2$s</string>
+    <string name="people_sorted_by_name">Trié par nom</string>
+    <string name="people_last_spoke">Dernier échange</string>
+    <string name="people_last_spoke_description">Dernier échange : %1$s</string>
+    <string name="people_not_yet">Pas encore</string>
+    <string name="people_you">Vous</string>
+    <string name="people_favourite">Favori</string>
+    <string name="people_partial_contact">Contact partiel</string>
+    <string name="people_details_separator">"\u0020·\u0020"</string>
+    <string name="people_statistics">Statistiques</string>
+    <string name="people_empty_title">Personne ici pour le moment</string>
+    <string name="people_empty_body">Ce coffre ne contient encore personne. Toutes les personnes que vous notez ici apparaissent sur cette liste.</string>
+    <string name="people_nothing_matches">Aucun résultat</string>
+    <string name="people_nothing_matches_body">Essayez une recherche plus courte, ou un autre filtre ci-dessus.</string>
+    <string name="people_search_offline">La recherche nécessite une connexion.</string>
+    <string name="people_load_more_failed">Ces personnes n’ont pas pu être chargées.</string>
+    <string name="people_refresh_failed">Les personnes n’ont pas pu être mises à jour.</string>
+    <string name="people_clear_search">Effacer la recherche</string>
 </resources>
