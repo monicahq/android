@@ -210,4 +210,121 @@
     <string name="search_spoken_separator">", "</string>
     <string name="search_archived">Archivé</string>
     <string name="auth_error_unavailable">L’instance ne peut pas répondre pour le moment. Réessayez dans un instant.</string>
+    <!-- Page d’un contact (specs/009-contact-page) -->
+    <string name="contact_back">Retour</string>
+    <string name="contact_edit">Éditer</string>
+    <string name="contact_more_options">Plus d’options</string>
+    <string name="contact_favourite">Favori</string>
+    <string name="contact_you">Vous</string>
+    <string name="contact_partial">Contact partiel</string>
+    <string name="contact_archived">Archivé</string>
+    <string name="contact_subtitle">%1$s · %2$s</string>
+    <plurals name="contact_age">
+        <item quantity="one">%d an</item>
+        <item quantity="many">%d ans</item>
+        <item quantity="other">%d ans</item>
+    </plurals>
+    <string name="contact_last_in_touch">Dernier contact</string>
+    <string name="contact_never">jamais</string>
+    <string name="contact_reminders_fact">Rappels</string>
+    <string name="contact_none_waiting">aucun en attente</string>
+    <plurals name="contact_awaiting_answer">
+        <item quantity="one">%d en attente de réponse</item>
+        <item quantity="many">%d en attente de réponse</item>
+        <item quantity="other">%d en attente de réponse</item>
+    </plurals>
+    <string name="contact_template">Modèle</string>
+    <string name="contact_not_found">Ce contact est introuvable. Il a peut-être été supprimé.</string>
+    <string name="contact_go_back">Revenir en arrière</string>
+    <string name="contact_try_again">Réessayer</string>
+    <string name="contact_loading">Chargement du contact</string>
+    <string name="contact_call">Appel</string>
+    <string name="contact_message">Message</string>
+    <string name="contact_email">E-mail</string>
+    <string name="contact_life_event">Événement de vie</string>
+    <string name="contact_no_app">Aucune application de ce téléphone ne peut faire cela.</string>
+    <string name="contact_tab_overview">Vue d’ensemble</string>
+    <string name="contact_tab_relationships">Relations</string>
+    <string name="contact_tab_with_count">%1$s, %2$s</string>
+    <string name="contact_add">Ajouter</string>
+    <string name="contact_reminders">Rappels</string>
+    <string name="contact_filter_all">Tous</string>
+    <string name="contact_filter_overdue">En retard</string>
+    <string name="contact_filter_today">Aujourd’hui</string>
+    <string name="contact_filter_upcoming">À venir</string>
+    <string name="contact_overdue">En retard</string>
+    <string name="contact_nothing_overdue">Rien en retard</string>
+    <string name="contact_nothing_today">Rien aujourd’hui</string>
+    <string name="contact_nothing_upcoming">Rien à venir</string>
+    <string name="contact_no_reminders">Aucun rappel sur %1$s pour l’instant</string>
+    <string name="contact_no_reminders_line">Ajoutez-en un vous-même, ou demandez à être prévenu d’une date de sa page, comme un anniversaire.</string>
+    <string name="contact_reminder_when">%1$s · %2$s</string>
+    <string name="contact_once">Une fois</string>
+    <string name="contact_weekly">Toutes les semaines</string>
+    <string name="contact_monthly">Tous les mois</string>
+    <string name="contact_yearly">Tous les ans</string>
+    <plurals name="contact_every_week">
+        <item quantity="one">Toutes les %d semaines</item>
+        <item quantity="many">Toutes les %d semaines</item>
+        <item quantity="other">Toutes les %d semaines</item>
+    </plurals>
+    <plurals name="contact_every_month">
+        <item quantity="one">Tous les %d mois</item>
+        <item quantity="many">Tous les %d mois</item>
+        <item quantity="other">Tous les %d mois</item>
+    </plurals>
+    <plurals name="contact_every_year">
+        <item quantity="one">Tous les %d ans</item>
+        <item quantity="many">Tous les %d ans</item>
+        <item quantity="other">Tous les %d ans</item>
+    </plurals>
+    <string name="contact_i_remembered">J’y ai pensé</string>
+    <string name="contact_i_forgot">J’ai oublié</string>
+    <string name="contact_immediate_family">Famille proche</string>
+    <string name="contact_parents">Parents</string>
+    <string name="contact_children">Enfants</string>
+    <string name="contact_current_partner">Partenaire actuel</string>
+    <string name="contact_group_label">%1$s %2$d</string>
+    <string name="contact_no_family">Personne dans la famille proche pour l’instant</string>
+    <string name="contact_groups">Groupes</string>
+    <string name="contact_add_to_group">Ajouter à un groupe</string>
+    <string name="contact_no_groups">Dans aucun groupe pour l’instant</string>
+    <string name="contact_left">Parti</string>
+    <string name="contact_since">Depuis le %1$s</string>
+    <string name="contact_until">Jusqu’au %1$s</string>
+    <string name="contact_between">%1$s à %2$s</string>
+    <string name="contact_timeline">Chronologie</string>
+    <string name="contact_no_timeline">Rien dans la chronologie pour l’instant</string>
+    <string name="contact_see_whole_timeline">Voir toute la chronologie</string>
+    <plurals name="contact_timeline_entries">
+        <item quantity="one">%d entrée</item>
+        <item quantity="many">%d entrées</item>
+        <item quantity="other">%d entrées</item>
+    </plurals>
+    <string name="contact_with">Avec %1$s</string>
+    <string name="contact_not_recorded">Non renseigné</string>
+    <string name="contact_hidden">Masqué</string>
+    <string name="contact_empty_page">Cette page ne contient encore aucune section. Ce qui y est demandé sur %1$s se décide sur le modèle.</string>
+    <string name="contact_no_relationships">Aucune relation pour l’instant</string>
+    <string name="contact_block_error">%1$s n’a pas pu être chargé.</string>
+    <string name="contact_add_reminder">Ajouter un rappel</string>
+    <string name="contact_add_family">Ajouter un membre de la famille</string>
+    <string name="contact_add_relationship">Ajouter une relation</string>
+    <string name="contact_i_remembered_for">J’y ai pensé : %1$s</string>
+    <string name="contact_i_forgot_for">J’ai oublié : %1$s</string>
+    <plurals name="contact_filled_fields">
+        <item quantity="one">%d champ rempli</item>
+        <item quantity="many">%d champs remplis</item>
+        <item quantity="other">%d champs remplis</item>
+    </plurals>
+    <plurals name="contact_relationship_count">
+        <item quantity="one">%d relation</item>
+        <item quantity="many">%d relations</item>
+        <item quantity="other">%d relations</item>
+    </plurals>
+    <plurals name="contact_reminder_count">
+        <item quantity="one">%d rappel</item>
+        <item quantity="many">%d rappels</item>
+        <item quantity="other">%d rappels</item>
+    </plurals>
 </resources>

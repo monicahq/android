@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monica design system "message" glyph. Tinted by the caller. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="16dp"
+    android:viewportWidth="16"
+    android:viewportHeight="16">
+    <path
+        android:pathData="M2.6,3.6C2.6,3.0 3.0,2.6 3.6,2.6L12.4,2.6C13.0,2.6 13.4,3.0 13.4,3.6L13.4,10.0C13.4,10.6 13.0,11.0 12.4,11.0L6.0,11.0L3.4,13.4L3.4,11.0L3.6,11.0C3.0,11.0 2.6,10.6 2.6,10.0Z"
+        android:strokeWidth="1.4"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

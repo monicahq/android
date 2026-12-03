@@ -218,4 +218,112 @@
     <string name="search_spoken_separator">", "</string>
     <string name="search_archived">Archived</string>
     <string name="auth_error_unavailable">The instance cannot answer right now. Try again in a moment.</string>
+    <!-- Contact page (specs/009-contact-page) -->
+    <string name="contact_back">Back</string>
+    <string name="contact_edit">Edit</string>
+    <string name="contact_more_options">More options</string>
+    <string name="contact_favourite">Favourite</string>
+    <string name="contact_you">You</string>
+    <string name="contact_partial">Partial contact</string>
+    <string name="contact_archived">Archived</string>
+    <string name="contact_subtitle">%1$s · %2$s</string>
+    <plurals name="contact_age">
+        <item quantity="one">%d year old</item>
+        <item quantity="other">%d years old</item>
+    </plurals>
+    <string name="contact_last_in_touch">Last in touch</string>
+    <string name="contact_never">never</string>
+    <string name="contact_reminders_fact">Reminders</string>
+    <string name="contact_none_waiting">none waiting</string>
+    <plurals name="contact_awaiting_answer">
+        <item quantity="one">%d awaiting an answer</item>
+        <item quantity="other">%d awaiting an answer</item>
+    </plurals>
+    <string name="contact_template">Template</string>
+    <string name="contact_not_found">This contact can’t be found. It may have been deleted.</string>
+    <string name="contact_go_back">Go back</string>
+    <string name="contact_try_again">Try again</string>
+    <string name="contact_loading">Loading the contact</string>
+    <string name="contact_call">Call</string>
+    <string name="contact_message">Message</string>
+    <string name="contact_email">Email</string>
+    <string name="contact_life_event">Life event</string>
+    <string name="contact_no_app">No app on this phone can do this.</string>
+    <string name="contact_tab_overview">Overview</string>
+    <string name="contact_tab_relationships">Relationships</string>
+    <string name="contact_tab_with_count">%1$s, %2$s</string>
+    <string name="contact_add">Add</string>
+    <string name="contact_reminders">Reminders</string>
+    <string name="contact_filter_all">All</string>
+    <string name="contact_filter_overdue">Overdue</string>
+    <string name="contact_filter_today">Today</string>
+    <string name="contact_filter_upcoming">Upcoming</string>
+    <string name="contact_overdue">Overdue</string>
+    <string name="contact_nothing_overdue">Nothing overdue</string>
+    <string name="contact_nothing_today">Nothing today</string>
+    <string name="contact_nothing_upcoming">Nothing coming up</string>
+    <string name="contact_no_reminders">No reminders about %1$s yet</string>
+    <string name="contact_no_reminders_line">Add one yourself, or ask to be told about a date on their page, such as a birthday.</string>
+    <string name="contact_reminder_when">%1$s · %2$s</string>
+    <string name="contact_once">Once</string>
+    <string name="contact_weekly">Weekly</string>
+    <string name="contact_monthly">Monthly</string>
+    <string name="contact_yearly">Yearly</string>
+    <plurals name="contact_every_week">
+        <item quantity="one">Every %d week</item>
+        <item quantity="other">Every %d weeks</item>
+    </plurals>
+    <plurals name="contact_every_month">
+        <item quantity="one">Every %d month</item>
+        <item quantity="other">Every %d months</item>
+    </plurals>
+    <plurals name="contact_every_year">
+        <item quantity="one">Every %d year</item>
+        <item quantity="other">Every %d years</item>
+    </plurals>
+    <string name="contact_i_remembered">I remembered</string>
+    <string name="contact_i_forgot">I forgot</string>
+    <string name="contact_immediate_family">Immediate family</string>
+    <string name="contact_parents">Parents</string>
+    <string name="contact_children">Children</string>
+    <string name="contact_current_partner">Current partner</string>
+    <string name="contact_group_label">%1$s %2$d</string>
+    <string name="contact_no_family">Nobody in the immediate family yet</string>
+    <string name="contact_groups">Groups</string>
+    <string name="contact_add_to_group">Add to a group</string>
+    <string name="contact_no_groups">Not in any group yet</string>
+    <string name="contact_left">Left</string>
+    <string name="contact_since">Since %1$s</string>
+    <string name="contact_until">Until %1$s</string>
+    <string name="contact_between">%1$s to %2$s</string>
+    <string name="contact_timeline">Timeline</string>
+    <string name="contact_no_timeline">Nothing on the timeline yet</string>
+    <string name="contact_see_whole_timeline">See the whole timeline</string>
+    <plurals name="contact_timeline_entries">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
+    <string name="contact_with">With %1$s</string>
+    <string name="contact_not_recorded">Not recorded</string>
+    <string name="contact_hidden">Hidden</string>
+    <string name="contact_empty_page">This page has no sections yet. What it asks about %1$s is decided on the template.</string>
+    <string name="contact_no_relationships">No relationships yet</string>
+    <string name="contact_block_error">%1$s could not be loaded.</string>
+    <string name="contact_add_reminder">Add a reminder</string>
+    <string name="contact_add_family">Add a family member</string>
+    <string name="contact_add_relationship">Add a relationship</string>
+    <string name="contact_i_remembered_for">I remembered: %1$s</string>
+    <string name="contact_i_forgot_for">I forgot: %1$s</string>
+    <plurals name="contact_filled_fields">
+        <item quantity="one">%d field filled</item>
+        <item quantity="other">%d fields filled</item>
+    </plurals>
+    <plurals name="contact_relationship_count">
+        <item quantity="one">%d relationship</item>
+        <item quantity="other">%d relationships</item>
+    </plurals>
+    <plurals name="contact_reminder_count">
+        <item quantity="one">%d reminder</item>
+        <item quantity="other">%d reminders</item>
+    </plurals>
 </resources>

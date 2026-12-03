@@ -1,10 +1,13 @@
 package com.monicahq.android.offline
 
+import com.monicahq.android.contact.ContactPart
+import com.monicahq.android.contact.ContactPartContent
 import com.monicahq.android.contact.PeopleFilter
 import com.monicahq.android.contact.PeopleList
 import com.monicahq.android.vault.SectionContent
 import com.monicahq.android.vault.SectionKind
 import com.monicahq.android.vault.Vault
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The offline copy in memory, with the real rules: owner check on writes, the 30-day and clock
@@ -32,18 +35,25 @@ class FakeOfflineCopy : OfflineCopy {
 
     private var storedOwner: Owner? = null
     private val rows = mutableListOf<VaultEntityLike>()
-    private val syncedAt = mutableMapOf<String, Long>()
+    private val syncedAt = ConcurrentHashMap<String, Long>()
 
     /** The dashboard sections, by vault id and kind, as the real copy keeps them (no photo address). */
-    private val sectionRows = mutableMapOf<Pair<String, SectionKind>, Cached<SectionContent>>()
+    private val sectionRows = ConcurrentHashMap<Pair<String, SectionKind>, Cached<SectionContent>>()
 
     /** The People lists, by vault id and filter, as the real copy keeps them (no photo address). */
-    private val peopleRows = mutableMapOf<Pair<String, PeopleFilter>, Cached<PeopleList>>()
+    private val peopleRows = ConcurrentHashMap<Pair<String, PeopleFilter>, Cached<PeopleList>>()
+
+    /** The parts of contact pages, by vault id, contact id and part, as the real copy keeps them (no photo address). */
+    private val contactRows = ConcurrentHashMap<Triple<String, String, ContactPart>, Cached<ContactPartContent>>()
+
+    /** How many contact parts are kept, for every vault. */
+    val contactPartCount: Int get() = contactRows.size
 
     /** True when something is kept, open or not. */
     val hasData: Boolean
         get() =
-            storedOwner != null || rows.isNotEmpty() || syncedAt.isNotEmpty() || sectionRows.isNotEmpty() || peopleRows.isNotEmpty()
+            storedOwner != null || rows.isNotEmpty() || syncedAt.isNotEmpty() || sectionRows.isNotEmpty() || peopleRows.isNotEmpty() ||
+                contactRows.isNotEmpty()
 
     /** How many People lists are kept, for every vault. */
     val peopleListCount: Int get() = peopleRows.size
@@ -94,6 +104,7 @@ class FakeOfflineCopy : OfflineCopy {
         syncedAt.clear()
         sectionRows.clear()
         peopleRows.clear()
+        contactRows.clear()
     }
 
     override suspend fun contacted(now: Long) {
@@ -128,6 +139,7 @@ class FakeOfflineCopy : OfflineCopy {
                 val listed = vaults.map { it.id }.toSet()
                 sectionRows.keys.removeAll { it.first !in listed }
                 peopleRows.keys.removeAll { it.first !in listed }
+                contactRows.keys.removeAll { it.first !in listed }
                 syncedAt["vaults"] = now
             }
 
@@ -153,6 +165,7 @@ class FakeOfflineCopy : OfflineCopy {
                 rows.removeAll { it.localId in plan.deletions }
                 sectionRows.keys.removeAll { it.first == id }
                 peopleRows.keys.removeAll { it.first == id }
+                contactRows.keys.removeAll { it.first == id }
                 syncedAt.remove("vault:$id")
             }
         }
@@ -190,6 +203,35 @@ class FakeOfflineCopy : OfflineCopy {
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
                 peopleRows[vaultId to list.filter] = Cached(list.withoutPhotos(), now)
+            }
+        }
+
+    override val contacts: ContactCopy =
+        object : ContactCopy {
+            override suspend fun one(
+                vaultId: String,
+                contactId: String,
+                part: ContactPart,
+            ): Cached<ContactPartContent>? = if (owner == null) null else contactRows[Triple(vaultId, contactId, part)]
+
+            override suspend fun replace(
+                owner: Owner,
+                vaultId: String,
+                contactId: String,
+                content: ContactPartContent,
+                now: Long,
+            ) {
+                if (owner != this@FakeOfflineCopy.owner) return
+                contactRows[Triple(vaultId, contactId, content.part)] = Cached(content.withoutPhotos(), now)
+            }
+
+            override suspend fun remove(
+                owner: Owner,
+                vaultId: String,
+                contactId: String,
+            ) {
+                if (owner != this@FakeOfflineCopy.owner) return
+                contactRows.keys.removeAll { it.first == vaultId && it.second == contactId }
             }
         }
 

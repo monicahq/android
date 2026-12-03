@@ -1,0 +1,585 @@
+package com.monicahq.android.contact
+
+import com.monicahq.android.auth.SessionManager
+import com.monicahq.android.auth.SessionState
+import com.monicahq.android.network.ApiClient
+import com.monicahq.android.network.ApiResult
+import com.monicahq.android.offline.Cached
+import com.monicahq.android.offline.OfflineCopy
+import com.monicahq.android.offline.Owner
+import com.monicahq.android.vault.AttentionCategory
+import com.monicahq.android.vault.DatePrecision
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import java.util.concurrent.TimeUnit
+
+/**
+ * The parts of a contact's page, read from the instance and kept on the phone one part at a time
+ * (specs/009-contact-page/contracts/contact-page.md). Reading changes nothing on the instance.
+ *
+ * The client is taken from [sessions] at each call and never kept, as in the other repositories.
+ */
+class ContactRepository(
+    private val sessions: SessionManager,
+    private val offlineCopy: OfflineCopy,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    /** The part kept on the phone, shown before (or instead of) the instance's answer. */
+    suspend fun cachedPart(
+        vaultId: String,
+        contactId: String,
+        part: ContactPart,
+    ): Cached<ContactPartContent>? = offlineCopy.contacts.one(vaultId, contactId, part)
+
+    /**
+     * One part of the contact's page, from the instance, kept on the phone when it answers. A contact
+     * the instance does not know answers [ApiResult.NotFound] and its kept parts are removed. Groups
+     * answer [ApiResult.NotFound] when the instance has them switched off.
+     */
+    suspend fun part(
+        vaultId: String,
+        contactId: String,
+        part: ContactPart,
+    ): ApiResult<ContactPartContent> {
+        val owner = owner() ?: return ApiResult.Discarded
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val base = "/api/v1/vaults/$vaultId/contacts/$contactId"
+        val result: ApiResult<ContactPartContent> =
+            when (part) {
+                ContactPart.Contact -> {
+                    client.get(base) { json.decodeFromString(ContactDocument.serializer(), it).data.toHeader(client.avatarUrl(vaultId)) }
+                }
+
+                ContactPart.Pages -> {
+                    client.get("$base/pages") { json.decodeFromString(PagesDocument.serializer(), it).toPages() }
+                }
+
+                ContactPart.Reminders -> {
+                    reminders(client, base)
+                }
+
+                ContactPart.Relationships -> {
+                    relationships(client, base, contactId)
+                }
+
+                ContactPart.Groups -> {
+                    client.get("$base/groups") { json.decodeFromString(MembershipList.serializer(), it).toGroups() }
+                }
+
+                ContactPart.Timeline -> {
+                    client.get("/api/v1/vaults/$vaultId/life-events?contact=$contactId&slice=past&per_page=$TIMELINE_ROWS") {
+                        json.decodeFromString(LifeEventList.serializer(), it).toTimeline(contactId)
+                    }
+                }
+            }
+        when {
+            result is ApiResult.Success -> offlineCopy.contacts.replace(owner, vaultId, contactId, result.value, clock())
+            result is ApiResult.NotFound && part == ContactPart.Contact -> offlineCopy.contacts.remove(owner, vaultId, contactId)
+        }
+        return result
+    }
+
+    /** The waiting dates, each with how often its reminder comes back (research R2). */
+    private suspend fun reminders(
+        client: ApiClient,
+        base: String,
+    ): ApiResult<ContactPartContent> {
+        val dates =
+            client.get(
+                "$base/reminder-occurrences?per_page=$MAX_PER_PAGE",
+            ) { json.decodeFromString(OccurrenceList.serializer(), it) }
+        if (dates !is ApiResult.Success) return dates.failure()
+        val rules = client.get("$base/reminders?per_page=$MAX_PER_PAGE") { json.decodeFromString(ReminderList.serializer(), it) }
+        if (rules !is ApiResult.Success) return rules.failure()
+        return ApiResult.Success(dates.value.toReminders(rules.value))
+    }
+
+    /** Every relationship and what each type behaves as, every page of both (research R4). */
+    private suspend fun relationships(
+        client: ApiClient,
+        base: String,
+        contactId: String,
+    ): ApiResult<ContactPartContent> {
+        val links = allPages(client, "$base/relationships", RelationshipObject.serializer())
+        if (links !is ApiResult.Success) return links.failure()
+        val types = allPages(client, "/api/v1/relationship-types", RelationshipTypeObject.serializer())
+        if (types !is ApiResult.Success) return types.failure()
+        val behaviours = types.value.associate { it.id to behaviour(it.attributes?.systemBehavior) }
+        return ApiResult.Success(
+            ContactRelationships(
+                contactId = contactId,
+                links = links.value.mapNotNull { it.toLink(contactId, behaviours) },
+                total = links.value.size,
+            ),
+        )
+    }
+
+    /** Every item of a paged list, asked 100 at a time until the instance's total is reached. */
+    private suspend fun <T> allPages(
+        client: ApiClient,
+        path: String,
+        item: kotlinx.serialization.KSerializer<T>,
+    ): ApiResult<List<T>> {
+        val items = mutableListOf<T>()
+        var page = 1
+        while (true) {
+            val separator = if ('?' in path) '&' else '?'
+            val result =
+                client.get("$path${separator}per_page=$MAX_PER_PAGE&page=$page") {
+                    json.decodeFromString(PagedList.serializer(item), it)
+                }
+            if (result !is ApiResult.Success) return result.failure()
+            items += result.value.data
+            if (result.value.data.isEmpty() || items.size >= result.value.meta.total || page >= MAX_PAGES) return ApiResult.Success(items)
+            page++
+        }
+    }
+
+    /** Whom an answer will be kept for; taken before the call, so a later sign-out drops the write. */
+    private fun owner(): Owner? = (sessions.state.value as? SessionState.SignedIn)?.let { Owner(it.instanceUrl, it.user.id) }
+
+    private companion object {
+        val json = Json { ignoreUnknownKeys = true }
+
+        /** The most the instance gives in one page. */
+        const val MAX_PER_PAGE = 100
+
+        /** A safety stop for a list that never ends. */
+        const val MAX_PAGES = 50
+
+        /** How many past life events the Timeline block shows. */
+        const val TIMELINE_ROWS = 5
+    }
+}
+
+/** A failed answer, typed for any part. Only called on what is not a [ApiResult.Success]. */
+@Suppress("UNCHECKED_CAST")
+private fun <T> ApiResult<*>.failure(): ApiResult<T> = this as ApiResult<T>
+
+/** Where the photos of a vault's contacts are served: the address the API documents for a key. */
+private fun ApiClient.avatarUrl(vaultId: String): (String) -> String = { id -> "$instanceUrl/api/v1/vaults/$vaultId/contacts/$id/avatar" }
+
+// The instance's answers. A row missing what the screen needs is left out rather than failing the part.
+
+@Serializable
+private data class Meta(
+    val total: Int = 0,
+)
+
+@Serializable
+private data class PagedList<T>(
+    val data: List<T> = emptyList(),
+    val meta: Meta = Meta(),
+)
+
+@Serializable
+private data class ContactDocument(
+    val data: ContactObject,
+)
+
+@Serializable
+private data class ContactObject(
+    val id: String,
+    val attributes: ContactAttributes = ContactAttributes(),
+)
+
+@Serializable
+private data class ContactAttributes(
+    val name: String? = null,
+    val initials: String? = null,
+    @SerialName("avatar_colour") val avatarColour: String? = null,
+    /** Only whether it is null matters: the photo is fetched from the contact's avatar address. */
+    val avatar: JsonElement? = null,
+    @SerialName("is_favourite") val isFavourite: Boolean = false,
+    @SerialName("is_archived") val isArchived: Boolean = false,
+    @SerialName("is_partial") val isPartial: Boolean = false,
+    @SerialName("is_me") val isMe: Boolean = false,
+    val age: Int? = null,
+    @SerialName("template_name") val templateName: String? = null,
+    /** Seconds since 1970. */
+    @SerialName("last_interaction_at") val lastInteractionAt: Long? = null,
+)
+
+private fun ContactObject.toHeader(avatarUrl: (String) -> String) =
+    ContactHeader(
+        id = id,
+        name = attributes.name.orEmpty(),
+        initials = attributes.initials,
+        avatarColour = attributes.avatarColour,
+        avatarUrl = if (attributes.avatar == null || attributes.avatar is JsonNull) null else avatarUrl(id),
+        isFavourite = attributes.isFavourite,
+        isArchived = attributes.isArchived,
+        isPartial = attributes.isPartial,
+        isMe = attributes.isMe,
+        age = attributes.age,
+        templateName = attributes.templateName,
+        lastInTouchAt = attributes.lastInteractionAt?.let { TimeUnit.SECONDS.toMillis(it) },
+    )
+
+@Serializable
+private data class PagesDocument(
+    val data: PagesObject,
+)
+
+@Serializable
+private data class PagesObject(
+    val attributes: PagesAttributes = PagesAttributes(),
+)
+
+@Serializable
+private data class PagesAttributes(
+    val pages: List<PageObject> = emptyList(),
+)
+
+@Serializable
+private data class PageObject(
+    val id: String? = null,
+    val key: String? = null,
+    val label: String? = null,
+    val sections: List<SectionObject> = emptyList(),
+)
+
+@Serializable
+private data class SectionObject(
+    val id: String? = null,
+    val title: String? = null,
+    val fields: List<FieldObject> = emptyList(),
+)
+
+@Serializable
+private data class FieldObject(
+    val id: String? = null,
+    val label: String? = null,
+    val type: String? = null,
+    @SerialName("is_hidden") val isHidden: Boolean = false,
+    val value: String? = null,
+    val input: JsonObject? = null,
+    val file: FileObject? = null,
+    val rows: List<RowObject>? = null,
+)
+
+@Serializable
+private data class FileObject(
+    val name: String? = null,
+)
+
+@Serializable
+private data class RowObject(
+    val id: JsonElement? = null,
+    val fields: List<FieldObject> = emptyList(),
+)
+
+private fun PagesDocument.toPages() =
+    ContactPages(
+        data.attributes.pages.mapNotNull { page ->
+            TemplatePage(
+                id = page.id ?: return@mapNotNull null,
+                key = page.key ?: page.id,
+                label = page.label ?: return@mapNotNull null,
+                sections =
+                    page.sections.mapNotNull { section ->
+                        PageSection(
+                            id = section.id ?: return@mapNotNull null,
+                            title = section.title.orEmpty(),
+                            fields = section.fields.mapNotNull { it.toField() },
+                        )
+                    },
+            )
+        },
+    )
+
+/** The types whose raw value the quick actions use (research R5). */
+private val REACHABLE_TYPES = setOf("phone", "email")
+
+private fun FieldObject.toField(): FieldShown? {
+    val id = id ?: return null
+    val label = label ?: return null
+    val type = type ?: return null
+    val raw = (input?.get("value") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    return FieldShown(
+        id = id,
+        label = label,
+        type = type,
+        value = if (isHidden) null else value,
+        reach = if (isHidden || type !in REACHABLE_TYPES) null else raw?.takeIf { it.isNotBlank() },
+        isHidden = isHidden,
+        fileName = if (isHidden) null else file?.name,
+        rows =
+            if (isHidden) {
+                null
+            } else {
+                rows?.mapNotNull { row ->
+                    val rowId = (row.id as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                    FieldRow(rowId, row.fields.mapNotNull { it.toField() })
+                }
+            },
+    )
+}
+
+@Serializable
+private data class OccurrenceList(
+    val data: List<OccurrenceObject> = emptyList(),
+)
+
+@Serializable
+private data class OccurrenceObject(
+    val id: String? = null,
+    val attributes: OccurrenceAttributes? = null,
+    val links: OccurrenceLinks? = null,
+)
+
+@Serializable
+private data class OccurrenceAttributes(
+    val reminder: String? = null,
+    val name: String? = null,
+    val date: String? = null,
+    val category: String? = null,
+    val answer: String? = null,
+    @SerialName("cancelled_reason") val cancelledReason: String? = null,
+)
+
+@Serializable
+private data class OccurrenceLinks(
+    val answer: String? = null,
+)
+
+@Serializable
+private data class ReminderList(
+    val data: List<ReminderObject> = emptyList(),
+)
+
+@Serializable
+private data class ReminderObject(
+    val id: String? = null,
+    val attributes: ReminderAttributes? = null,
+)
+
+@Serializable
+private data class ReminderAttributes(
+    val cadence: String? = null,
+    val interval: Int? = null,
+)
+
+private fun OccurrenceList.toReminders(rules: ReminderList): ContactReminders {
+    val cadences =
+        rules.data
+            .mapNotNull { rule ->
+                val id = rule.id ?: return@mapNotNull null
+                val kind = cadenceKind(rule.attributes?.cadence) ?: return@mapNotNull null
+                id to Cadence(kind, (rule.attributes?.interval ?: 1).coerceAtLeast(1))
+            }.toMap()
+    val dates =
+        data.mapNotNull { occurrence ->
+            val id = occurrence.id ?: return@mapNotNull null
+            val attributes = occurrence.attributes ?: return@mapNotNull null
+            // Only the dates still waiting for an answer (research R2).
+            if (attributes.answer != null || attributes.cancelledReason != null) return@mapNotNull null
+            val category = waitingCategory(attributes.category) ?: return@mapNotNull null
+            ReminderDate(
+                id = id,
+                name = attributes.name ?: return@mapNotNull null,
+                date = attributes.date?.takeIf { isIsoDate(it) } ?: return@mapNotNull null,
+                category = category,
+                cadence = attributes.reminder?.let { cadences[it] },
+                canAnswer = occurrence.links?.answer != null,
+            )
+        }
+    return ContactReminders(dates)
+}
+
+private fun waitingCategory(value: String?): AttentionCategory? =
+    when (value) {
+        "overdue" -> AttentionCategory.Overdue
+        "today" -> AttentionCategory.Today
+        "upcoming" -> AttentionCategory.Upcoming
+        else -> null
+    }
+
+private fun cadenceKind(value: String?): CadenceKind? =
+    when (value) {
+        "once" -> CadenceKind.Once
+        "weekly" -> CadenceKind.Weekly
+        "monthly" -> CadenceKind.Monthly
+        "yearly" -> CadenceKind.Yearly
+        else -> null
+    }
+
+@Serializable
+private data class RelationshipObject(
+    val id: String? = null,
+    val attributes: RelationshipAttributes? = null,
+)
+
+@Serializable
+private data class RelationshipAttributes(
+    @SerialName("relationship_type") val relationshipType: TypeRef? = null,
+    val status: String? = null,
+    @SerialName("contact_a") val contactA: PersonObject? = null,
+    @SerialName("contact_b") val contactB: PersonObject? = null,
+)
+
+@Serializable
+private data class TypeRef(
+    val id: String? = null,
+    val name: String? = null,
+)
+
+@Serializable
+private data class PersonObject(
+    val id: String? = null,
+    val name: String? = null,
+    @SerialName("is_partial") val isPartial: Boolean = false,
+    val role: String? = null,
+)
+
+@Serializable
+private data class RelationshipTypeObject(
+    val id: String = "",
+    val attributes: RelationshipTypeAttributes? = null,
+)
+
+@Serializable
+private data class RelationshipTypeAttributes(
+    @SerialName("system_behavior") val systemBehavior: String? = null,
+)
+
+private fun behaviour(value: String?): Behaviour =
+    when (value) {
+        "genealogy_parentage" -> Behaviour.Parentage
+        "romantic" -> Behaviour.Romantic
+        else -> Behaviour.Other
+    }
+
+private fun RelationshipObject.toLink(
+    contactId: String,
+    behaviours: Map<String, Behaviour>,
+): Link? {
+    val id = id ?: return null
+    val attributes = attributes ?: return null
+    val type = attributes.relationshipType ?: return null
+    val a = attributes.contactA ?: return null
+    val b = attributes.contactB ?: return null
+    val contactIsA =
+        when (contactId) {
+            a.id -> true
+            b.id -> false
+            else -> return null
+        }
+    val other = if (contactIsA) b else a
+    return Link(
+        id = id,
+        typeName = type.name.orEmpty(),
+        behaviour = type.id?.let { behaviours[it] } ?: Behaviour.Other,
+        isCurrent = attributes.status != "ended",
+        contactIsA = contactIsA,
+        other =
+            LinkedPerson(
+                id = other.id ?: return null,
+                name = other.name ?: return null,
+                role = other.role,
+                isPartial = other.isPartial,
+            ),
+    )
+}
+
+@Serializable
+private data class MembershipList(
+    val data: List<MembershipObject> = emptyList(),
+)
+
+@Serializable
+private data class MembershipObject(
+    val id: String? = null,
+    val attributes: MembershipAttributes? = null,
+)
+
+@Serializable
+private data class MembershipAttributes(
+    val group: GroupRef? = null,
+    val role: String? = null,
+    @SerialName("joined_on") val joinedOn: String? = null,
+    @SerialName("left_on") val leftOn: String? = null,
+    @SerialName("is_current") val isCurrent: Boolean = true,
+)
+
+@Serializable
+private data class GroupRef(
+    val name: String? = null,
+)
+
+private fun MembershipList.toGroups() =
+    ContactGroups(
+        data.mapNotNull { membership ->
+            val attributes = membership.attributes ?: return@mapNotNull null
+            Membership(
+                id = membership.id ?: return@mapNotNull null,
+                groupName = attributes.group?.name ?: return@mapNotNull null,
+                role = attributes.role,
+                joinedOn = attributes.joinedOn?.takeIf { isIsoDate(it) },
+                leftOn = attributes.leftOn?.takeIf { isIsoDate(it) },
+                isCurrent = attributes.isCurrent,
+            )
+        },
+    )
+
+@Serializable
+private data class LifeEventList(
+    val data: List<LifeEventObject> = emptyList(),
+    val meta: Meta = Meta(),
+)
+
+@Serializable
+private data class LifeEventObject(
+    val id: String? = null,
+    val attributes: LifeEventAttributes? = null,
+)
+
+@Serializable
+private data class LifeEventAttributes(
+    val name: String? = null,
+    @SerialName("happened_on") val happenedOn: String? = null,
+    @SerialName("date_precision") val datePrecision: String? = null,
+    val location: String? = null,
+    val narrative: String? = null,
+    val participants: List<ParticipantObject> = emptyList(),
+)
+
+@Serializable
+private data class ParticipantObject(
+    val id: String? = null,
+    val name: String? = null,
+)
+
+private fun LifeEventList.toTimeline(contactId: String): ContactTimeline {
+    val events =
+        data.mapNotNull { event ->
+            val attributes = event.attributes ?: return@mapNotNull null
+            LifeEventShown(
+                id = event.id ?: return@mapNotNull null,
+                name = attributes.name ?: return@mapNotNull null,
+                happenedOn = attributes.happenedOn?.takeIf { isIsoDate(it) } ?: return@mapNotNull null,
+                precision = datePrecision(attributes.datePrecision),
+                location = attributes.location?.takeIf { it.isNotBlank() },
+                narrative = attributes.narrative?.takeIf { it.isNotBlank() },
+                participants = attributes.participants.filter { it.id != contactId }.mapNotNull { it.name },
+            )
+        }
+    return ContactTimeline(events, total = maxOf(meta.total, events.size))
+}
+
+private fun datePrecision(value: String?): DatePrecision =
+    when (value) {
+        "day" -> DatePrecision.Day
+        "month" -> DatePrecision.Month
+        "year" -> DatePrecision.Year
+        "decade" -> DatePrecision.Decade
+        else -> DatePrecision.Unknown
+    }
+
+private fun isIsoDate(value: String): Boolean = runCatching { java.time.LocalDate.parse(value) }.isSuccess

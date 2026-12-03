@@ -11,6 +11,7 @@ import com.monicahq.android.auth.SessionManager
 import com.monicahq.android.auth.SignInManager
 import com.monicahq.android.auth.TokenEndpointClient
 import com.monicahq.android.contact.AvatarRepository
+import com.monicahq.android.contact.ContactRepository
 import com.monicahq.android.contact.PeopleRepository
 import com.monicahq.android.instance.InstanceChecker
 import com.monicahq.android.instance.InstanceRepository
@@ -66,6 +67,7 @@ class MonicaApplication : Application() {
     val dashboardRepository: VaultDashboardRepository by lazy { VaultDashboardRepository(sessionManager, offlineCopy) }
     val peopleRepository: PeopleRepository by lazy { PeopleRepository(sessionManager, offlineCopy) }
     val searchRepository: SearchRepository by lazy { SearchRepository(sessionManager, offlineCopy) }
+    val contactRepository: ContactRepository by lazy { ContactRepository(sessionManager, offlineCopy) }
 
     val signInManager: SignInManager by lazy {
         SignInManager(authStore, instanceChecker, tokenClient, sessionManager, deviceName())

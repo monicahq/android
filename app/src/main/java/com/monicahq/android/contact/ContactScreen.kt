@@ -1,0 +1,884 @@
+package com.monicahq.android.contact
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.res.Configuration
+import android.icu.text.DateFormat
+import android.icu.util.TimeZone
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.monicahq.android.R
+import com.monicahq.android.auth.AuthError
+import com.monicahq.android.ui.StaleNotice
+import com.monicahq.android.ui.relativeTime
+import com.monicahq.android.ui.theme.MonicaTheme
+import com.monicahq.android.ui.theme.colours
+import com.monicahq.android.vault.DatePrecision
+import com.monicahq.android.vault.FaceCircle
+import com.monicahq.android.vault.VaultColour
+import com.monicahq.android.vault.VaultNavigationBar
+import com.monicahq.android.vault.VaultTab
+import com.monicahq.android.vault.faceShown
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.Date
+
+/** Connects [ContactScreen] to its view model, and hands the quick actions to the phone's apps. */
+@Composable
+fun ContactRoute(
+    vaultId: String,
+    contactId: String,
+    onBack: () -> Unit,
+    onDashboard: () -> Unit,
+    onPeople: () -> Unit,
+    onContact: (String) -> Unit,
+    viewModel: ContactViewModel =
+        viewModel(key = "contact-$vaultId-$contactId", factory = ContactViewModel.factory(vaultId, contactId)),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    ContactScreen(
+        uiState = uiState,
+        actions =
+            ContactActions(
+                onBack = onBack,
+                onDashboard = onDashboard,
+                onPeople = onPeople,
+                onContact = onContact,
+                onQuickAction = { action ->
+                    val uri = actionUri(action, uiState.reach) ?: return@ContactActions
+                    val intent =
+                        when (action) {
+                            QuickAction.Call -> Intent(Intent.ACTION_DIAL, uri.toUri())
+                            QuickAction.Message, QuickAction.Email -> Intent(Intent.ACTION_SENDTO, uri.toUri())
+                        }
+                    try {
+                        context.startActivity(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        viewModel.noAppFor(action)
+                    }
+                },
+                onMessageShown = viewModel::messageShown,
+                onTryAgain = viewModel::tryAgain,
+                onRetry = viewModel::retry,
+                onSelectTab = viewModel::selectTab,
+                onReminderFilter = viewModel::selectReminderFilter,
+            ),
+    )
+}
+
+/** Everything the contact screen can ask for. */
+data class ContactActions(
+    val onBack: () -> Unit = {},
+    val onDashboard: () -> Unit = {},
+    val onPeople: () -> Unit = {},
+    /** Opens another contact of the vault: a family member, a relationship. */
+    val onContact: (String) -> Unit = {},
+    val onQuickAction: (QuickAction) -> Unit = {},
+    val onMessageShown: () -> Unit = {},
+    val onTryAgain: () -> Unit = {},
+    val onRetry: (ContactPart) -> Unit = {},
+    val onSelectTab: (String) -> Unit = {},
+    val onReminderFilter: (ReminderFilter) -> Unit = {},
+)
+
+/**
+ * One contact, as in the design "11 Contact": the top bar, the header, the quick actions, the facts,
+ * then the tabs of the contact's own template between Overview and Relationships. Writing (Edit,
+ * More, Add, answering a reminder) is shown inactive until the app writes (FR-011). Stateless.
+ */
+@Composable
+fun ContactScreen(
+    uiState: ContactUiState,
+    actions: ContactActions,
+    modifier: Modifier = Modifier,
+    /** The time relative times are counted from; previews fix it. */
+    now: () -> Long = System::currentTimeMillis,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val noApp = stringResource(R.string.contact_no_app)
+    LaunchedEffect(uiState.message) {
+        if (uiState.message != null) {
+            snackbarHostState.showSnackbar(noApp, withDismissAction = true, duration = SnackbarDuration.Long)
+            actions.onMessageShown()
+        }
+    }
+    val header = (uiState.header as? HeaderState.Loaded)?.header
+    val name = header?.name ?: stringResource(R.string.contact_loading)
+    Scaffold(
+        modifier = modifier.fillMaxSize().semantics { paneTitle = name },
+        containerColor = MaterialTheme.colorScheme.surface,
+        topBar = { ContactTopBar(header?.name, actions.onBack) },
+        bottomBar = { VaultNavigationBar(VaultTab.People, onDashboard = actions.onDashboard, onPeople = actions.onPeople) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { padding ->
+        val content = Modifier.padding(padding).fillMaxSize()
+        when (val state = uiState.header) {
+            HeaderState.Loading -> {
+                val loading = stringResource(R.string.contact_loading)
+                Box(content, contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.semantics { contentDescription = loading })
+                }
+            }
+
+            HeaderState.NotFound -> {
+                Message(stringResource(R.string.contact_not_found), stringResource(R.string.contact_go_back), actions.onBack, content)
+            }
+
+            is HeaderState.Failed -> {
+                Message(stringResource(state.error.message), stringResource(R.string.contact_try_again), actions.onTryAgain, content)
+            }
+
+            is HeaderState.Loaded -> {
+                ContactContent(uiState, state.header, actions, now(), content)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContactTopBar(
+    name: String?,
+    onBack: () -> Unit,
+) {
+    Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    painterResource(R.drawable.ic_arrow_back),
+                    contentDescription = stringResource(R.string.contact_back),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Text(
+                text = name.orEmpty(),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+            )
+            // Writing comes later: shown, inactive (FR-011).
+            TextButton(onClick = {}, enabled = false, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(16.dp))
+                Text(stringResource(R.string.contact_edit), modifier = Modifier.padding(start = 6.dp))
+            }
+            IconButton(onClick = {}, enabled = false) {
+                Icon(
+                    painterResource(R.drawable.ic_more),
+                    contentDescription = stringResource(R.string.contact_more_options),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+private fun ContactContent(
+    uiState: ContactUiState,
+    header: ContactHeader,
+    actions: ContactActions,
+    now: Long,
+    modifier: Modifier = Modifier,
+) {
+    val tabs = uiState.tabs
+    val selected = uiState.selectedTab
+    LazyColumn(modifier = modifier, contentPadding = PaddingValues(bottom = 24.dp)) {
+        item(key = "stale") {
+            StaleNotice(uiState.staleSince, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), now = now)
+        }
+        item(key = "header") { Header(header, uiState.avatar) }
+        if (uiState.quickActions.isNotEmpty()) {
+            item(key = "actions") { QuickActions(uiState.quickActions, actions.onQuickAction) }
+        }
+        item(key = "facts") { Facts(header, uiState.reminders, now) }
+        stickyHeader(key = "tabs") { Tabs(tabs, selected, actions.onSelectTab) }
+        item(key = "tab:${selected.key}") {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                when (selected) {
+                    ContactTab.Overview -> Overview(uiState, header.name, actions, now)
+                    is ContactTab.Page -> TemplatePageView(selected.page, header.name)
+                    is ContactTab.Relationships -> RelationshipsTab(uiState.part(ContactPart.Relationships), actions)
+                }
+                // The pages part failing shows only on the tabs that need it.
+                if (selected !is ContactTab.Relationships) {
+                    (uiState.part(ContactPart.Pages) as? PartState.Failed)?.let { failed ->
+                        if (selected is ContactTab.Page || uiState.pages == null) {
+                            BlockFailed(stringResource(R.string.contact_template), failed.error) { actions.onRetry(ContactPart.Pages) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The face, the star, the name as the screen's heading, age and template, and the badges. */
+@Composable
+private fun Header(
+    header: ContactHeader,
+    avatar: Avatar?,
+) {
+    val subtitle =
+        header.age?.let {
+            stringResource(R.string.contact_subtitle, pluralStringResource(R.plurals.contact_age, it, it), header.templateName.orEmpty())
+        } ?: header.templateName
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        // The face and the star are decorative: the name's heading says who it is, favourite included.
+        Box(Modifier.clearAndSetSemantics {}) {
+            FaceCircle(
+                face = faceShown(header.name, avatar),
+                size = 96.dp,
+                colours = faceColour(header.avatarColour).colours(),
+                initialsSize = 32.sp,
+            )
+            if (header.isFavourite) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 2.dp, y = 2.dp)
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.background)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_star),
+                        contentDescription = null,
+                        tint = VaultColour.Amber.colours().initial,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+        val favourite = stringResource(R.string.contact_favourite)
+        Text(
+            text = header.name,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            modifier =
+                Modifier.padding(top = 6.dp).semantics {
+                    heading()
+                    contentDescription = if (header.isFavourite) "${header.name}, $favourite" else header.name
+                },
+        )
+        if (!subtitle.isNullOrEmpty()) {
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        val badges =
+            listOfNotNull(
+                R.string.contact_you.takeIf { header.isMe },
+                R.string.contact_partial.takeIf { header.isPartial },
+                R.string.contact_archived.takeIf { header.isArchived },
+            )
+        if (badges.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                badges.forEach { WordBadge(stringResource(it)) }
+            }
+        }
+    }
+}
+
+/** Call, Message and Email when the contact holds a phone or an email; Life event, inactive. */
+@Composable
+private fun QuickActions(
+    shown: List<QuickAction>,
+    onAction: (QuickAction) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        shown.forEach { action ->
+            val (icon, label) =
+                when (action) {
+                    QuickAction.Call -> R.drawable.ic_phone to R.string.contact_call
+                    QuickAction.Message -> R.drawable.ic_message to R.string.contact_message
+                    QuickAction.Email -> R.drawable.ic_email to R.string.contact_email
+                }
+            QuickActionButton(icon, stringResource(label), enabled = true, onClick = { onAction(action) }, Modifier.weight(1f))
+        }
+        QuickActionButton(
+            R.drawable.ic_life_event,
+            stringResource(R.string.contact_life_event),
+            enabled = false,
+            onClick = {},
+            Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun QuickActionButton(
+    icon: Int,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 72.dp), shape = RoundedCornerShape(12.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+            }
+            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** Last in touch, Reminders waiting for an answer and the template, one per row. */
+@Composable
+private fun Facts(
+    header: ContactHeader,
+    reminders: ContactReminders?,
+    now: Long,
+) {
+    val lastInTouch = header.lastInTouchAt?.let { relativeTime(it, now) } ?: stringResource(R.string.contact_never)
+    val waiting =
+        reminders?.let {
+            val count = awaitingAnswer(it.dates)
+            if (count ==
+                0
+            ) {
+                stringResource(R.string.contact_none_waiting)
+            } else {
+                pluralStringResource(R.plurals.contact_awaiting_answer, count, count)
+            }
+        }
+    Card(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Fact(R.drawable.ic_clock, stringResource(R.string.contact_last_in_touch), lastInTouch)
+        if (waiting != null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Fact(R.drawable.ic_reminder, stringResource(R.string.contact_reminders_fact), waiting)
+        }
+        header.templateName?.let {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Fact(R.drawable.ic_template, stringResource(R.string.contact_template), it)
+        }
+    }
+}
+
+@Composable
+private fun Fact(
+    icon: Int,
+    label: String,
+    value: String,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .semantics(mergeDescendants = true) {}
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            painterResource(icon),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+    }
+}
+
+/** Overview, the template's pages and Relationships; stays on top while the tab scrolls. */
+@Composable
+private fun Tabs(
+    tabs: List<ContactTab>,
+    selected: ContactTab,
+    onSelect: (String) -> Unit,
+) {
+    PrimaryScrollableTabRow(
+        selectedTabIndex = tabs.indexOfFirst { it.key == selected.key }.coerceAtLeast(0),
+        containerColor = MaterialTheme.colorScheme.background,
+        edgePadding = 8.dp,
+    ) {
+        tabs.forEach { tab ->
+            val label =
+                when (tab) {
+                    ContactTab.Overview -> stringResource(R.string.contact_tab_overview)
+                    is ContactTab.Page -> tab.page.label
+                    is ContactTab.Relationships -> stringResource(R.string.contact_tab_relationships)
+                }
+            val isSelected = tab.key == selected.key
+            // The count says what it counts.
+            val counted =
+                tab.count?.let {
+                    when (tab) {
+                        is ContactTab.Relationships -> pluralStringResource(R.plurals.contact_relationship_count, it, it)
+                        else -> pluralStringResource(R.plurals.contact_filled_fields, it, it)
+                    }
+                }
+            val spoken = counted?.let { stringResource(R.string.contact_tab_with_count, label, it) } ?: label
+            Tab(
+                selected = isSelected,
+                onClick = { if (!isSelected) onSelect(tab.key) },
+                modifier = Modifier.heightIn(min = 48.dp),
+                text = {
+                    Row(
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(label, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal)
+                        tab.count?.let { CountBadge(it) }
+                    }
+                },
+                selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+// Pieces shared by the tabs.
+
+/** The bordered card of the dashboard. */
+@Composable
+internal fun Card(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.background,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 1.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column { content() }
+    }
+}
+
+/** A block's heading: a round tinted icon, the title, and what trails (an inactive Add). */
+@Composable
+internal fun BlockHeader(
+    icon: Int,
+    colour: VaultColour,
+    title: String,
+    trailing: @Composable () -> Unit = {},
+) {
+    val colours = colour.colours()
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(32.dp).clip(CircleShape).background(colours.tint), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, tint = colours.initial, modifier = Modifier.size(16.dp))
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        trailing()
+    }
+}
+
+/** An inactive Add: writing comes later (FR-011). */
+@Composable
+internal fun InactiveButton(
+    label: String,
+    /** What it adds, said in full: "Add a reminder" rather than "Add". */
+    description: String = label,
+) {
+    TextButton(onClick = {}, enabled = false, modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = description }) {
+        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(14.dp))
+        // The button says [description] instead.
+        Text(label, modifier = Modifier.padding(start = 4.dp).clearAndSetSemantics {})
+    }
+}
+
+@Composable
+internal fun BlockLoading(title: String) {
+    val label = stringResource(R.string.dashboard_section_loading, title)
+    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = label }, strokeWidth = 2.dp)
+    }
+}
+
+/** A block or tab that could not be loaded and has no copy: the error, with Try again. */
+@Composable
+internal fun BlockFailed(
+    title: String,
+    error: AuthError,
+    onTryAgain: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = stringResource(R.string.contact_block_error, title) + " " + stringResource(error.message),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        OutlinedButton(
+            onClick = onTryAgain,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Text(stringResource(R.string.contact_try_again))
+        }
+    }
+}
+
+/** A block's empty line. */
+@Composable
+internal fun EmptyLine(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 16.dp),
+    )
+}
+
+/** A word in a small outlined pill: You, Archived, Overdue, Left. Never colour alone. */
+@Composable
+internal fun WordBadge(
+    text: String,
+    strong: Boolean = false,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal,
+        color = if (strong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier =
+            Modifier
+                .border(1.dp, if (strong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+internal fun CountBadge(count: Int) {
+    Text(
+        text = count.toString(),
+        style = MaterialTheme.typography.labelSmall,
+        modifier =
+            Modifier
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
+/** A person of the vault: face, name and a line; a button opening them unless partial. */
+@Composable
+internal fun PersonLine(
+    person: LinkedPerson,
+    line: String?,
+    onContact: (String) -> Unit,
+) {
+    val description =
+        listOfNotNull(
+            person.name,
+            line,
+            stringResource(R.string.contact_partial).takeIf { person.isPartial },
+        ).joinToString(", ")
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .then(
+                    if (person.isPartial) {
+                        Modifier.clearAndSetSemantics { contentDescription = description }
+                    } else {
+                        Modifier
+                            .clickable(role = Role.Button) { onContact(person.id) }
+                            .clearAndSetSemantics {
+                                contentDescription = description
+                                role = Role.Button
+                            }
+                    },
+                ).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        FaceCircle(faceShown(person.name, null), size = 32.dp)
+        Column(Modifier.weight(1f)) {
+            Text(person.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (line != null) {
+                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (person.isPartial) {
+            WordBadge(stringResource(R.string.contact_partial))
+        } else {
+            Icon(
+                painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
+}
+
+/**
+ * A date of the instance ("2026-12-01") in the phone's language, as precise as it was recorded:
+ * "Dec 1, 2026", "December 2026", "2026". A date that cannot be read shows as written.
+ */
+@Composable
+internal fun dateText(
+    iso: String,
+    precision: DatePrecision = DatePrecision.Day,
+): String {
+    val date = runCatching { LocalDate.parse(iso) }.getOrNull() ?: return iso
+    val skeleton =
+        when (precision) {
+            DatePrecision.Day, DatePrecision.Unknown -> "yMMMd"
+            DatePrecision.Month -> "yMMMM"
+            DatePrecision.Year, DatePrecision.Decade -> "y"
+        }
+    val format = DateFormat.getInstanceForSkeleton(skeleton, LocalConfiguration.current.locales[0])
+    format.timeZone = TimeZone.GMT_ZONE
+    return format.format(Date.from(date.atStartOfDay().toInstant(ZoneOffset.UTC)))
+}
+
+@Composable
+private fun Message(
+    text: String,
+    action: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        OutlinedButton(
+            onClick = onAction,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Text(action)
+        }
+    }
+}
+
+// Previews
+
+private const val CONTACT_PREVIEW_NOW = 1_796_256_000_000L // 2026-12-03
+
+internal val previewHeader =
+    ContactHeader(
+        id = "c1",
+        name = "Chandler Bing",
+        initials = "CB",
+        avatarColour = "#a855f7",
+        isFavourite = true,
+        age = 58,
+        templateName = "Family",
+        lastInTouchAt = CONTACT_PREVIEW_NOW - 3 * 86_400_000L,
+    )
+
+internal val previewParts: Map<ContactPart, PartState> =
+    mapOf(
+        ContactPart.Pages to PartState.Loaded(previewPages),
+        ContactPart.Reminders to PartState.Loaded(previewReminders),
+        ContactPart.Relationships to PartState.Loaded(previewRelationships),
+        ContactPart.Groups to PartState.Loaded(previewGroups),
+        ContactPart.Timeline to PartState.Loaded(previewTimeline),
+    )
+
+@Composable
+private fun Preview(state: ContactUiState) {
+    MonicaTheme { ContactScreen(state, ContactActions(), now = { CONTACT_PREVIEW_NOW }) }
+}
+
+@Preview(name = "Loaded, light", showBackground = true, heightDp = 1600)
+@Preview(name = "Loaded, dark", showBackground = true, heightDp = 1600, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ContactScreenLoadedPreview() = Preview(ContactUiState(header = HeaderState.Loaded(previewHeader), parts = previewParts))
+
+@Preview(name = "French", locale = "fr", showBackground = true, heightDp = 1600)
+@Composable
+private fun ContactScreenFrenchPreview() = Preview(ContactUiState(header = HeaderState.Loaded(previewHeader), parts = previewParts))
+
+@Preview(name = "Me, partial, archived, no age, no actions", showBackground = true, heightDp = 900)
+@Composable
+private fun ContactScreenBadgesPreview() =
+    Preview(
+        ContactUiState(
+            header =
+                HeaderState.Loaded(
+                    previewHeader.copy(
+                        isFavourite = false,
+                        isMe = true,
+                        isPartial = true,
+                        isArchived = true,
+                        age = null,
+                        lastInTouchAt = null,
+                    ),
+                ),
+            parts = previewParts + (ContactPart.Pages to PartState.Loaded(ContactPages(emptyList()))),
+        ),
+    )
+
+@Preview(name = "Offline", showBackground = true, heightDp = 1200)
+@Composable
+private fun ContactScreenOfflinePreview() =
+    Preview(
+        ContactUiState(
+            header = HeaderState.Loaded(previewHeader, staleSince = CONTACT_PREVIEW_NOW - 3_600_000),
+            parts = previewParts.mapValues { (_, it) -> (it as PartState.Loaded).copy(staleSince = CONTACT_PREVIEW_NOW - 7_200_000) },
+        ),
+    )
+
+@Preview(name = "Offline, parts never opened", showBackground = true, heightDp = 1200)
+@Composable
+private fun ContactScreenOfflinePartialPreview() =
+    Preview(
+        ContactUiState(
+            header = HeaderState.Loaded(previewHeader, staleSince = CONTACT_PREVIEW_NOW - 3_600_000),
+            parts = ContactUiState.LISTED_PARTS.associateWith { PartState.Failed(AuthError.Unavailable) },
+        ),
+    )
+
+@Preview(name = "Some blocks loading or failed, groups off", showBackground = true, heightDp = 1200)
+@Composable
+private fun ContactScreenPartsPreview() =
+    Preview(
+        ContactUiState(
+            header = HeaderState.Loaded(previewHeader),
+            parts =
+                previewParts +
+                    mapOf(
+                        ContactPart.Reminders to PartState.Loading,
+                        ContactPart.Timeline to PartState.Failed(AuthError.ServerError),
+                        ContactPart.Groups to PartState.Unavailable,
+                    ),
+        ),
+    )
+
+@Preview(name = "A template page", showBackground = true, heightDp = 1400)
+@Composable
+private fun ContactScreenPagePreview() =
+    Preview(ContactUiState(header = HeaderState.Loaded(previewHeader), parts = previewParts, savedTab = "p1"))
+
+@Preview(name = "Relationships", showBackground = true, heightDp = 1200)
+@Composable
+private fun ContactScreenRelationshipsPreview() =
+    Preview(ContactUiState(header = HeaderState.Loaded(previewHeader), parts = previewParts, savedTab = ContactTab.RELATIONSHIPS))
+
+@Preview(name = "Loading", showBackground = true)
+@Composable
+private fun ContactScreenLoadingPreview() = Preview(ContactUiState())
+
+@Preview(name = "Failed", showBackground = true)
+@Composable
+private fun ContactScreenFailedPreview() = Preview(ContactUiState(header = HeaderState.Failed(AuthError.Unavailable)))
+
+@Preview(name = "Not found", showBackground = true)
+@Composable
+private fun ContactScreenNotFoundPreview() = Preview(ContactUiState(header = HeaderState.NotFound))

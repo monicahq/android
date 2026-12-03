@@ -49,3 +49,14 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Search: Without a connection, the people kept on the phone are searched by name, email and phone, saying the results are partial and how old they are.
 * Search: When the instance's search engine is down, the screen says so instead of saying nothing matches.
 * Errors: An instance that cannot answer for a moment now says so instead of showing an unexpected answer.
+* Contact: Tapping a person in People or Search opens their page, with their face, favourite star, name, age and template.
+* Contact: A facts card says when you were last in touch, how many reminders await an answer, and the template used.
+* Contact: The Overview tab shows the contact's reminders with All, Overdue, Today and Upcoming filters.
+* Contact: The Overview tab shows the immediate family, grouped by parents, children and current partner.
+* Contact: The Overview tab shows the groups the contact belongs to, and since when.
+* Contact: The Overview tab shows the latest life events of the contact, by year.
+* Contact: The tabs follow the contact's own template, each page showing its sections and fields as on the web.
+* Contact: The Relationships tab lists everyone linked to the contact, grouped by type, each opening their own page.
+* Contact: Call, Message and Email open the phone's own apps with the contact's first phone number or email.
+* Contact: The contact's page stays readable without a connection, each part from its own copy, saying it is not up to date.
+* Contact: Editing, answering reminders and adding to the contact are shown, disabled until the app can write.

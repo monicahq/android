@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +64,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
@@ -107,6 +107,7 @@ fun PeopleRoute(
     onOpenVault: (String) -> Unit,
     onAllVaults: () -> Unit,
     onDashboard: () -> Unit,
+    onContact: (String) -> Unit,
     viewModel: PeopleViewModel = viewModel(key = "people-$vaultId", factory = PeopleViewModel.factory(vaultId)),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -127,6 +128,7 @@ fun PeopleRoute(
                     onAllVaults()
                 },
                 onDashboard = onDashboard,
+                onContact = onContact,
                 onSearch = viewModel::search,
                 onFilter = viewModel::selectFilter,
                 onVisibleUntil = viewModel::visibleUntil,
@@ -146,6 +148,7 @@ data class PeopleActions(
     val onOpenVault: (String) -> Unit = {},
     val onAllVaults: () -> Unit = {},
     val onDashboard: () -> Unit = {},
+    val onContact: (String) -> Unit = {},
     val onSearch: (String) -> Unit = {},
     val onFilter: (PeopleFilter) -> Unit = {},
     val onVisibleUntil: (Int) -> Unit = {},
@@ -305,7 +308,7 @@ private fun LazyListScope.rows(
                 group.header?.let { header ->
                     stickyHeader(key = "header:${header::class.simpleName}") { GroupHeaderView(header, refresh) }
                 }
-                items(group.rows, key = { rowKey(it.id) }) { row -> PersonRowView(row, uiState.avatars, now) }
+                items(group.rows, key = { rowKey(it.id) }) { row -> PersonRowView(row, uiState.avatars, now, actions.onContact) }
             }
             item(key = "more") { LoadMore(uiState.loadingMore, uiState.loadMoreError, actions.onTryAgainLoadMore) }
         }
@@ -546,14 +549,14 @@ private fun GroupHeaderView(
 }
 
 /**
- * One person, read as one item. A person's page does not exist yet: the row is a disabled button
- * that still says everything it shows.
+ * One person, read as one item: a button opening their page, that says everything it shows.
  */
 @Composable
 private fun PersonRowView(
     row: PersonListed,
     avatars: Map<String, Avatar>,
     now: Long,
+    onContact: (String) -> Unit,
 ) {
     val separator = stringResource(R.string.people_details_separator)
     val parts = listOfNotNull(stringResource(R.string.people_partial_contact).takeIf { row.isPartial }) + row.details
@@ -579,10 +582,10 @@ private fun PersonRowView(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 64.dp)
+                    .clickable(role = Role.Button) { onContact(row.id) }
                     .clearAndSetSemantics {
                         contentDescription = description
                         role = Role.Button
-                        disabled()
                     }.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
