@@ -16,7 +16,10 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 
 /**
@@ -141,11 +144,37 @@ class ContactRepository(
         }
     }
 
+    /**
+     * Adds a reminder written by hand about the contact (specs/010-add-contact-reminder/contracts/add-reminder.md).
+     * Nothing is kept on the phone here: the Reminders part is read again once the instance accepted it.
+     * Refusals come back as [ApiResult.Invalid].
+     */
+    suspend fun addReminder(
+        vaultId: String,
+        contactId: String,
+        reminder: NewReminder,
+    ): ApiResult<Unit> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val body =
+            buildJsonObject {
+                put("name", reminder.name.trim())
+                put("starts_on", reminder.startsOn.toString())
+                put("cadence", reminder.repeat.cadence)
+                put("interval", 1)
+                put("time", reminder.time.format(HOURS_MINUTES))
+                reminder.timezone?.let { put("timezone", it) }
+            }
+        return client.post("/api/v1/vaults/$vaultId/contacts/$contactId/reminders", body.toString()) { }
+    }
+
     /** Whom an answer will be kept for; taken before the call, so a later sign-out drops the write. */
     private fun owner(): Owner? = (sessions.state.value as? SessionState.SignedIn)?.let { Owner(it.instanceUrl, it.user.id) }
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
+
+        /** The hour a reminder is told at, as the API takes it: `09:00`. */
+        val HOURS_MINUTES: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
         /** The most the instance gives in one page. */
         const val MAX_PER_PAGE = 100

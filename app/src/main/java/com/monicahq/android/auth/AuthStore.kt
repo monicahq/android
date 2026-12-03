@@ -16,6 +16,8 @@ data class SignedInUser(
     val id: String,
     val name: String,
     val email: String,
+    /** The zone the person's times are read in (`Europe/Paris`); null for a session saved before it was kept. */
+    val timezone: String? = null,
 )
 
 /**

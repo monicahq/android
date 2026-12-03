@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.util.Base64
 
 class AuthStoreTest {
     private val dataStore = FakePreferencesDataStore()
@@ -102,6 +103,23 @@ class AuthStoreTest {
 
             assertNull(store.session())
             assertNull(dataStore.data.first()[stringPreferencesKey("session")])
+        }
+
+    @Test
+    fun `a session saved before the time zone was kept still reads back, without one`() =
+        runTest {
+            val cipher = FakeTokenCipher()
+            val older = AuthStore(dataStore, cipher)
+            val json =
+                """{"issuer":"https://monica.example.com","tokenEndpoint":"https://monica.example.com/oauth/token",""" +
+                    """"revocationEndpoint":null,"clientId":"client","accessToken":"a","accessTokenExpiresAt":1,""" +
+                    """"refreshToken":"r","refreshTokenObtainedAt":1,"user":{"id":"7","name":"Jane Doe","email":"jane@example.com"}}"""
+            val stored = Base64.getEncoder().encodeToString(cipher.encrypt(json.toByteArray()))
+            dataStore.edit { it[stringPreferencesKey("session")] = stored }
+
+            val user = older.session()?.user
+            assertEquals(SignedInUser("7", "Jane Doe", "jane@example.com"), user)
+            assertNull(user?.timezone)
         }
 
     @Test

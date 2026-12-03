@@ -326,4 +326,43 @@
         <item quantity="one">%d reminder</item>
         <item quantity="other">%d reminders</item>
     </plurals>
+    <!-- Add a reminder sheet, opened from the Reminders card of a contact (specs/010-add-contact-reminder) -->
+    <!-- Under the sheet's title: whom the reminder is about -->
+    <string name="reminder_add_about">About %1$s</string>
+    <string name="reminder_add_name">What should we remind you about?</string>
+    <!-- After a field's label: it must be filled -->
+    <string name="reminder_add_required">required</string>
+    <string name="reminder_add_name_placeholder">Ask how the new job is going</string>
+    <!-- Name of the field and of its count of characters, e.g. "120 / 255" -->
+    <string name="reminder_add_count">%1$d / %2$d</string>
+    <string name="reminder_add_date">Date</string>
+    <string name="reminder_add_choose_date">Choose a date</string>
+    <string name="reminder_add_repeat">Repeat</string>
+    <string name="reminder_add_once">Once</string>
+    <string name="reminder_add_every_week">Every week</string>
+    <string name="reminder_add_every_month">Every month</string>
+    <string name="reminder_add_every_year">Every year</string>
+    <!-- %1$s: the time, e.g. "09:00 · Europe/Paris" or "09:00" -->
+    <string name="reminder_add_time">Notification time: %1$s</string>
+    <!-- A time and the time zone it is read in -->
+    <string name="reminder_add_time_zone">%1$s · %2$s</string>
+    <string name="reminder_add_change">Change</string>
+    <!-- Helper under the time, one per Repeat choice -->
+    <string name="reminder_add_helper_once">We’ll notify you on this date. No advance notifications.</string>
+    <string name="reminder_add_helper_weekly">We’ll notify you on this date, then every week. No advance notifications.</string>
+    <string name="reminder_add_helper_monthly">We’ll notify you on this date, then every month. No advance notifications.</string>
+    <string name="reminder_add_helper_yearly">We’ll notify you on this date, then every year. No advance notifications.</string>
+    <string name="reminder_add_cancel">Cancel</string>
+    <string name="reminder_add_ok">OK</string>
+    <string name="reminder_add_submit">Add reminder</string>
+    <!-- Said after the reminder was accepted by the instance (the web's words) -->
+    <string name="reminder_add_added">The reminder is added.</string>
+    <!-- Read aloud instead of "%1$d / %2$d" -->
+    <string name="reminder_add_count_spoken">%1$d of %2$d characters</string>
+    <!-- Read aloud instead of "09:00 · Europe/Paris" -->
+    <string name="reminder_add_time_zone_spoken">%1$s, %2$s</string>
+    <!-- Spoken name of the Change button next to the time: holds its visible word -->
+    <string name="reminder_add_change_time">Change notification time</string>
+    <!-- Said on Add reminder while the instance has not answered -->
+    <string name="reminder_add_saving">Adding…</string>
 </resources>

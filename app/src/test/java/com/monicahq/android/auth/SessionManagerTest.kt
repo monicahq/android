@@ -45,7 +45,7 @@ class SessionManagerTest {
             restarted.load()
 
             val state = restarted.state.value
-            assertEquals(SessionState.SignedIn(SignedInUser("7", "Jane Doe", "jane@example.com"), monica.url), state)
+            assertEquals(SessionState.SignedIn(SignedInUser("7", "Jane Doe", "jane@example.com", "Europe/Paris"), monica.url), state)
             assertFalse(state.toString().contains("access-"))
             assertEquals(monica.url, restarted.apiClient()?.instanceUrl)
         }

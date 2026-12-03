@@ -60,3 +60,5 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Contact: Call, Message and Email open the phone's own apps with the contact's first phone number or email.
 * Contact: The contact's page stays readable without a connection, each part from its own copy, saying it is not up to date.
 * Contact: Editing, answering reminders and adding to the contact are shown, disabled until the app can write.
+* Contact: Added adding a reminder from the contact's page: a name, a date, how often it repeats and the hour, with the phone's own date and time pickers.
+* Contact: A refused reminder shows the instance's reason next to the field concerned; without a connection, the sheet keeps what was typed so it can be sent again.

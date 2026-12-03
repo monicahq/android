@@ -327,4 +327,32 @@
         <item quantity="many">%d rappels</item>
         <item quantity="other">%d rappels</item>
     </plurals>
+    <!-- Add a reminder sheet, opened from the Reminders card of a contact (specs/010-add-contact-reminder) -->
+    <string name="reminder_add_about">À propos de %1$s</string>
+    <string name="reminder_add_name">De quoi devons-nous vous rappeler ?</string>
+    <string name="reminder_add_required">obligatoire</string>
+    <string name="reminder_add_name_placeholder">Lui demander comment se passe son nouveau travail</string>
+    <string name="reminder_add_count">%1$d / %2$d</string>
+    <string name="reminder_add_date">Date</string>
+    <string name="reminder_add_choose_date">Choisir une date</string>
+    <string name="reminder_add_repeat">Répétition</string>
+    <string name="reminder_add_once">Une fois</string>
+    <string name="reminder_add_every_week">Toutes les semaines</string>
+    <string name="reminder_add_every_month">Tous les mois</string>
+    <string name="reminder_add_every_year">Tous les ans</string>
+    <string name="reminder_add_time">Heure de notification : %1$s</string>
+    <string name="reminder_add_time_zone">%1$s · %2$s</string>
+    <string name="reminder_add_change">Modifier</string>
+    <string name="reminder_add_helper_once">Nous vous préviendrons à cette date. Aucune notification à l’avance.</string>
+    <string name="reminder_add_helper_weekly">Nous vous préviendrons à cette date, puis toutes les semaines. Aucune notification à l’avance.</string>
+    <string name="reminder_add_helper_monthly">Nous vous préviendrons à cette date, puis tous les mois. Aucune notification à l’avance.</string>
+    <string name="reminder_add_helper_yearly">Nous vous préviendrons à cette date, puis tous les ans. Aucune notification à l’avance.</string>
+    <string name="reminder_add_cancel">Annuler</string>
+    <string name="reminder_add_ok">OK</string>
+    <string name="reminder_add_submit">Ajouter le rappel</string>
+    <string name="reminder_add_added">Le rappel est ajouté.</string>
+    <string name="reminder_add_count_spoken">%1$d caractères sur %2$d</string>
+    <string name="reminder_add_time_zone_spoken">%1$s, %2$s</string>
+    <string name="reminder_add_change_time">Modifier l’heure de notification</string>
+    <string name="reminder_add_saving">Ajout en cours…</string>
 </resources>

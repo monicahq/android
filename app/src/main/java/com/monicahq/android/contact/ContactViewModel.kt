@@ -107,6 +107,9 @@ sealed interface ContactMessage {
     data class NoAppFor(
         val action: QuickAction,
     ) : ContactMessage
+
+    /** A reminder about the contact was accepted by the instance. */
+    data object ReminderAdded : ContactMessage
 }
 
 /**
@@ -166,6 +169,15 @@ class ContactViewModel(
     /** The phone has no app for [action]: say so once. */
     fun noAppFor(action: QuickAction) {
         state.update { it.copy(message = ContactMessage.NoAppFor(action)) }
+    }
+
+    /**
+     * A reminder was added from the sheet: read the reminders again from the instance, keeping the
+     * list on screen until the answer replaces it (specs/010-add-contact-reminder, research R2).
+     */
+    fun reminderAdded() {
+        state.update { it.copy(message = ContactMessage.ReminderAdded) }
+        viewModelScope.launch { loadPart(ContactPart.Reminders) }
     }
 
     fun messageShown() {

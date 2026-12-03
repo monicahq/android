@@ -7,12 +7,18 @@ import com.monicahq.android.network.ApiResult
 import com.monicahq.android.vault.AttentionCategory
 import com.monicahq.android.vault.DatePrecision
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
+import java.time.LocalTime
 
 class ContactRepositoryTest {
     private val monica = FakeMonica()
@@ -455,6 +461,100 @@ class ContactRepositoryTest {
             monica.overrides["/api/v1/relationship-types"] = { FakeMonica.json("{}", code = 503) }
 
             assertEquals(ApiResult.Failed(AuthError.Unavailable), repository.part("vault-1", "c1", ContactPart.Relationships))
+        }
+
+    // specs/010-add-contact-reminder: adding a reminder
+
+    private val reminderPath = "/api/v1/vaults/vault-1/contacts/c1/reminders"
+
+    private fun sentBody(): Map<String, String> =
+        Json
+            .parseToJsonElement(
+                monica
+                    .requestsTo(reminderPath)
+                    .last { it.method == "POST" }
+                    .body
+                    ?.utf8()
+                    .orEmpty(),
+            ).jsonObject
+            .mapValues { it.value.jsonPrimitive.content }
+
+    private fun newReminder(
+        repeat: Repeat = Repeat.Monthly,
+        timezone: String? = "Europe/Paris",
+    ) = NewReminder(
+        name = "  Ask how the new job is going ",
+        startsOn = LocalDate.of(2027, 1, 10),
+        repeat = repeat,
+        time = LocalTime.of(9, 5),
+        timezone = timezone,
+    )
+
+    @Test
+    fun `a reminder is sent with its name trimmed, its date, cadence, interval, time and zone`() =
+        runTest {
+            signedIn()
+
+            assertEquals(ApiResult.Success(Unit), repository.addReminder("vault-1", "c1", newReminder()))
+
+            assertEquals(
+                mapOf(
+                    "name" to "Ask how the new job is going",
+                    "starts_on" to "2027-01-10",
+                    "cadence" to "monthly",
+                    "interval" to "1",
+                    "time" to "09:05",
+                    "timezone" to "Europe/Paris",
+                ),
+                sentBody(),
+            )
+        }
+
+    @Test
+    fun `each repeat is sent as its cadence, and an unknown zone is left out`() =
+        runTest {
+            signedIn()
+
+            Repeat.entries.forEach { repeat ->
+                repository.addReminder("vault-1", "c1", newReminder(repeat, timezone = null))
+                assertEquals(repeat.cadence, sentBody()["cadence"])
+                assertFalse("timezone" in sentBody())
+            }
+            assertEquals(listOf("once", "weekly", "monthly", "yearly"), Repeat.entries.map { it.cadence })
+        }
+
+    @Test
+    fun `a refusal, a missing contact and an unreachable instance come back as such, and nothing is kept`() =
+        runTest {
+            signedIn()
+            monica.overrides[reminderPath] = {
+                FakeMonica.json(
+                    """{"message":"A reminder cannot start in the past.","errors":{"starts_on":["A reminder cannot start in the past."]}}""",
+                    422,
+                )
+            }
+            assertEquals(
+                ApiResult.Invalid("A reminder cannot start in the past.", mapOf("starts_on" to "A reminder cannot start in the past.")),
+                repository.addReminder("vault-1", "c1", newReminder()),
+            )
+
+            monica.overrides[reminderPath] = { FakeMonica.json("""{"message":"Not found."}""", 404) }
+            assertEquals(ApiResult.NotFound, repository.addReminder("vault-1", "c1", newReminder()))
+
+            monica.overrides[reminderPath] = { FakeMonica.json("{}", 503) }
+            assertEquals(ApiResult.Failed(AuthError.Unavailable), repository.addReminder("vault-1", "c1", newReminder()))
+
+            assertEquals(0, graph.offlineCopy.contactPartCount)
+        }
+
+    @Test
+    fun `no reminder is sent once the session ended`() =
+        runTest {
+            signedIn()
+            graph.sessionManager.logOut()
+
+            assertEquals(ApiResult.Discarded, repository.addReminder("vault-1", "c1", newReminder()))
+            assertTrue(monica.requestsTo(reminderPath).isEmpty())
         }
 
     companion object {
