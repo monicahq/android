@@ -2,6 +2,7 @@ package com.monicahq.android.search
 
 import android.content.res.Configuration
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,11 +51,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -85,6 +88,7 @@ import kotlinx.coroutines.flow.filterNotNull
 fun SearchRoute(
     vaultId: String,
     onBack: () -> Unit,
+    onContact: (vaultId: String, contactId: String) -> Unit,
     viewModel: SearchViewModel = viewModel(key = "search-$vaultId", factory = SearchViewModel.factory(vaultId)),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -93,6 +97,7 @@ fun SearchRoute(
         actions =
             SearchActions(
                 onBack = onBack,
+                onContact = onContact,
                 onType = viewModel::type,
                 onSubmit = viewModel::submit,
                 onScope = viewModel::chooseScope,
@@ -106,6 +111,7 @@ fun SearchRoute(
 /** Everything the search screen can ask for. */
 data class SearchActions(
     val onBack: () -> Unit = {},
+    val onContact: (vaultId: String, contactId: String) -> Unit = { _, _ -> },
     val onType: (String) -> Unit = {},
     val onSubmit: () -> Unit = {},
     val onScope: (SearchScope) -> Unit = {},
@@ -116,8 +122,7 @@ data class SearchActions(
 
 /**
  * A vault's search, as the web's Search page, people only: the field, where to search, then what
- * was found, with where the words were found. Rows open nothing until the contact screen exists
- * (FR-013). Stateless.
+ * was found, with where the words were found. A row opens the person's page. Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -169,7 +174,9 @@ fun SearchScreen(
                     contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 16.dp),
                 ) {
                     items(found.people, key = { it.id }) { person ->
-                        PersonRow(person, uiState.words, showVault = uiState.scope == SearchScope.Account)
+                        PersonRow(person, uiState.words, showVault = uiState.scope == SearchScope.Account, onClick = {
+                            actions.onContact(person.vaultId, person.id)
+                        })
                         HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     }
                     item(key = "more") { LoadMore(uiState.loadingMore, uiState.loadMoreError, actions.onTryAgainLoadMore) }
@@ -421,12 +428,13 @@ private fun TryAgain(onTryAgain: () -> Unit) {
     }
 }
 
-/** One person found, read by TalkBack as one item. Not clickable until the contact screen exists. */
+/** One person found, read by TalkBack as one item: a button opening their page, in their own vault. */
 @Composable
 private fun PersonRow(
     person: PersonFound,
     words: List<String>,
     showVault: Boolean,
+    onClick: () -> Unit,
 ) {
     val archived = stringResource(R.string.search_archived)
     val separator = stringResource(R.string.dashboard_vault_details_separator)
@@ -445,8 +453,11 @@ private fun PersonRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
-                .clearAndSetSemantics { contentDescription = description }
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .clickable(role = Role.Button, onClick = onClick)
+                .clearAndSetSemantics {
+                    contentDescription = description
+                    role = Role.Button
+                }.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

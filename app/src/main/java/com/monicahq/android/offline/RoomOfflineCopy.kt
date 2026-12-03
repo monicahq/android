@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.monicahq.android.auth.TokenCipher
+import com.monicahq.android.contact.ContactPart
+import com.monicahq.android.contact.ContactPartContent
 import com.monicahq.android.contact.PeopleFilter
 import com.monicahq.android.contact.PeopleList
 import com.monicahq.android.vault.Face
@@ -173,6 +175,7 @@ class RoomOfflineCopy(
                 // A vault no longer listed takes its dashboard and its people lists with it.
                 db.sections().deleteForVaultsOtherThan(vaults.map { it.id })
                 db.people().deleteForVaultsOtherThan(vaults.map { it.id })
+                db.contactParts().deleteForVaultsOtherThan(vaults.map { it.id })
                 db.syncMeta().upsert(SyncMetaEntity(VAULTS, now))
             }
 
@@ -200,6 +203,7 @@ class RoomOfflineCopy(
                 dao.delete(planRemoval(dao.byServerId(id)).deletions)
                 db.sections().deleteForVault(id)
                 db.people().deleteForVault(id)
+                db.contactParts().deleteForVault(id)
                 db.syncMeta().delete(vaultResource(id))
             }
         }
@@ -276,6 +280,52 @@ class RoomOfflineCopy(
                     )
                 dao.upsert(planOne(dao.byLocalId(id), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
             }
+        }
+
+    override val contacts: ContactCopy =
+        object : ContactCopy {
+            override suspend fun one(
+                vaultId: String,
+                contactId: String,
+                part: ContactPart,
+            ): Cached<ContactPartContent>? =
+                read { db ->
+                    val row = db.contactParts().byLocalId(contactPartId(vaultId, contactId, part)) ?: return@read null
+                    // Content that cannot be read back (an older format) is no copy.
+                    val content = runCatching { sectionsJson.decodeFromString<ContactPartContent>(row.content) }.getOrNull()
+                    content?.takeIf { it.part == part }?.let { Cached(it, row.syncedAt) }
+                }
+
+            override suspend fun replace(
+                owner: Owner,
+                vaultId: String,
+                contactId: String,
+                content: ContactPartContent,
+                now: Long,
+            ) = write(owner) { db ->
+                val dao = db.contactParts()
+                val id = contactPartId(vaultId, contactId, content.part)
+                val row =
+                    ContactPartEntity(
+                        localId = id,
+                        serverId = id,
+                        syncState = SyncState.Synced.stored,
+                        serverUpdatedAt = null,
+                        syncedAt = now,
+                        vaultId = vaultId,
+                        contactId = contactId,
+                        part = content.part.stored,
+                        // The photo address is left out: no photo is ever kept or asked for from the copy.
+                        content = sectionsJson.encodeToString(content.withoutPhotos()),
+                    )
+                dao.upsert(planOne(dao.byLocalId(id), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
+            }
+
+            override suspend fun remove(
+                owner: Owner,
+                vaultId: String,
+                contactId: String,
+            ) = write(owner) { db -> db.contactParts().deleteForContact(vaultId, contactId) }
         }
 
     private suspend fun <T> read(block: suspend (OfflineDatabase) -> T?): T? =
@@ -362,6 +412,12 @@ class RoomOfflineCopy(
             vaultId: String,
             filter: PeopleFilter,
         ) = "$vaultId:${filter.stored}"
+
+        private fun contactPartId(
+            vaultId: String,
+            contactId: String,
+            part: ContactPart,
+        ) = "$vaultId:$contactId:${part.stored}"
 
         private fun sectionId(
             vaultId: String,

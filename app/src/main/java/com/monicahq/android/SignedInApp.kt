@@ -6,6 +6,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -13,6 +14,7 @@ import androidx.navigation.toRoute
 import com.monicahq.android.account.AccountSheet
 import com.monicahq.android.account.AccountViewModel
 import com.monicahq.android.account.SignOutDialog
+import com.monicahq.android.contact.ContactRoute
 import com.monicahq.android.contact.PeopleRoute
 import com.monicahq.android.search.SearchRoute
 import com.monicahq.android.vault.NewVaultRoute
@@ -42,6 +44,13 @@ data class PeopleDestination(
 @Serializable
 data class SearchDestination(
     val vaultId: String,
+)
+
+/** One contact of a vault; above the screen it was opened from, so back returns to it. */
+@Serializable
+data class ContactDestination(
+    val vaultId: String,
+    val contactId: String,
 )
 
 /** The vault creation form; the default option is offered only when the account has vaults. */
@@ -97,6 +106,8 @@ fun SignedInApp(
             SearchRoute(
                 vaultId = entry.toRoute<SearchDestination>().vaultId,
                 onBack = { entry.ifOnTop { navController.popBackStack() } },
+                // The person found may be in another vault: their page is in their own.
+                onContact = { vaultId, contactId -> entry.ifOnTop { navController.navigate(ContactDestination(vaultId, contactId)) } },
             )
         }
         composable<PeopleDestination> { entry ->
@@ -113,6 +124,29 @@ fun SignedInApp(
                 },
                 onAllVaults = { entry.ifOnTop { navController.popBackStack(VaultsDestination, inclusive = false) } },
                 onDashboard = { entry.ifOnTop { navController.popBackStack() } },
+                onContact = { contactId ->
+                    val vaultId = entry.toRoute<PeopleDestination>().vaultId
+                    entry.ifOnTop { navController.navigate(ContactDestination(vaultId, contactId)) }
+                },
+            )
+        }
+        composable<ContactDestination> { entry ->
+            val route = entry.toRoute<ContactDestination>()
+            ContactRoute(
+                vaultId = route.vaultId,
+                contactId = route.contactId,
+                onBack = { entry.ifOnTop { navController.popBackStack() } },
+                onDashboard = { entry.ifOnTop { navController.showVault(route.vaultId) } },
+                onPeople = {
+                    entry.ifOnTop {
+                        if (!navController.popBackStack(PeopleDestination(route.vaultId), inclusive = false)) {
+                            navController.showVault(route.vaultId)
+                            navController.navigate(PeopleDestination(route.vaultId))
+                        }
+                    }
+                },
+                // Another person of the vault, above this one: back walks back through them.
+                onContact = { contactId -> entry.ifOnTop { navController.navigate(ContactDestination(route.vaultId, contactId)) } },
             )
         }
         composable<NewVaultDestination> { entry ->
@@ -137,6 +171,13 @@ fun SignedInApp(
         SignOutDialog(onConfirm = accountViewModel::confirmSignOut, onDismiss = accountViewModel::dismissSignOut)
     }
     instanceSheet?.let { InstanceSheetRoute(state = it, viewModel = instanceSheetViewModel) }
+}
+
+/** Back to the dashboard of [vaultId], or to it above the vault list when it is not on the stack. */
+private fun NavHostController.showVault(vaultId: String) {
+    if (!popBackStack(VaultDestination(vaultId), inclusive = false)) {
+        navigate(VaultDestination(vaultId)) { popUpTo<VaultsDestination>() }
+    }
 }
 
 /**

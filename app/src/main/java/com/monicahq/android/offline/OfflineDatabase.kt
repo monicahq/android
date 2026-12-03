@@ -18,19 +18,26 @@ import androidx.room.Upsert
  *
  * Version 2 adds the vault card's details (specs/005-vaults-list-details/data-model.md); version 3
  * the sections of the vault dashboards (specs/006-vault-detail/data-model.md); version 4 the People
- * lists (specs/007-people-list/data-model.md).
+ * lists (specs/007-people-list/data-model.md); version 5 the parts of contact pages
+ * (specs/009-contact-page/data-model.md).
  */
 @Database(
     entities = [
         VaultEntity::class,
         VaultSectionEntity::class,
         PeopleListEntity::class,
+        ContactPartEntity::class,
         SyncMetaEntity::class,
         SessionMetaEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
+    ],
 )
 abstract class OfflineDatabase : RoomDatabase() {
     abstract fun vaults(): VaultDao
@@ -38,6 +45,8 @@ abstract class OfflineDatabase : RoomDatabase() {
     abstract fun sections(): VaultSectionDao
 
     abstract fun people(): PeopleListDao
+
+    abstract fun contactParts(): ContactPartDao
 
     abstract fun syncMeta(): SyncMetaDao
 
@@ -147,6 +156,48 @@ interface PeopleListDao {
     suspend fun deleteForVault(vaultId: String)
 
     @Query("DELETE FROM people_lists WHERE vault_id NOT IN (:vaultIds) AND sync_state = 'synced'")
+    suspend fun deleteForVaultsOtherThan(vaultIds: List<String>)
+}
+
+/** One part of one contact's page, as JSON: always read and written whole (specs/009-contact-page, R6). */
+@Entity(
+    tableName = "contact_parts",
+    indices = [Index(value = ["server_id"], unique = true), Index(value = ["vault_id"]), Index(value = ["contact_id"])],
+)
+data class ContactPartEntity(
+    /** `{vaultId}:{contactId}:{part}`: a part has no id of its own on the instance. */
+    @PrimaryKey @ColumnInfo(name = "local_id") override val localId: String,
+    @ColumnInfo(name = "server_id") override val serverId: String?,
+    @ColumnInfo(name = "sync_state", defaultValue = "synced") override val syncState: String,
+    /** Always null: the endpoints give no version. */
+    @ColumnInfo(name = "server_updated_at") val serverUpdatedAt: Long?,
+    @ColumnInfo(name = "synced_at") val syncedAt: Long,
+    @ColumnInfo(name = "vault_id") val vaultId: String,
+    @ColumnInfo(name = "contact_id") val contactId: String,
+    /** One of `ContactPart.stored`. */
+    val part: String,
+    /** The part as JSON, without any photo address. */
+    val content: String,
+) : SyncedRow
+
+@Dao
+interface ContactPartDao {
+    @Query("SELECT * FROM contact_parts WHERE local_id = :localId")
+    suspend fun byLocalId(localId: String): ContactPartEntity?
+
+    @Upsert
+    suspend fun upsert(rows: List<ContactPartEntity>)
+
+    @Query("DELETE FROM contact_parts WHERE vault_id = :vaultId AND contact_id = :contactId AND sync_state = 'synced'")
+    suspend fun deleteForContact(
+        vaultId: String,
+        contactId: String,
+    )
+
+    @Query("DELETE FROM contact_parts WHERE vault_id = :vaultId AND sync_state = 'synced'")
+    suspend fun deleteForVault(vaultId: String)
+
+    @Query("DELETE FROM contact_parts WHERE vault_id NOT IN (:vaultIds) AND sync_state = 'synced'")
     suspend fun deleteForVaultsOtherThan(vaultIds: List<String>)
 }
 

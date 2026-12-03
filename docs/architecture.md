@@ -179,12 +179,19 @@ offline/   OfflineCopy (interface), RoomOfflineCopy (Room + SQLCipher), OfflineD
   every vault, and matches names and list columns on the phone, ignoring case and accents
   (`search/SearchText.kt`). It stores nothing of its own, so it needs no table and no erasure
   (specs/008-contact-search).
+- A contact's page keeps each of its six parts (header, template pages, reminders, relationships,
+  groups, timeline) as one JSON row of `contact_parts` (`vaultId:contactId:part`), deleted with its
+  contact (a 404) and its vault. The template's pages are kept as the instance wrote them: values
+  already formatted, field types as raw words, so a type the app does not know still shows its text
+  (specs/009-contact-page, R3 and R6).
 
 ## Navigation
 
 Navigation Compose with type-safe routes, in `SignedInApp.kt`: `VaultsDestination` (start),
 `VaultDestination(id)`, `PeopleDestination(vaultId)` and `SearchDestination(vaultId)` (each above
-its vault's dashboard),
+its vault's dashboard), `ContactDestination(vaultId, contactId)` (above the screen it was opened
+from: People, Search, or another contact, so back walks back through the people opened; a person
+found in another vault opens in their own vault),
 `NewVaultDestination(hasVaults)`. A ViewModel that needs its route's
 arguments gets them through its factory (`VaultViewModel.factory(id)`), so it stays a plain class in
 unit tests. What must survive the system stopping the app (the search's text and scope) goes in a

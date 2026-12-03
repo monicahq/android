@@ -1,5 +1,7 @@
 package com.monicahq.android.offline
 
+import com.monicahq.android.contact.ContactPart
+import com.monicahq.android.contact.ContactPartContent
 import com.monicahq.android.contact.PeopleFilter
 import com.monicahq.android.contact.PeopleList
 import com.monicahq.android.vault.SectionContent
@@ -49,6 +51,37 @@ interface OfflineCopy {
     val sections: SectionCopy
 
     val people: PeopleCopy
+
+    val contacts: ContactCopy
+}
+
+/**
+ * The parts of the contacts' pages, one per vault, contact and part, each with the time the instance
+ * answered it (specs/009-contact-page/data-model.md). Photo addresses are never kept.
+ */
+interface ContactCopy {
+    /** The part last received, or null when never received or unreadable. */
+    suspend fun one(
+        vaultId: String,
+        contactId: String,
+        part: ContactPart,
+    ): Cached<ContactPartContent>?
+
+    /** Replaces the part with the instance's answer. */
+    suspend fun replace(
+        owner: Owner,
+        vaultId: String,
+        contactId: String,
+        content: ContactPartContent,
+        now: Long,
+    )
+
+    /** The instance says the contact no longer exists: every part of it goes. */
+    suspend fun remove(
+        owner: Owner,
+        vaultId: String,
+        contactId: String,
+    )
 }
 
 /**

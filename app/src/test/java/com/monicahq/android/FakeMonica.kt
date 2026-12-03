@@ -242,15 +242,41 @@ class FakeMonica(
         val type: String = "contact",
     )
 
+    /**
+     * What one contact's page holds, by `"{vaultId}/{contactId}"` (specs/009-contact-page). Each list
+     * holds the `data` objects as the instance writes them, JSON text built by `contact/ContactFixtures.kt`.
+     */
+    data class ContactFixture(
+        /** The whole contact object (`{"type":"contact","id":…,"attributes":{…}}`). */
+        val contact: String,
+        /** The `attributes.pages` array of `/pages`. */
+        val pages: String = "[]",
+        val occurrences: List<String> = emptyList(),
+        val reminders: List<String> = emptyList(),
+        val relationships: List<String> = emptyList(),
+        /** Null when groups are switched off on the instance: the endpoint answers 404. */
+        val groups: List<String>? = emptyList(),
+        /** Past life events, newest first. */
+        val lifeEvents: List<String> = emptyList(),
+    )
+
+    val contactPages = ConcurrentHashMap<String, ContactFixture>()
+
+    /** The account's relationship types (`GET /relationship-types`), as `data` objects. */
+    val relationshipTypes = CopyOnWriteArrayList<String>()
+
     private fun route(
         request: RecordedRequest,
         path: String,
     ): MockResponse {
         val avatar = AVATAR_PATH.matchEntire(path)
+        val contact = CONTACT_PATH.matchEntire(path)
         val list = VAULT_LIST_PATH.matchEntire(path)
         val search = SEARCH_PATH.matchEntire(path)
         return when {
             avatar != null -> avatar(request, avatar.groupValues[1], avatar.groupValues[2])
+            contact != null -> contactPage(request, contact.groupValues[1], contact.groupValues[2], contact.groupValues[3])
+            path == "/api/v1/relationship-types" -> if (authorized(request)) paged(request, relationshipTypes) else unauthenticated()
             search != null -> search(request, search.groupValues[1])
             list != null -> vaultList(request, list.groupValues[1], list.groupValues[2])
             path.startsWith("/api/v1/vaults/") -> vault(request, path.substringAfterLast('/'))
@@ -357,6 +383,11 @@ class FakeMonica(
         val items: List<JsonObject> =
             when (resource) {
                 "life-events" -> {
+                    val contactId = request.url.queryParameter("contact")
+                    if (contactId != null) {
+                        val fixture = contactPages["$vaultId/$contactId"] ?: return notFound()
+                        return paged(request, fixture.lifeEvents)
+                    }
                     lifeEvents[vaultId].orEmpty().map { lifeEventJson(it) }
                 }
 
@@ -398,6 +429,38 @@ class FakeMonica(
                 }
             }
         val page = request.url.queryParameter("page")?.toIntOrNull() ?: 1
+        val data = items.drop((page - 1) * perPage).take(perPage).joinToString(",")
+        return json("""{"data":[$data],"meta":{"page":$page,"per_page":$perPage,"total":${items.size}}}""")
+    }
+
+    /** One contact, or one of its lists (specs/009-contact-page/contracts/contact-page.md). */
+    private fun contactPage(
+        request: RecordedRequest,
+        vaultId: String,
+        contactId: String,
+        resource: String,
+    ): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (vaults.none { it.id == vaultId }) return notFound()
+        val fixture = contactPages["$vaultId/$contactId"] ?: return notFound()
+        return when (resource) {
+            "" -> json("""{"data":${fixture.contact}}""")
+            "pages" -> json("""{"data":{"type":"contact_pages","id":"$contactId","attributes":{"pages":${fixture.pages}}}}""")
+            "reminder-occurrences" -> paged(request, fixture.occurrences)
+            "reminders" -> paged(request, fixture.reminders)
+            "relationships" -> paged(request, fixture.relationships)
+            "groups" -> fixture.groups?.let { json("""{"data":[${it.joinToString(",")}]}""") } ?: notFound()
+            else -> notFound()
+        }
+    }
+
+    /** One page of [items], honouring `page` and `per_page` as the instance does. */
+    private fun paged(
+        request: RecordedRequest,
+        items: List<String>,
+    ): MockResponse {
+        val page = request.url.queryParameter("page")?.toIntOrNull() ?: 1
+        val perPage = request.url.queryParameter("per_page")?.toIntOrNull() ?: 25
         val data = items.drop((page - 1) * perPage).take(perPage).joinToString(",")
         return json("""{"data":[$data],"meta":{"page":$page,"per_page":$perPage,"total":${items.size}}}""")
     }
@@ -590,6 +653,8 @@ class FakeMonica(
         const val CLIENT_ID = "0198f6a4-7c2e-7d3b-9a61-5e0b4c8d2f17"
         const val CODE = "the-code"
         private val AVATAR_PATH = Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+)/avatar")
+        private val CONTACT_PATH =
+            Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+?)(?:/(pages|reminder-occurrences|reminders|relationships|groups))?")
         private val SEARCH_PATH = Regex("/api/v1/vaults/([^/]+)/search")
         private val VAULT_LIST_PATH = Regex("/api/v1/vaults/([^/]+)/(life-events|reminder-occurrences|contacts)")
 

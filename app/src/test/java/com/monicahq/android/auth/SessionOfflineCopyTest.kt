@@ -2,6 +2,8 @@ package com.monicahq.android.auth
 
 import com.monicahq.android.FakeMonica
 import com.monicahq.android.TestGraph
+import com.monicahq.android.contact.ContactHeader
+import com.monicahq.android.contact.ContactPart
 import com.monicahq.android.contact.PeopleFilter
 import com.monicahq.android.contact.PeopleList
 import com.monicahq.android.contact.PersonListed
@@ -184,6 +186,54 @@ class SessionOfflineCopyTest {
             graph.signIn(other)
 
             assertNull(copy.people.one("v1", PeopleFilter.Everybody))
+        }
+
+    /** A contact's part kept on the phone, as the contact screen leaves it (spec 009, FR-015). */
+    private suspend fun withAContactPart() {
+        copy.vaults.replaceAll(jane, listOf(personal), graph.now)
+        copy.contacts.replace(jane, "v1", "c1", ContactHeader("c1", "Chandler Bing"), graph.now)
+        assertEquals(1, copy.contactPartCount)
+    }
+
+    @Test
+    fun `the contact parts are erased with the copy at sign-out and when the session ends`() =
+        runTest {
+            signedIn()
+            withAContactPart()
+            sessions.logOut()
+            assertErasedBeforeSignedOut()
+            assertEquals(0, copy.contactPartCount)
+
+            signedIn()
+            withAContactPart()
+            monica.validAccessToken = "rotated-elsewhere"
+            monica.validRefreshToken = null
+            assertEquals(ApiResult.SessionEnded, checkNotNull(sessions.apiClient()).me())
+            assertErasedBeforeSignedOut()
+            assertEquals(0, copy.contactPartCount)
+        }
+
+    @Test
+    fun `switching instance never shows the first instance's contacts`() =
+        runTest {
+            signedIn()
+            withAContactPart()
+
+            graph.signIn(other)
+
+            assertNull(copy.contacts.one("v1", "c1", ContactPart.Contact))
+        }
+
+    @Test
+    fun `the contact parts go with a copy older than 30 days without contact`() =
+        runTest {
+            signedIn()
+            withAContactPart()
+            copy.leaveOnDisk(jane, lastContactAt = graph.now - TimeUnit.DAYS.toMillis(30) - 1, vaults = listOf(personal))
+
+            restarted().load()
+
+            assertEquals(0, copy.contactPartCount)
         }
 
     @Test

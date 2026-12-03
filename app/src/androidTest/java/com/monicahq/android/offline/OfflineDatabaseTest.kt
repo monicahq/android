@@ -6,6 +6,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.monicahq.android.auth.KeystoreTokenCipher
+import com.monicahq.android.contact.ContactHeader
+import com.monicahq.android.contact.ContactPart
+import com.monicahq.android.contact.ContactPartContent
+import com.monicahq.android.contact.ContactTimeline
+import com.monicahq.android.contact.LifeEventShown
 import com.monicahq.android.contact.PeopleFilter
 import com.monicahq.android.contact.PeopleList
 import com.monicahq.android.contact.PersonListed
@@ -491,4 +496,94 @@ class OfflineDatabaseTest {
             assertNull(copy.people.one("v2", PeopleFilter.Everybody))
             assertNull(copy.people.one("v3", PeopleFilter.Everybody))
         }
+    // The parts of contact pages (spec 009, FR-012)
+
+    private val chandler =
+        ContactHeader(
+            "c1",
+            "Chandler Bing",
+            avatarUrl = "https://monica.test/api/v1/vaults/v1/contacts/c1/avatar",
+            isFavourite = true,
+            age = 58,
+            templateName = "Basic contact",
+        )
+
+    private val chandlerTimeline =
+        ContactTimeline(listOf(LifeEventShown("e1", "A walk", "2010-05-15", DatePrecision.Day, participants = listOf("Monica"))), 5)
+
+    @Test
+    fun aContactPartReadsBackWithoutAnyPhotoAddress() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+            copy.vaults.replaceAll(jane, listOf(personal), now)
+
+            copy.contacts.replace(jane, "v1", "c1", chandler, now)
+            copy.contacts.replace(jane, "v1", "c1", chandlerTimeline, now + 1)
+
+            assertEquals(
+                Cached<ContactPartContent>(chandler.copy(avatarUrl = null), now),
+                copy.contacts.one("v1", "c1", ContactPart.Contact),
+            )
+            assertEquals(Cached<ContactPartContent>(chandlerTimeline, now + 1), copy.contacts.one("v1", "c1", ContactPart.Timeline))
+            assertNull(copy.contacts.one("v1", "c1", ContactPart.Pages))
+        }
+
+    @Test
+    fun aContactPartForAnotherOwnerIsDropped() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+
+            copy.contacts.replace(Owner("https://elsewhere.test", "7"), "v1", "c1", chandler, now)
+
+            assertNull(copy.contacts.one("v1", "c1", ContactPart.Contact))
+        }
+
+    @Test
+    fun theContactPartsLeaveWithTheirContactAndTheirVault() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+            copy.vaults.replaceAll(jane, listOf(personal, family, work), now)
+            copy.contacts.replace(jane, "v1", "c1", chandler, now)
+            copy.contacts.replace(jane, "v1", "c2", chandler.copy(id = "c2"), now)
+            copy.contacts.replace(jane, "v2", "c3", chandler.copy(id = "c3"), now)
+            copy.contacts.replace(jane, "v3", "c4", chandler.copy(id = "c4"), now)
+
+            copy.contacts.remove(jane, "v1", "c2")
+            // Gone from the list, then gone on its own.
+            copy.vaults.replaceAll(jane, listOf(personal, work), now + 1)
+            copy.vaults.remove(jane, "v3")
+
+            assertEquals(chandler.copy(avatarUrl = null), copy.contacts.one("v1", "c1", ContactPart.Contact)?.value)
+            assertNull(copy.contacts.one("v1", "c2", ContactPart.Contact))
+            assertNull(copy.contacts.one("v2", "c3", ContactPart.Contact))
+            assertNull(copy.contacts.one("v3", "c4", ContactPart.Contact))
+        }
+
+    @Test
+    fun aVersionFourCopyMigratesWithAnEmptyContactPartsTable() {
+        val name = "migration-test-${UUID.randomUUID()}"
+        val helper =
+            MigrationTestHelper(
+                InstrumentationRegistry.getInstrumentation(),
+                OfflineDatabase::class.java,
+            )
+        helper.createDatabase(name, 4).use { db ->
+            db.execSQL(
+                "INSERT INTO people_lists (local_id, server_id, sync_state, server_updated_at, synced_at, vault_id, filter, content) " +
+                    "VALUES ('v1:everybody', 'v1:everybody', 'synced', NULL, 1, 'v1', 'everybody', '{}')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(name, 5, true).use { db ->
+            db.query("SELECT COUNT(*) FROM people_lists").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals(1, row.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM contact_parts").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals(0, row.getInt(0))
+            }
+        }
+        context.deleteDatabase(name)
+    }
 }
