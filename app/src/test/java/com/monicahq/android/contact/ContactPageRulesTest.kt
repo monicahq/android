@@ -244,4 +244,23 @@ class ContactPageRulesTest {
         assertEquals(MembershipSpan.Until("1999-11-04"), span(null, "1999-11-04"))
         assertEquals(MembershipSpan.None, span(null, null))
     }
+
+    @Test
+    fun `without a phone, Call and Message hand nothing to the phone`() {
+        assertNull(actionUri(QuickAction.Call, Reach(email = "a@b.c")))
+        assertNull(actionUri(QuickAction.Message, Reach(email = "a@b.c")))
+    }
+
+    @Test
+    fun `an event whose year cannot be read is grouped apart, last`() {
+        val years =
+            timelineYears(
+                listOf(
+                    LifeEventShown("a", "Odd", "spring", DatePrecision.Unknown),
+                    LifeEventShown("b", "Walk", "2010-05-15", DatePrecision.Day),
+                ),
+            )
+
+        assertEquals(listOf(2010, 0), years.map { it.year })
+    }
 }

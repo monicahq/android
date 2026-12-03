@@ -275,6 +275,68 @@ class ContactRepositoryTest {
             assertNull(timeline.events[1].narrative)
         }
 
+    @Test
+    fun `a row missing what the screen needs is left out of every Overview part`() =
+        runTest {
+            val chandler = "c1" to "Chandler Bing"
+            signedIn(
+                chandler().copy(
+                    occurrences =
+                        listOf(
+                            """{"id":"o1","attributes":{"date":"2026-12-01","category":"overdue"}}""",
+                            ContactJson.occurrence("o2", "r1", "Bad date", "soon", "upcoming"),
+                            ContactJson.occurrence("o3", "r1", "No category", "2026-12-08", "later"),
+                            ContactJson.occurrence("o4", "r1", "Yearly", "2026-12-09", "upcoming"),
+                            ContactJson.occurrence("o5", "r2", "Odd cadence", "2026-12-10", "upcoming"),
+                            ContactJson.occurrence("o6", "r3", "Once", "2026-12-11", "upcoming"),
+                        ),
+                    reminders =
+                        listOf(
+                            ContactJson.reminder("r1", "yearly", interval = 0),
+                            ContactJson.reminder("r2", "fortnightly"),
+                            ContactJson.reminder("r3", "once"),
+                        ),
+                    relationships =
+                        listOf(
+                            ContactJson.relationship("l1", "t1", "Friend", chandler, "p1" to "Joey"),
+                            """{"id":"l2","attributes":{"relationship_type":{"id":"t1","name":"Friend"},""" +
+                                """"contact_a":{"id":"c1","name":"Chandler Bing"},"contact_b":{"name":"Nobody"}}}""",
+                            ContactJson.relationship("l3", "t1", "Friend", "x1" to "Someone", "x2" to "Someone else"),
+                        ),
+                    groups =
+                        listOf(
+                            """{"id":"m1","attributes":{"joined_on":"1994-09-22"}}""",
+                            """{"attributes":{"group":{"name":"No id"}}}""",
+                            ContactJson.membership("m3", "Bad dates", joinedOn = "once", leftOn = "later"),
+                        ),
+                    lifeEvents =
+                        listOf(
+                            """{"id":"e1","attributes":{"happened_on":"2001-05-17"}}""",
+                            ContactJson.lifeEvent("e2", "Bad date", "spring", emptyList()),
+                            ContactJson.lifeEvent("e3", "Month", "2001-05-01", emptyList(), location = " ", precision = "month"),
+                            ContactJson.lifeEvent("e4", "Year", "2001-01-01", emptyList(), precision = "year"),
+                            ContactJson.lifeEvent("e5", "Decade", "2000-01-01", emptyList(), precision = "decade"),
+                        ),
+                ),
+            )
+
+            val reminders = load(ContactPart.Reminders) as ContactReminders
+            assertEquals(listOf("o4", "o5", "o6"), reminders.dates.map { it.id })
+            assertEquals(listOf(Cadence(CadenceKind.Yearly), null, Cadence(CadenceKind.Once)), reminders.dates.map { it.cadence })
+
+            val rels = load(ContactPart.Relationships) as ContactRelationships
+            assertEquals(listOf("l1"), rels.links.map { it.id })
+
+            val groups = load(ContactPart.Groups) as ContactGroups
+            assertEquals(listOf(Membership("m3", "Bad dates", isCurrent = false)), groups.memberships)
+
+            monica.requests.clear()
+            val timeline = load(ContactPart.Timeline) as ContactTimeline
+            assertEquals(listOf("e3", "e4", "e5"), timeline.events.map { it.id })
+            assertEquals(listOf(DatePrecision.Month, DatePrecision.Year, DatePrecision.Decade), timeline.events.map { it.precision })
+            assertNull(timeline.events.first().location)
+        }
+
     // The template's pages (US3)
 
     @Test
@@ -385,6 +447,15 @@ class ContactRepositoryTest {
         value: String,
         number: String,
     ) = ContactJson.field("f3", "Number", type = "phone", value = value, input = JsonPrimitive(number))
+
+    @Test
+    fun `the relationships fail when their types cannot be read`() =
+        runTest {
+            signedIn()
+            monica.overrides["/api/v1/relationship-types"] = { FakeMonica.json("{}", code = 503) }
+
+            assertEquals(ApiResult.Failed(AuthError.Unavailable), repository.part("vault-1", "c1", ContactPart.Relationships))
+        }
 
     companion object {
         fun chandler(contact: String = ContactJson.contact("c1", "Chandler Bing")) = FakeMonica.ContactFixture(contact = contact)

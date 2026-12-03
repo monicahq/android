@@ -9,6 +9,7 @@ import com.monicahq.android.FakeMonica
 import com.monicahq.android.MainDispatcherRule
 import com.monicahq.android.TestGraph
 import com.monicahq.android.auth.AuthError
+import com.monicahq.android.auth.SessionState
 import com.monicahq.android.vault.AttentionCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -195,6 +196,35 @@ class ContactViewModelTest {
 
             assertEquals(HeaderState.Failed(AuthError.ServerError), state.header)
             assertEquals(PartState.Failed(AuthError.ServerError), state.part(ContactPart.Groups))
+        }
+
+    @Test
+    fun `a session that ends while the page loads shows no error`() =
+        runTest {
+            signedIn()
+            monica.validAccessToken = "rotated-elsewhere"
+            monica.validRefreshToken = null
+
+            val viewModel = viewModel()
+            graph.sessionManager.state.first { it is SessionState.SignedOut }
+
+            val state = viewModel.uiState.value
+            assertTrue(state.header !is HeaderState.Failed)
+            assertTrue(state.parts.values.none { it is PartState.Failed })
+        }
+
+    @Test
+    fun `a contact deleted meanwhile says so once, its parts show no error of their own`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+            monica.contactPages.remove("vault-1/c1")
+
+            viewModel.tryAgain()
+
+            val state = viewModel.awaitState { it.header == HeaderState.NotFound }
+            assertTrue(state.parts.values.none { it is PartState.Failed })
         }
 
     // US2: the Overview
