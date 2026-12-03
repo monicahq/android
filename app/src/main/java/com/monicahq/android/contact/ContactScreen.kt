@@ -45,10 +45,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -99,9 +104,30 @@ fun ContactRoute(
     onContact: (String) -> Unit,
     viewModel: ContactViewModel =
         viewModel(key = "contact-$vaultId-$contactId", factory = ContactViewModel.factory(vaultId, contactId)),
+    addReminder: AddReminderViewModel =
+        viewModel(key = "add-reminder-$vaultId-$contactId", factory = AddReminderViewModel.factory(vaultId, contactId)),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val adding by addReminder.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val addFocus = remember { FocusRequester() }
+    // Accepted: close the sheet, read the reminders again and say so.
+    LaunchedEffect(adding.added) {
+        if (adding.added) {
+            viewModel.reminderAdded()
+            addReminder.addedShown()
+        }
+    }
+    // Focus goes back to the Add button that opened the sheet.
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(adding.open) {
+        if (wasOpen && !adding.open) {
+            withFrameNanos {}
+            // The button is gone when the contact or its Overview went away meanwhile: nothing to focus.
+            runCatching { addFocus.requestFocus() }
+        }
+        wasOpen = adding.open
+    }
     ContactScreen(
         uiState = uiState,
         actions =
@@ -128,8 +154,24 @@ fun ContactRoute(
                 onRetry = viewModel::retry,
                 onSelectTab = viewModel::selectTab,
                 onReminderFilter = viewModel::selectReminderFilter,
+                onAddReminder = { (uiState.header as? HeaderState.Loaded)?.let { addReminder.open(it.header.name) } },
+                addReminderFocus = addFocus,
             ),
     )
+    if (adding.open) {
+        AddReminderSheet(
+            state = adding,
+            actions =
+                AddReminderActions(
+                    onNameChange = addReminder::onNameChange,
+                    onDateChange = addReminder::onDateChange,
+                    onRepeatChange = addReminder::onRepeatChange,
+                    onTimeChange = addReminder::onTimeChange,
+                    onAdd = addReminder::add,
+                    onClose = addReminder::close,
+                ),
+        )
+    }
 }
 
 /** Everything the contact screen can ask for. */
@@ -145,6 +187,10 @@ data class ContactActions(
     val onRetry: (ContactPart) -> Unit = {},
     val onSelectTab: (String) -> Unit = {},
     val onReminderFilter: (ReminderFilter) -> Unit = {},
+    /** Opens the "Add a reminder" sheet (specs/010-add-contact-reminder). */
+    val onAddReminder: () -> Unit = {},
+    /** Where focus goes back once the sheet closes: the Reminders card's Add button. */
+    val addReminderFocus: FocusRequester? = null,
 )
 
 /**
@@ -161,10 +207,15 @@ fun ContactScreen(
     now: () -> Long = System::currentTimeMillis,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val noApp = stringResource(R.string.contact_no_app)
+    val text =
+        when (uiState.message) {
+            is ContactMessage.NoAppFor -> stringResource(R.string.contact_no_app)
+            ContactMessage.ReminderAdded -> stringResource(R.string.reminder_add_added)
+            null -> null
+        }
     LaunchedEffect(uiState.message) {
-        if (uiState.message != null) {
-            snackbarHostState.showSnackbar(noApp, withDismissAction = true, duration = SnackbarDuration.Long)
+        if (text != null) {
+            snackbarHostState.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Long)
             actions.onMessageShown()
         }
     }
@@ -574,6 +625,35 @@ internal fun BlockHeader(
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         trailing()
+    }
+}
+
+/**
+ * An active Add in a block's heading, outlined as the design draws it. It reads [description]
+ * ("Add a reminder") and takes focus back through [focus] when what it opened closes.
+ */
+@Composable
+internal fun AddButton(
+    label: String,
+    description: String,
+    onClick: () -> Unit,
+    focus: FocusRequester?,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurfaceVariant),
+        shape = RoundedCornerShape(8.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp),
+        modifier =
+            Modifier
+                .padding(end = 8.dp)
+                .heightIn(min = 48.dp)
+                .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
+                .semantics { contentDescription = description },
+    ) {
+        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(14.dp))
+        // The button says [description] instead.
+        Text(label, modifier = Modifier.padding(start = 4.dp).clearAndSetSemantics {})
     }
 }
 

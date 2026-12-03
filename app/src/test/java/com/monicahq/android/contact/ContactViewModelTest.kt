@@ -386,4 +386,44 @@ class ContactViewModelTest {
             assertEquals(PartState.Failed(AuthError.Unavailable), state.part(ContactPart.Groups))
             assertTrue(state.staleSince != null)
         }
+
+    // specs/010-add-contact-reminder: after a reminder is added
+
+    @Test
+    fun `a reminder added reads the reminders again, keeping the list on screen meanwhile`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            val before = viewModel.awaitSettled()
+            monica.contactPages["vault-1/c1"] =
+                fixture().let {
+                    it.copy(
+                        occurrences = it.occurrences + ContactJson.occurrence("o9", "r9", "Ask about the job", "2027-01-10", "upcoming"),
+                    )
+                }
+
+            viewModel.reminderAdded()
+
+            // Never back to Loading: the earlier list stays until the answer replaces it.
+            assertEquals(before.part(ContactPart.Reminders), viewModel.uiState.value.part(ContactPart.Reminders))
+            assertEquals(ContactMessage.ReminderAdded, viewModel.uiState.value.message)
+            val after = viewModel.awaitState { state -> state.reminders?.dates?.any { it.name == "Ask about the job" } == true }
+            assertEquals(3, after.reminders?.dates?.size)
+            viewModel.messageShown()
+            assertNull(viewModel.uiState.value.message)
+        }
+
+    @Test
+    fun `a reminder added while the instance cannot be reached keeps the copy, marked not up to date`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+            unreachable("/api/v1/vaults/vault-1/contacts/c1/reminder-occurrences")
+
+            viewModel.reminderAdded()
+
+            val state = viewModel.awaitState { (it.part(ContactPart.Reminders) as? PartState.Loaded)?.staleSince != null }
+            assertEquals(2, state.reminders?.dates?.size)
+        }
 }

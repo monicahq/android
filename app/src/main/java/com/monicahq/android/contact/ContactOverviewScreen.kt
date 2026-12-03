@@ -92,7 +92,12 @@ private fun RemindersBlock(
     val title = stringResource(R.string.contact_reminders)
     Card {
         BlockHeader(R.drawable.ic_reminder, VaultColour.Amber, title) {
-            InactiveButton(stringResource(R.string.contact_add), stringResource(R.string.contact_add_reminder))
+            AddButton(
+                stringResource(R.string.contact_add),
+                stringResource(R.string.contact_add_reminder),
+                actions.onAddReminder,
+                actions.addReminderFocus,
+            )
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         BlockBody<ContactReminders>(state, title, ContactPart.Reminders, actions) { reminders ->

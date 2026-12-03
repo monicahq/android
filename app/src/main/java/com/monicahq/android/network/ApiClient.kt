@@ -69,7 +69,12 @@ class ApiClient internal constructor(
         get("/api/v1/me") { body ->
             val user = json.decodeFromString(MeDocument.serializer(), body).data
             val name = listOfNotNull(user.attributes.firstName, user.attributes.lastName).joinToString(" ").trim()
-            SignedInUser(id = user.id, name = name.ifEmpty { user.attributes.email }, email = user.attributes.email)
+            SignedInUser(
+                id = user.id,
+                name = name.ifEmpty { user.attributes.email },
+                email = user.attributes.email,
+                timezone = user.attributes.timezone,
+            )
         }
 
     /** `GET` [path] (from `/api/v1`), giving the body of a 2xx answer to [parse]. */
@@ -246,4 +251,5 @@ private data class UserAttributes(
     @SerialName("first_name") val firstName: String? = null,
     @SerialName("last_name") val lastName: String? = null,
     val email: String,
+    val timezone: String? = null,
 )

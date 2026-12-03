@@ -11,6 +11,7 @@ import mockwebserver3.MockResponse
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,7 +37,7 @@ class ApiClientTest {
         runTest {
             val client = signedInClient()
 
-            assertEquals(ApiResult.Success(SignedInUser("7", "Jane Doe", "jane@example.com")), client.me())
+            assertEquals(ApiResult.Success(SignedInUser("7", "Jane Doe", "jane@example.com", "Europe/Paris")), client.me())
             assertEquals("Bearer access-1", monica.requests.single().headers["Authorization"])
         }
 
@@ -137,6 +138,16 @@ class ApiClientTest {
             monica.overrides["/api/v1/me"] = { FakeMonica.json("""{"data":{"id":"7","attributes":{"email":"jane@example.com"}}}""") }
 
             assertEquals(ApiResult.Success(SignedInUser("7", "jane@example.com", "jane@example.com")), client.me())
+        }
+
+    @Test
+    fun `the time zone is read when the instance gives it, and null otherwise`() =
+        runTest {
+            val client = signedInClient()
+            assertEquals("Europe/Paris", (client.me() as ApiResult.Success).value.timezone)
+
+            monica.overrides["/api/v1/me"] = { FakeMonica.json("""{"data":{"id":"7","attributes":{"email":"jane@example.com"}}}""") }
+            assertNull((client.me() as ApiResult.Success).value.timezone)
         }
 
     @Test

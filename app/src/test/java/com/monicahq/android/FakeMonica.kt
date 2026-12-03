@@ -1,5 +1,6 @@
 package com.monicahq.android
 
+import com.monicahq.android.contact.ContactJson
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -143,7 +144,9 @@ class FakeMonica(
 
     private fun me(request: RecordedRequest): MockResponse {
         if (!authorized(request)) return unauthenticated()
-        return json("""{"data":{"type":"user","id":"7","attributes":{"first_name":"Jane","last_name":"Doe","email":"jane@example.com"}}}""")
+        return json(
+            """{"data":{"type":"user","id":"7","attributes":{"first_name":"Jane","last_name":"Doe","email":"jane@example.com","timezone":"Europe/Paris"}}}""",
+        )
     }
 
     /** The account's vaults, in their arranged order. Empty, as every account starts. */
@@ -447,11 +450,36 @@ class FakeMonica(
             "" -> json("""{"data":${fixture.contact}}""")
             "pages" -> json("""{"data":{"type":"contact_pages","id":"$contactId","attributes":{"pages":${fixture.pages}}}}""")
             "reminder-occurrences" -> paged(request, fixture.occurrences)
-            "reminders" -> paged(request, fixture.reminders)
+            "reminders" -> if (request.method == "POST") createReminder(request, vaultId, contactId) else paged(request, fixture.reminders)
             "relationships" -> paged(request, fixture.relationships)
             "groups" -> fixture.groups?.let { json("""{"data":[${it.joinToString(",")}]}""") } ?: notFound()
             else -> notFound()
         }
+    }
+
+    /**
+     * `POST …/contacts/{c}/reminders` (specs/010-add-contact-reminder): accepted with 201, and its
+     * first date is added to the contact's reminder dates as upcoming, so a reload shows it. Refusals
+     * and failures are set with [overrides] on the path.
+     */
+    private fun createReminder(
+        request: RecordedRequest,
+        vaultId: String,
+        contactId: String,
+    ): MockResponse {
+        val fixture = contactPages.getValue("$vaultId/$contactId")
+        val body = Json.parseToJsonElement(request.body?.utf8().orEmpty()).jsonObject
+        val id = "reminder-new-${fixture.reminders.size + 1}"
+        val name = body.getValue("name").jsonPrimitive.content
+        val cadence = body.getValue("cadence").jsonPrimitive.content
+        contactPages["$vaultId/$contactId"] =
+            fixture.copy(
+                reminders = fixture.reminders + ContactJson.reminder(id, cadence),
+                occurrences =
+                    fixture.occurrences +
+                        ContactJson.occurrence("$id-1", id, name, body.getValue("starts_on").jsonPrimitive.content, "upcoming"),
+            )
+        return json("""{"data":${ContactJson.reminder(id, cadence)}}""", code = 201)
     }
 
     /** One page of [items], honouring `page` and `per_page` as the instance does. */
