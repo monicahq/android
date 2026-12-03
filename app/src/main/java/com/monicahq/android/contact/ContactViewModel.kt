@@ -56,6 +56,9 @@ data class ContactUiState(
 
     val quickActions: List<QuickAction> get() = quickActions(reach)
 
+    /** Add on the Reminders block: for a contact shown and not archived, as the web's `canAdd()`. */
+    val canAddReminder: Boolean get() = (header as? HeaderState.Loaded)?.header?.isArchived == false
+
     fun part(part: ContactPart): PartState = parts[part] ?: PartState.Loading
 
     private inline fun <reified T : ContactPartContent> loaded(part: ContactPart): T? = (parts[part] as? PartState.Loaded)?.content as? T
@@ -107,6 +110,9 @@ sealed interface ContactMessage {
     data class NoAppFor(
         val action: QuickAction,
     ) : ContactMessage
+
+    /** A reminder was added from the Reminders block (specs/010-contact-reminder-add). */
+    data object ReminderAdded : ContactMessage
 }
 
 /**
@@ -166,6 +172,17 @@ class ContactViewModel(
     /** The phone has no app for [action]: say so once. */
     fun noAppFor(action: QuickAction) {
         state.update { it.copy(message = ContactMessage.NoAppFor(action)) }
+    }
+
+    /** A reminder was added: the Reminders block (and the facts' count) reloads from the instance, and it is said once. */
+    fun reminderAdded() {
+        state.update { it.copy(message = ContactMessage.ReminderAdded) }
+        retry(ContactPart.Reminders)
+    }
+
+    /** Adding a reminder found the contact gone: the screen says so, as when opening it. */
+    fun contactGone() {
+        state.update { it.copy(header = HeaderState.NotFound) }
     }
 
     fun messageShown() {

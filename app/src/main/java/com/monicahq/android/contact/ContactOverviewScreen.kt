@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -26,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -55,11 +57,36 @@ internal fun Overview(
     actions: ContactActions,
     now: Long,
 ) {
-    RemindersBlock(uiState.part(ContactPart.Reminders), uiState.reminderFilter, name, actions, now)
+    RemindersBlock(uiState.part(ContactPart.Reminders), uiState.reminderFilter, uiState.canAddReminder, name, actions, now)
     FamilyBlock(uiState.part(ContactPart.Relationships), actions)
     // Groups switched off on the instance: the block is left out.
     if (uiState.part(ContactPart.Groups) != PartState.Unavailable) GroupsBlock(uiState.part(ContactPart.Groups), actions)
     TimelineBlock(uiState.part(ContactPart.Timeline), actions)
+}
+
+/** The Reminders block's Add, opening the sheet; the focus comes back here when it closes. */
+@Composable
+private fun AddButton(
+    label: String,
+    /** What it adds, said in full: "Add a reminder" rather than "Add". */
+    description: String,
+    actions: ContactActions,
+) {
+    val focus = actions.addReminderFocus?.let { Modifier.focusRequester(it) } ?: Modifier
+    OutlinedButton(
+        onClick = actions.onAddReminder,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        contentPadding = PaddingValues(horizontal = 14.dp),
+        modifier =
+            focus
+                .padding(end = 8.dp)
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = description },
+    ) {
+        Icon(painterResource(R.drawable.ic_plus), contentDescription = null, modifier = Modifier.size(14.dp))
+        // The button says [description] instead.
+        Text(label, modifier = Modifier.padding(start = 4.dp).clearAndSetSemantics {})
+    }
 }
 
 /** What every block does while loading or failed; [content] draws it once loaded. */
@@ -85,6 +112,7 @@ private inline fun <reified T : ContactPartContent> BlockBody(
 private fun RemindersBlock(
     state: PartState,
     filter: ReminderFilter,
+    canAdd: Boolean,
     name: String,
     actions: ContactActions,
     now: Long,
@@ -92,7 +120,8 @@ private fun RemindersBlock(
     val title = stringResource(R.string.contact_reminders)
     Card {
         BlockHeader(R.drawable.ic_reminder, VaultColour.Amber, title) {
-            InactiveButton(stringResource(R.string.contact_add), stringResource(R.string.contact_add_reminder))
+            // The one write of the contact screen turned on (specs/010-contact-reminder-add); none on an archived contact.
+            if (canAdd) AddButton(stringResource(R.string.contact_add), stringResource(R.string.contact_add_reminder), actions)
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         BlockBody<ContactReminders>(state, title, ContactPart.Reminders, actions) { reminders ->

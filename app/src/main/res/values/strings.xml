@@ -326,4 +326,56 @@
         <item quantity="one">%d reminder</item>
         <item quantity="other">%d reminders</item>
     </plurals>
+
+    <!-- Add a reminder (specs/010-contact-reminder-add). Wording of the web form, _reminders.blade.php. -->
+    <string name="reminder_add_title">Add a reminder</string>
+    <string name="reminder_about">About %1$s</string>
+    <string name="reminder_name_label">What should we remind you about?</string>
+    <string name="reminder_name_hint">Ask how the new job is going</string>
+    <!-- After a field's label, in a lighter colour: the field must be filled -->
+    <string name="reminder_required">required</string>
+    <string name="reminder_date">Date</string>
+    <!-- Accessible name of the calendar button beside the Date field -->
+    <string name="reminder_pick_date">Choose a date</string>
+    <string name="reminder_repeat">Repeat</string>
+    <string name="reminder_once">Once</string>
+    <string name="reminder_weekly">Weekly</string>
+    <string name="reminder_monthly">Monthly</string>
+    <string name="reminder_yearly">Yearly</string>
+    <!-- Shown under the "Every n months" field when the number is not between 1 and 99 -->
+    <string name="reminder_every_invalid">A whole number from 1 to 99.</string>
+    <string name="reminder_notification_time">Notification time:</string>
+    <!-- "Notification time: 09:00 · Europe/Paris" -->
+    <string name="reminder_time_line">%1$s · %2$s</string>
+    <string name="reminder_change">Change</string>
+    <string name="reminder_done">Done</string>
+    <string name="reminder_time">Time</string>
+    <string name="reminder_time_zone">Time zone</string>
+    <string name="reminder_helper">We’ll notify you on this date. No advance notifications.</string>
+    <string name="reminder_cancel">Cancel</string>
+    <string name="reminder_add">Add reminder</string>
+    <string name="reminder_adding">Adding…</string>
+    <string name="reminder_added">The reminder is added.</string>
+    <string name="reminder_ok">OK</string>
+    <!-- Accessible name of the clock button beside the Time field -->
+    <string name="reminder_pick_time">Choose a time</string>
+    <!-- State of the Change / Done button, read by TalkBack -->
+    <string name="reminder_expanded">Expanded</string>
+    <string name="reminder_collapsed">Collapsed</string>
+    <string name="reminder_no_zone">No time zone found</string>
+    <!-- How TalkBack reads a required field whose label is built in code: "Every 3 months, required" -->
+    <string name="reminder_field_required">%1$s, required</string>
+    <!-- "Every 3 months": %1$s is the number, placed where the language puts it -->
+    <plurals name="reminder_every_weeks">
+        <item quantity="one">Every %1$s week</item>
+        <item quantity="other">Every %1$s weeks</item>
+    </plurals>
+    <plurals name="reminder_every_months">
+        <item quantity="one">Every %1$s month</item>
+        <item quantity="other">Every %1$s months</item>
+    </plurals>
+    <plurals name="reminder_every_years">
+        <item quantity="one">Every %1$s year</item>
+        <item quantity="other">Every %1$s years</item>
+    </plurals>
 </resources>

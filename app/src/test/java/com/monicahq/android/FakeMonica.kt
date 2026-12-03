@@ -141,9 +141,16 @@ class FakeMonica(
 
     private fun notFound() = json("""{"message":"Not found."}""", code = 404)
 
+    /** The zone `/me` gives the person; null leaves it out. */
+    @Volatile
+    var timezone: String? = "America/New_York"
+
     private fun me(request: RecordedRequest): MockResponse {
         if (!authorized(request)) return unauthenticated()
-        return json("""{"data":{"type":"user","id":"7","attributes":{"first_name":"Jane","last_name":"Doe","email":"jane@example.com"}}}""")
+        val zone = timezone?.let { ",\"timezone\":\"$it\"" }.orEmpty()
+        return json(
+            """{"data":{"type":"user","id":"7","attributes":{"first_name":"Jane","last_name":"Doe","email":"jane@example.com"$zone}}}""",
+        )
     }
 
     /** The account's vaults, in their arranged order. Empty, as every account starts. */
@@ -444,14 +451,63 @@ class FakeMonica(
         if (vaults.none { it.id == vaultId }) return notFound()
         val fixture = contactPages["$vaultId/$contactId"] ?: return notFound()
         return when (resource) {
-            "" -> json("""{"data":${fixture.contact}}""")
-            "pages" -> json("""{"data":{"type":"contact_pages","id":"$contactId","attributes":{"pages":${fixture.pages}}}}""")
-            "reminder-occurrences" -> paged(request, fixture.occurrences)
-            "reminders" -> paged(request, fixture.reminders)
-            "relationships" -> paged(request, fixture.relationships)
-            "groups" -> fixture.groups?.let { json("""{"data":[${it.joinToString(",")}]}""") } ?: notFound()
-            else -> notFound()
+            "" -> {
+                json("""{"data":${fixture.contact}}""")
+            }
+
+            "pages" -> {
+                json("""{"data":{"type":"contact_pages","id":"$contactId","attributes":{"pages":${fixture.pages}}}}""")
+            }
+
+            "reminder-occurrences" -> {
+                paged(request, fixture.occurrences)
+            }
+
+            "reminders" -> {
+                if (request.method ==
+                    "POST"
+                ) {
+                    addReminder(request, "$vaultId/$contactId", fixture)
+                } else {
+                    paged(request, fixture.reminders)
+                }
+            }
+
+            "relationships" -> {
+                paged(request, fixture.relationships)
+            }
+
+            "groups" -> {
+                fixture.groups?.let { json("""{"data":[${it.joinToString(",")}]}""") } ?: notFound()
+            }
+
+            else -> {
+                notFound()
+            }
         }
+    }
+
+    /**
+     * `POST .../contacts/{c}/reminders`: the reminder and its first date join the contact's lists, as
+     * `CreateManualReminder` makes them in the same request (specs/010-contact-reminder-add).
+     */
+    private fun addReminder(
+        request: RecordedRequest,
+        key: String,
+        fixture: ContactFixture,
+    ): MockResponse {
+        val body = Json.parseToJsonElement(request.body?.utf8().orEmpty()).jsonObject
+        val id = "r-new-${fixture.reminders.size + 1}"
+        val name = body.getValue("name").jsonPrimitive.content
+        val date = body.getValue("starts_on").jsonPrimitive.content
+        val cadence = body.getValue("cadence").jsonPrimitive.content
+        val interval = body["interval"]?.jsonPrimitive?.content ?: "1"
+        val reminder = """{"type":"reminder","id":"$id","attributes":{"name":"$name","cadence":"$cadence","interval":$interval}}"""
+        val occurrence =
+            """{"type":"reminder_occurrence","id":"o-$id","attributes":{"reminder":"$id","name":"$name","date":"$date",""" +
+                """"category":"upcoming","answer":null,"cancelled_reason":null}}"""
+        contactPages[key] = fixture.copy(reminders = fixture.reminders + reminder, occurrences = listOf(occurrence) + fixture.occurrences)
+        return json("""{"data":$reminder}""", code = 201)
     }
 
     /** One page of [items], honouring `page` and `per_page` as the instance does. */

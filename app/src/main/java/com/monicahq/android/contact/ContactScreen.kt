@@ -45,10 +45,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -99,9 +103,55 @@ fun ContactRoute(
     onContact: (String) -> Unit,
     viewModel: ContactViewModel =
         viewModel(key = "contact-$vaultId-$contactId", factory = ContactViewModel.factory(vaultId, contactId)),
+    newReminder: NewReminderViewModel =
+        viewModel(key = "new-reminder-$vaultId-$contactId", factory = NewReminderViewModel.factory(vaultId, contactId)),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val reminder by newReminder.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val addReminderFocus = remember { FocusRequester() }
+    LaunchedEffect(reminder.added) {
+        if (reminder.added) {
+            viewModel.reminderAdded()
+            newReminder.addedShown()
+        }
+    }
+    LaunchedEffect(reminder.contactGone) {
+        if (reminder.contactGone) {
+            viewModel.contactGone()
+            newReminder.contactGoneShown()
+        }
+    }
+    // Focus goes back to Add once the sheet is gone (FR-008).
+    var wasOpen by rememberSaveable { mutableStateOf(reminder.open) }
+    LaunchedEffect(reminder.open) {
+        if (wasOpen && !reminder.open) {
+            try {
+                addReminderFocus.requestFocus()
+            } catch (_: IllegalStateException) {
+                // Add is scrolled out of the screen, or gone: nothing to give the focus back to.
+            }
+        }
+        wasOpen = reminder.open
+    }
+    if (reminder.open) {
+        NewReminderSheet(
+            uiState = reminder,
+            actions =
+                NewReminderActions(
+                    onClose = newReminder::close,
+                    onNameChange = newReminder::onNameChange,
+                    onDateChange = newReminder::onDateChange,
+                    onCadenceChange = newReminder::onCadenceChange,
+                    onIntervalChange = newReminder::onIntervalChange,
+                    onToggleTime = newReminder::toggleTime,
+                    onTimeChange = newReminder::onTimeChange,
+                    onTimeZoneChange = newReminder::onTimeZoneChange,
+                    onAdd = newReminder::add,
+                    onFocusMoved = newReminder::focusMoved,
+                ),
+        )
+    }
     ContactScreen(
         uiState = uiState,
         actions =
@@ -128,6 +178,8 @@ fun ContactRoute(
                 onRetry = viewModel::retry,
                 onSelectTab = viewModel::selectTab,
                 onReminderFilter = viewModel::selectReminderFilter,
+                onAddReminder = { (uiState.header as? HeaderState.Loaded)?.let { newReminder.open(it.header.name) } },
+                addReminderFocus = addReminderFocus,
             ),
     )
 }
@@ -145,12 +197,17 @@ data class ContactActions(
     val onRetry: (ContactPart) -> Unit = {},
     val onSelectTab: (String) -> Unit = {},
     val onReminderFilter: (ReminderFilter) -> Unit = {},
+    /** Opens the "Add a reminder" sheet (specs/010-contact-reminder-add). */
+    val onAddReminder: () -> Unit = {},
+    /** Where the focus returns when that sheet closes: the Reminders block's Add. */
+    val addReminderFocus: FocusRequester? = null,
 )
 
 /**
  * One contact, as in the design "11 Contact": the top bar, the header, the quick actions, the facts,
- * then the tabs of the contact's own template between Overview and Relationships. Writing (Edit,
- * More, Add, answering a reminder) is shown inactive until the app writes (FR-011). Stateless.
+ * then the tabs of the contact's own template between Overview and Relationships. Adding a reminder
+ * is the one write turned on (specs/010-contact-reminder-add); the others (Edit, More, the other
+ * Adds, answering a reminder) are shown inactive until the app writes them (FR-011). Stateless.
  */
 @Composable
 fun ContactScreen(
@@ -162,11 +219,16 @@ fun ContactScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val noApp = stringResource(R.string.contact_no_app)
+    val reminderAdded = stringResource(R.string.reminder_added)
     LaunchedEffect(uiState.message) {
-        if (uiState.message != null) {
-            snackbarHostState.showSnackbar(noApp, withDismissAction = true, duration = SnackbarDuration.Long)
-            actions.onMessageShown()
-        }
+        val text =
+            when (uiState.message) {
+                null -> return@LaunchedEffect
+                is ContactMessage.NoAppFor -> noApp
+                ContactMessage.ReminderAdded -> reminderAdded
+            }
+        snackbarHostState.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Long)
+        actions.onMessageShown()
     }
     val header = (uiState.header as? HeaderState.Loaded)?.header
     val name = header?.name ?: stringResource(R.string.contact_loading)

@@ -141,6 +141,33 @@ class ContactRepository(
         }
     }
 
+    /**
+     * Adds a reminder about the contact (specs/010-contact-reminder-add/contracts/add-reminder.md).
+     * The answer's body is not read: the instance makes the reminder's dates in the same request, so
+     * reloading [ContactPart.Reminders] shows it. Nothing is written to the copy on the phone: it only
+     * ever holds what the instance answered (Principle VIII).
+     */
+    suspend fun addReminder(
+        vaultId: String,
+        contactId: String,
+        reminder: NewReminder,
+    ): ApiResult<Unit> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        return client.post("/api/v1/vaults/$vaultId/contacts/$contactId/reminders", reminder.toJson()) { }
+    }
+
+    /** The time zone the person chose on the instance (`GET /me`), proposed for a new reminder. */
+    suspend fun ownTimeZone(): ApiResult<String> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        return client.get("/api/v1/me") { body ->
+            json
+                .decodeFromString(MeZoneDocument.serializer(), body)
+                .data.attributes.timezone
+                ?.takeIf { it.isNotBlank() }
+                ?: error("no time zone")
+        }
+    }
+
     /** Whom an answer will be kept for; taken before the call, so a later sign-out drops the write. */
     private fun owner(): Owner? = (sessions.state.value as? SessionState.SignedIn)?.let { Owner(it.instanceUrl, it.user.id) }
 
@@ -164,6 +191,21 @@ private fun <T> ApiResult<*>.failure(): ApiResult<T> = this as ApiResult<T>
 
 /** Where the photos of a vault's contacts are served: the address the API documents for a key. */
 private fun ApiClient.avatarUrl(vaultId: String): (String) -> String = { id -> "$instanceUrl/api/v1/vaults/$vaultId/contacts/$id/avatar" }
+
+@Serializable
+private data class MeZoneDocument(
+    val data: MeZoneObject,
+)
+
+@Serializable
+private data class MeZoneObject(
+    val attributes: MeZoneAttributes,
+)
+
+@Serializable
+private data class MeZoneAttributes(
+    val timezone: String? = null,
+)
 
 // The instance's answers. A row missing what the screen needs is left out rather than failing the part.
 

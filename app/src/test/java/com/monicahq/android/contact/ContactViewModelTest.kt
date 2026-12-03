@@ -19,6 +19,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -385,5 +386,65 @@ class ContactViewModelTest {
             assertTrue(state.header is HeaderState.Loaded)
             assertEquals(PartState.Failed(AuthError.Unavailable), state.part(ContactPart.Groups))
             assertTrue(state.staleSince != null)
+        }
+
+    // Adding a reminder (specs/010-contact-reminder-add)
+
+    @Test
+    fun `a contact that is not archived can be given a reminder, an archived one cannot`() =
+        runTest {
+            signedIn()
+            assertTrue(viewModel().awaitSettled().canAddReminder)
+
+            monica.contactPages["vault-1/c1"] = fixture().copy(contact = ContactJson.contact("c1", "Chandler Bing", isArchived = true))
+            // The copy kept on the phone shows first; the instance's answer says archived.
+            val archived = viewModel().awaitState { (it.header as? HeaderState.Loaded)?.header?.isArchived == true }
+            assertFalse(archived.canAddReminder)
+        }
+
+    @Test
+    fun `nothing can be added before the contact is shown`() {
+        assertFalse(ContactUiState().canAddReminder)
+        assertFalse(ContactUiState(header = HeaderState.NotFound).canAddReminder)
+    }
+
+    @Test
+    fun `a reminder added reloads the reminders from the instance and is said once`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+            val reminder =
+                NewReminder(
+                    name = "Ask how the new job is going",
+                    startsOn = java.time.LocalDate.of(2026, 12, 9),
+                    cadence = ReminderCadence.Once,
+                    interval = 1,
+                    time = java.time.LocalTime.of(9, 0),
+                    timeZone = "Europe/Paris",
+                )
+            graph.contactRepository.addReminder("vault-1", "c1", reminder)
+
+            viewModel.reminderAdded()
+
+            val state =
+                viewModel.awaitState { state ->
+                    state.reminders?.dates?.any { it.name == "Ask how the new job is going" } == true
+                }
+            assertEquals(ContactMessage.ReminderAdded, state.message)
+            viewModel.messageShown()
+            assertNull(viewModel.uiState.value.message)
+        }
+
+    @Test
+    fun `a contact found gone while adding a reminder shows as not found`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+
+            viewModel.contactGone()
+
+            assertEquals(HeaderState.NotFound, viewModel.uiState.value.header)
         }
 }

@@ -327,4 +327,51 @@
         <item quantity="many">%d rappels</item>
         <item quantity="other">%d rappels</item>
     </plurals>
+
+    <!-- Add a reminder (specs/010-contact-reminder-add). Traductions de lang/fr_FR.json du web. -->
+    <string name="reminder_add_title">Ajouter un rappel</string>
+    <string name="reminder_about">À propos de %1$s</string>
+    <string name="reminder_name_label">Que faut-il vous rappeler ?</string>
+    <string name="reminder_name_hint">Lui demander comment se passe son nouveau travail</string>
+    <string name="reminder_required">obligatoire</string>
+    <string name="reminder_date">Date</string>
+    <string name="reminder_pick_date">Choisir une date</string>
+    <string name="reminder_repeat">Répétition</string>
+    <string name="reminder_once">Une fois</string>
+    <string name="reminder_weekly">Toutes les semaines</string>
+    <string name="reminder_monthly">Tous les mois</string>
+    <string name="reminder_yearly">Tous les ans</string>
+    <string name="reminder_every_invalid">Un nombre entier de 1 à 99.</string>
+    <string name="reminder_notification_time">Heure de notification :</string>
+    <string name="reminder_time_line">%1$s · %2$s</string>
+    <string name="reminder_change">Modifier</string>
+    <string name="reminder_done">Fait</string>
+    <string name="reminder_time">Heure</string>
+    <string name="reminder_time_zone">Fuseau horaire</string>
+    <string name="reminder_helper">Nous vous prévenons à cette date. Aucune notification à l’avance.</string>
+    <string name="reminder_cancel">Annuler</string>
+    <string name="reminder_add">Ajouter le rappel</string>
+    <string name="reminder_adding">Ajout…</string>
+    <string name="reminder_added">Le rappel est ajouté.</string>
+    <string name="reminder_ok">OK</string>
+    <string name="reminder_pick_time">Choisir une heure</string>
+    <string name="reminder_expanded">Développé</string>
+    <string name="reminder_collapsed">Réduit</string>
+    <string name="reminder_no_zone">Aucun fuseau horaire trouvé</string>
+    <string name="reminder_field_required">%1$s, obligatoire</string>
+    <plurals name="reminder_every_weeks">
+        <item quantity="one">Toutes les %1$s semaine</item>
+        <item quantity="many">Toutes les %1$s semaines</item>
+        <item quantity="other">Toutes les %1$s semaines</item>
+    </plurals>
+    <plurals name="reminder_every_months">
+        <item quantity="one">Tous les %1$s mois</item>
+        <item quantity="many">Tous les %1$s mois</item>
+        <item quantity="other">Tous les %1$s mois</item>
+    </plurals>
+    <plurals name="reminder_every_years">
+        <item quantity="one">Tous les %1$s an</item>
+        <item quantity="many">Tous les %1$s ans</item>
+        <item quantity="other">Tous les %1$s ans</item>
+    </plurals>
 </resources>

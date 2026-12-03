@@ -60,3 +60,7 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Contact: Call, Message and Email open the phone's own apps with the contact's first phone number or email.
 * Contact: The contact's page stays readable without a connection, each part from its own copy, saying it is not up to date.
 * Contact: Editing, answering reminders and adding to the contact are shown, disabled until the app can write.
+* Contact: The Add button of the Reminders block opens a sheet to add a reminder about the contact, as on the web.
+* Contact: A reminder can happen once or come back every so many weeks, months or years.
+* Contact: A reminder is told at 09:00 in your own time zone, or at the time and in the time zone you choose.
+* Contact: When the instance refuses a reminder or cannot be reached, the sheet keeps what you typed and says why under the field concerned.
