@@ -222,7 +222,7 @@ jobs:
       # it does not: main is judged on the project's page, not by a red build.
       - name: Analyse
         if: env.ANALYSE == 'true'
-        run: ./gradlew compileDebugUnitTestKotlin sonar ${{ case(github.event_name == 'pull_request', '-Dsonar.qualitygate.wait=true', '') }}
+        run: ./gradlew compileDebugUnitTestKotlin sonar --info ${{ case(github.event_name == 'pull_request', '-Dsonar.qualitygate.wait=true', '') }}
         env:
           SONAR_SCANNER_JSON_PARAMS: >-
             {
@@ -230,3 +230,9 @@ jobs:
               "sonar.projectKey": "${{ steps.auth.outputs.project-key }}"
             }
 
+      - name: SonarQube Quality Gate check
+        if: env.ANALYSE == 'true' && github.event_name == 'pull_request'
+        uses: sonarsource/sonarqube-quality-gate-action@7a5fffe8e523c40e0c740b6bc2712ab503e52efa # v1.2.1
+        with:
+          pollingTimeoutSec: 600
+          scanMetadataReportFile: app/build/sonar/report-task.txt
