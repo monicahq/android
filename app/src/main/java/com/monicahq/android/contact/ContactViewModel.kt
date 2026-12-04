@@ -29,6 +29,14 @@ data class ContactUiState(
     val avatar: Avatar? = null,
     /** Said once, then cleared with [ContactViewModel.messageShown]. */
     val message: ContactMessage? = null,
+    /** Pictures of image and avatar fields, by content address, once fetched; memory only. */
+    val pictures: Map<String, Avatar> = emptyMap(),
+    /** The content address of the picture shown full screen, or null. */
+    val openedPicture: String? = null,
+    /** The id of the file being downloaded to be opened, or null. */
+    val openingFile: String? = null,
+    /** A file ready to hand to another app, once; cleared with [ContactViewModel.fileHandled]. */
+    val fileToOpen: FileResult.Saved? = null,
 ) {
     /**
      * Something on screen is the copy kept on the phone and the instance could not be reached: when
@@ -55,6 +63,13 @@ data class ContactUiState(
     val reach: Reach get() = reachableBy(pages)
 
     val quickActions: List<QuickAction> get() = quickActions(reach)
+
+    /** The file of the picture shown full screen, found again on the pages. */
+    val openedPictureFile: FieldFile?
+        get() =
+            openedPicture?.let { url ->
+                pages?.pages.orEmpty().firstNotNullOfOrNull { page -> pictureFiles(page).firstOrNull { it.contentUrl == url } }
+            }
 
     fun part(part: ContactPart): PartState = parts[part] ?: PartState.Loading
 
@@ -110,6 +125,15 @@ sealed interface ContactMessage {
 
     /** A reminder about the contact was accepted by the instance. */
     data object ReminderAdded : ContactMessage
+
+    /** No app on the phone can open a field's link, address or file. */
+    data object NoAppForField : ContactMessage
+
+    /** A file could not be fetched from the instance. */
+    data object FileUnavailable : ContactMessage
+
+    /** A file or picture asked for without a connection. */
+    data object NotAvailableOffline : ContactMessage
 }
 
 /**
@@ -122,12 +146,15 @@ class ContactViewModel(
     private val contacts: ContactRepository,
     private val avatars: AvatarRepository,
     private val saved: SavedStateHandle,
+    private val pictureRepository: AvatarRepository = avatars,
+    private val files: ContactFiles? = null,
 ) : ViewModel() {
     private val state =
         MutableStateFlow(
             ContactUiState(
                 savedTab = saved.get<String>(TAB_KEY) ?: ContactTab.OVERVIEW,
                 reminderFilter = ReminderFilter.fromStored(saved.get<String>(FILTER_KEY)),
+                openedPicture = saved.get<String>(PICTURE_KEY),
             ),
         )
     val uiState: StateFlow<ContactUiState> = state.asStateFlow()
@@ -135,6 +162,12 @@ class ContactViewModel(
     private var loading: Job? = null
 
     private val photos = PhotoFetcher(avatars, viewModelScope) { _, avatar -> state.update { it.copy(avatar = avatar) } }
+
+    private val pictures =
+        PhotoFetcher(
+            pictureRepository,
+            viewModelScope,
+        ) { url, picture -> state.update { it.copy(pictures = it.pictures + (url to picture)) } }
 
     init {
         load()
@@ -159,6 +192,51 @@ class ContactViewModel(
     fun selectTab(key: String) {
         saved[TAB_KEY] = key
         state.update { it.copy(savedTab = key) }
+        fetchPictures()
+    }
+
+    /** Shows the picture at [contentUrl] full screen. */
+    fun openPicture(contentUrl: String) {
+        saved[PICTURE_KEY] = contentUrl
+        state.update { it.copy(openedPicture = contentUrl) }
+    }
+
+    fun closePicture() {
+        saved[PICTURE_KEY] = null
+        state.update { it.copy(openedPicture = null) }
+    }
+
+    /** Downloads [file] so the screen can hand it to another app; one at a time. */
+    fun openFile(file: FieldFile) {
+        val files = files ?: return
+        if (state.value.openingFile != null) return
+        state.update { it.copy(openingFile = file.id) }
+        viewModelScope.launch {
+            val result = files.download(file)
+            state.update {
+                when (result) {
+                    is FileResult.Saved -> it.copy(openingFile = null, fileToOpen = result)
+                    FileResult.Offline -> it.copy(openingFile = null, message = ContactMessage.NotAvailableOffline)
+                    FileResult.Failed -> it.copy(openingFile = null, message = ContactMessage.FileUnavailable)
+                }
+            }
+        }
+    }
+
+    /** The screen handed the file to another app, or tried to. */
+    fun fileHandled() {
+        state.update { it.copy(fileToOpen = null) }
+    }
+
+    /** The phone has no app for a field's link, address or file: say so once. */
+    fun noAppForField() {
+        state.update { it.copy(message = ContactMessage.NoAppForField) }
+    }
+
+    /** Fetches the pictures of the template page on screen, if it is one. */
+    private fun fetchPictures() {
+        val page = (state.value.selectedTab as? ContactTab.Page)?.page ?: return
+        pictures.fetch(picturesOf(page), state.value.pictures.keys)
     }
 
     fun selectReminderFilter(filter: ReminderFilter) {
@@ -277,11 +355,13 @@ class ContactViewModel(
         change: (PartState) -> PartState,
     ) {
         state.update { it.copy(parts = it.parts + (part to change(it.part(part)))) }
+        if (part == ContactPart.Pages) fetchPictures()
     }
 
     companion object {
         private const val TAB_KEY = "tab"
         private const val FILTER_KEY = "reminderFilter"
+        private const val PICTURE_KEY = "picture"
 
         fun factory(
             vaultId: String,
@@ -289,7 +369,15 @@ class ContactViewModel(
         ) = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as MonicaApplication
-                ContactViewModel(vaultId, contactId, app.contactRepository, app.avatarRepository, createSavedStateHandle())
+                ContactViewModel(
+                    vaultId,
+                    contactId,
+                    app.contactRepository,
+                    app.avatarRepository,
+                    createSavedStateHandle(),
+                    pictureRepository = app.pictureRepository,
+                    files = app.contactFiles,
+                )
             }
         }
     }

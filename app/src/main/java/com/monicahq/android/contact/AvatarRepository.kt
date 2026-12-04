@@ -7,7 +7,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.TimeUnit
 
-/** A contact's small photo, as the instance served it (WebP, 96 pixels square). */
+/** A picture as the instance served it: a contact's small photo (WebP, 96 pixels square), or a field's image. */
 class Avatar(
     val bytes: ByteArray,
 ) {
@@ -28,6 +28,8 @@ class Avatar(
 class AvatarRepository(
     private val sessions: SessionManager,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** How many pictures are kept; the oldest goes past it. */
+    private val maxEntries: Int = MAX_ENTRIES,
 ) {
     private class Entry(
         val avatar: Avatar,
@@ -61,7 +63,7 @@ class AvatarRepository(
             // Kept only for the session that asked: one that ended meanwhile gets nothing written.
             if (owner === client && sessions.apiClient() === client) {
                 memory[url] = Entry(avatar, now)
-                if (memory.size > MAX_ENTRIES) memory.remove(memory.keys.first())
+                if (memory.size > maxEntries) memory.remove(memory.keys.first())
             }
         }
         return avatar

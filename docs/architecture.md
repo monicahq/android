@@ -184,6 +184,16 @@ offline/   OfflineCopy (interface), RoomOfflineCopy (Room + SQLCipher), OfflineD
   contact (a 404) and its vault. The template's pages are kept as the instance wrote them: values
   already formatted, field types as raw words, so a type the app does not know still shows its text
   (specs/009-contact-page, R3 and R6).
+- Each template field is drawn by its type through one pure function, `fieldDisplay()` in
+  `contact/ContactPageRules.kt`, from the data the instance adds for it (`choices`, `address_lines`,
+  `record`, `file`, `stores_value`...). Without that data a field shows the instance's text, so an
+  older instance still reads (specs/011-contact-template-pages, R6).
+- Pictures of image and avatar fields are held in memory only, like faces, by a second
+  `AvatarRepository` limited to 30. A file is downloaded only when tapped, by `contact/ContactFiles`,
+  into `cacheDir/opened-files/` (never backed up), and handed to another app through the
+  `FileProvider` `${applicationId}.files`, which shares that folder alone (`res/xml/file_paths.xml`).
+  That folder is erased by `RoomOfflineCopy.erase()` (`erasedWith`), so erasure stays in one place,
+  and a file older than a day goes at the next download (specs/011-contact-template-pages, R7 and R8).
 - Writing goes to the instance first and never to the copy directly. A form has its own ViewModel
   (`NewVaultViewModel`, `contact/AddReminderViewModel`) that sends the change, shows the instance's
   refusals under the fields they name and keeps what was typed when the instance cannot be reached.

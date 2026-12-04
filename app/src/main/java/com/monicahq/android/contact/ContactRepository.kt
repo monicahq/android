@@ -16,6 +16,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
@@ -287,15 +288,36 @@ private data class FieldObject(
     val label: String? = null,
     val type: String? = null,
     @SerialName("is_hidden") val isHidden: Boolean = false,
+    @SerialName("stores_value") val storesValue: Boolean = true,
+    @SerialName("help_text") val helpText: String? = null,
     val value: String? = null,
     val input: JsonObject? = null,
+    val choices: List<String>? = null,
+    @SerialName("address_lines") val addressLines: List<String>? = null,
+    val reminder: String? = null,
+    val record: RecordObject? = null,
     val file: FileObject? = null,
     val rows: List<RowObject>? = null,
 )
 
 @Serializable
-private data class FileObject(
+private data class RecordObject(
+    val type: String? = null,
+    val id: String? = null,
     val name: String? = null,
+    val initials: String? = null,
+    @SerialName("avatar_colour") val avatarColour: String? = null,
+    @SerialName("is_partial") val isPartial: Boolean? = null,
+    @SerialName("entity_type") val entityType: String? = null,
+)
+
+@Serializable
+private data class FileObject(
+    val id: String? = null,
+    val name: String? = null,
+    @SerialName("mime_type") val mimeType: String? = null,
+    val size: Long? = null,
+    val content: String? = null,
 )
 
 @Serializable
@@ -323,32 +345,50 @@ private fun PagesDocument.toPages() =
         },
     )
 
-/** The types whose raw value the quick actions use (research R5). */
-private val REACHABLE_TYPES = setOf("phone", "email")
+/** The types whose raw string value is kept, for links and the quick actions (research R5). */
+private val RAW_TYPES = setOf("phone", "email", "url")
 
 private fun FieldObject.toField(): FieldShown? {
     val id = id ?: return null
     val label = label ?: return null
     val type = type ?: return null
-    val raw = (input?.get("value") as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
-    return FieldShown(
-        id = id,
-        label = label,
-        type = type,
-        value = if (isHidden) null else value,
-        reach = if (isHidden || type !in REACHABLE_TYPES) null else raw?.takeIf { it.isNotBlank() },
-        isHidden = isHidden,
-        fileName = if (isHidden) null else file?.name,
+    val base = FieldShown(id = id, label = label, type = type, isHidden = isHidden, holdsValue = storesValue, helpText = helpText)
+    // A field the key may not read carries nothing but its name.
+    if (isHidden) return base
+    val inputValue = input?.get("value") as? JsonPrimitive
+    return base.copy(
+        value = value,
         rows =
-            if (isHidden) {
-                null
-            } else {
-                rows?.mapNotNull { row ->
-                    val rowId = (row.id as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-                    FieldRow(rowId, row.fields.mapNotNull { it.toField() })
-                }
+            rows?.mapNotNull { row ->
+                val rowId = (row.id as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                FieldRow(rowId, row.fields.mapNotNull { it.toField() })
             },
+        tag = (input?.get("label_wording") as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() },
+        raw = inputValue?.takeIf { it.isString && type in RAW_TYPES }?.contentOrNull?.takeIf { it.isNotBlank() },
+        isTrue = inputValue?.takeIf { !it.isString && type == "boolean" }?.booleanOrNull,
+        choices = choices?.takeIf { it.isNotEmpty() },
+        addressLines = addressLines?.takeIf { it.isNotEmpty() },
+        reminder = reminder?.takeIf { it.isNotBlank() },
+        record = record?.toRecord(),
+        file = file?.toFile(),
     )
+}
+
+private fun RecordObject.toRecord(): LinkedRecord? {
+    val id = id ?: return null
+    val name = name ?: return null
+    val kind =
+        when (type) {
+            "contact" -> RecordKind.Contact
+            "entity" -> RecordKind.Entity
+            else -> RecordKind.Unknown
+        }
+    return LinkedRecord(kind, id, name, initials, avatarColour, isPartial == true, entityType)
+}
+
+private fun FileObject.toFile(): FieldFile? {
+    val name = name ?: return null
+    return FieldFile(id = id ?: name, name = name, mimeType = mimeType, size = size, contentUrl = content)
 }
 
 @Serializable

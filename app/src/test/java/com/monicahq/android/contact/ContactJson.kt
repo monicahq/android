@@ -85,6 +85,9 @@ object ContactJson {
         isHidden: Boolean = false,
         fileName: String? = null,
         rows: List<List<JsonObject>>? = null,
+        labelWording: String? = null,
+        /** Keys an instance with specs/011's additions writes, put as given. */
+        extra: JsonObject? = null,
     ): JsonObject =
         buildJsonObject {
             put("id", id)
@@ -95,7 +98,15 @@ object ContactJson {
             put("is_sensitive", isHidden)
             put("is_hidden", isHidden)
             put("value", value)
-            put("input", input?.let { buildJsonObject { put("value", it) } } ?: JsonNull)
+            put(
+                "input",
+                input?.let {
+                    buildJsonObject {
+                        put("value", it)
+                        put("label_wording", labelWording)
+                    }
+                } ?: JsonNull,
+            )
             put(
                 "file",
                 fileName?.let {
@@ -122,6 +133,7 @@ object ContactJson {
                     }
                 } ?: JsonNull,
             )
+            extra?.forEach { (key, value) -> put(key, value) }
         }
 
     fun occurrence(
