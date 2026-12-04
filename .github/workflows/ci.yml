@@ -222,7 +222,7 @@ jobs:
       # it does not: main is judged on the project's page, not by a red build.
       - name: Analyse
         if: env.ANALYSE == 'true'
-        run: ./gradlew compileDebugUnitTestKotlin sonar ${{ github.event_name == 'pull_request' && '-Dsonar.qualitygate.wait=true' || '' }}
+        run: ./gradlew compileDebugUnitTestKotlin sonar ${{ case(github.event_name == 'pull_request', '-Dsonar.qualitygate.wait=true', '') }}
         env:
           SONAR_SCANNER_JSON_PARAMS: >-
             {
