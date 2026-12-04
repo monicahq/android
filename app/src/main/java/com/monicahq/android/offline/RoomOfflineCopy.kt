@@ -39,6 +39,11 @@ class RoomOfflineCopy(
     private val cipher: TokenCipher,
     private val dispatcher: CoroutineDispatcher,
     private val clock: () -> Long = System::currentTimeMillis,
+    /**
+     * Folders that hold instance data outside the database, such as the files opened from a contact
+     * (specs/011-contact-template-pages, research R8): erased with the copy, so erasure stays in one place.
+     */
+    private val erasedWith: List<File> = emptyList(),
 ) : OfflineCopy {
     init {
         // SQLCipher's native code, needed before the first database is opened. Loading twice is a no-op.
@@ -392,6 +397,7 @@ class RoomOfflineCopy(
             // Whatever could not be deleted is unreadable without the key; the next start tries again.
             directory.walkBottomUp().forEach { runCatching { it.delete() } }
         }
+        erasedWith.forEach { folder -> runCatching { folder.deleteRecursively() } }
     }
 
     private fun SessionMetaEntity.belongsTo(owner: Owner) = instanceUrl == owner.instanceUrl && userId == owner.userId

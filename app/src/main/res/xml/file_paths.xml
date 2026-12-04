@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the files opened from a contact's page, erased with the offline copy (specs/011). -->
+<paths>
+    <cache-path name="opened" path="opened-files/" />
+</paths>

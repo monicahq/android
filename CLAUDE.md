@@ -55,7 +55,8 @@ ruleset and `.claude/hooks/block-push-to-main.sh`). Follow the `commits` skill: 
 
 ## Skills
 - `definition-of-done`: checklist before every commit and PR
-- `commits`: commit messages, branches, pull requests
+- `commits`: commit messages and branches
+- `pull-requests`: pull request titles and descriptions
 - `tests`: how to write unit tests
 - `accessibility`: accessibility rules for every screen; agent `accessibility-reviewer` reviews a change
 - `feature-documentator`: keep `docs/FEATURES.md` up to date after every feature

@@ -62,3 +62,12 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Contact: Editing, answering reminders and adding to the contact are shown, disabled until the app can write.
 * Contact: Added adding a reminder from the contact's page: a name, a date, how often it repeats and the hour, with the phone's own date and time pickers.
 * Contact: A refused reminder shows the instance's reason next to the field concerned; without a connection, the sheet keeps what was typed so it can be sent again.
+* Contact: Each field of a template page is drawn by its type, as in the design: Yes/No, chips, paragraphs, labels such as "Mobile", and headings, help texts and dividers.
+* Contact: Tapping a phone, email or web address in a page calls, writes or opens it in the phone's own apps.
+* Contact: Tapping an address in a page opens it in a maps app.
+* Contact: A date followed by a reminder shows a bell.
+* Contact: A related person opens their page; a related record shows its kind.
+* Contact: A file in a page opens in the phone's app for it; without a connection, it says it is not available offline.
+* Contact: Photos in a page show as thumbnails and open full screen.
+* Contact: Each entry of a repeating field shows as a card, its answers on two columns, one at large font.
+* Privacy: Files opened from a contact are erased with the copy kept on the phone, and photos are never stored.

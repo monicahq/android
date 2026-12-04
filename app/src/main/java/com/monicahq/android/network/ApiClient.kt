@@ -94,6 +94,15 @@ class ApiClient internal constructor(
     }
 
     /**
+     * `GET` a file at the absolute [url] the instance gave (a file a contact's field holds), as bytes,
+     * whatever its type. Same origin rule as [getImage].
+     */
+    internal suspend fun getBytes(url: String): ApiResult<ByteArray> {
+        val address = url.toHttpUrlOrNull()?.takeIf { it.sameOrigin(origin) } ?: return ApiResult.NotFound
+        return request(address, jsonBody = null, ANY_ACCEPT) { it }
+    }
+
+    /**
      * `POST` [jsonBody] to [path]. Retried once after a renewal like a `GET`: the refused attempt
      * never reached the instance's logic, so nothing was created twice.
      */
@@ -225,6 +234,7 @@ class ApiClient internal constructor(
         val JSON = "application/json".toMediaType()
         const val JSON_ACCEPT = "application/json"
         const val IMAGE_ACCEPT = "image/*"
+        const val ANY_ACCEPT = "*/*"
     }
 }
 

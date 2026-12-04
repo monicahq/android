@@ -51,10 +51,10 @@ fun tabs(
         add(ContactTab.Relationships(relationshipsTotal?.takeIf { it > 0 }))
     }
 
-/** How many fields of [page] hold something: a value, a file, or at least one row. */
+/** How many fields of [page] hold something: a value, a file, or at least one row. Layout fields never count. */
 fun filledCount(page: TemplatePage): Int = page.sections.sumOf { section -> section.fields.count { it.isFilled() } }
 
-private fun FieldShown.isFilled(): Boolean = value != null || fileName != null || !rows.isNullOrEmpty()
+private fun FieldShown.isFilled(): Boolean = holdsValue && (value != null || file != null || !rows.isNullOrEmpty())
 
 /** The tab to show: the one saved when it still exists, else Overview (research R8). */
 fun selectedTab(
@@ -62,20 +62,68 @@ fun selectedTab(
     tabs: List<ContactTab>,
 ): ContactTab = tabs.firstOrNull { it.key == saved } ?: ContactTab.Overview
 
-/** What a field row draws. */
+/** What a field row draws, by type (specs/011-contact-template-pages/data-model.md, "FieldDisplay"). */
 sealed interface FieldDisplay {
-    /** The instance's text, line breaks kept. */
+    /** The instance's text, line breaks kept: text, choices, numbers, dates, and any unknown type. */
     data class Text(
         val text: String,
     ) : FieldDisplay
 
+    /** A long text, its line breaks kept. */
+    data class Paragraph(
+        val text: String,
+    ) : FieldDisplay
+
+    data class YesNo(
+        val isYes: Boolean,
+    ) : FieldDisplay
+
+    /** A phone, an email or a web address, opened by [uri]. */
+    data class Link(
+        val kind: LinkKind,
+        val text: String,
+        val uri: String,
+    ) : FieldDisplay
+
+    data class Chips(
+        val choices: List<String>,
+    ) : FieldDisplay
+
+    /** An address on its lines, opened in a maps app by [uri]. */
+    data class Address(
+        val lines: List<String>,
+        val uri: String,
+    ) : FieldDisplay
+
+    /** Who or what a relation points to; [contactToOpen] is the contact page it opens, if any. */
+    data class Relation(
+        val record: LinkedRecord,
+        val contactToOpen: String?,
+    ) : FieldDisplay
+
     data class File(
-        val name: String,
+        val file: FieldFile,
+        val extension: String?,
+    ) : FieldDisplay
+
+    /** An image or avatar, fetched from [file]'s content address. */
+    data class Picture(
+        val file: FieldFile,
     ) : FieldDisplay
 
     data class Rows(
         val rows: List<FieldRow>,
     ) : FieldDisplay
+
+    data class Heading(
+        val text: String,
+    ) : FieldDisplay
+
+    data class Help(
+        val text: String,
+    ) : FieldDisplay
+
+    data object Divider : FieldDisplay
 
     /** Sensitive, and the key may not read it. */
     data object Hidden : FieldDisplay
@@ -83,18 +131,155 @@ sealed interface FieldDisplay {
     data object NotRecorded : FieldDisplay
 }
 
+/** What a [FieldDisplay.Link] opens. */
+enum class LinkKind { Phone, Email, Url }
+
+private val LINK_KINDS = mapOf("phone" to LinkKind.Phone, "email" to LinkKind.Email, "url" to LinkKind.Url)
+private val PICTURE_TYPES = setOf("image", "avatar")
+
 /**
- * What [field] shows. Its type does not matter: the instance already wrote the value as the web
- * page shows it, so a type the app does not know still shows its text (research R3).
+ * What [field] shows (research R6). Each drawing needs the data the instance adds for its type; when
+ * that data is missing (an instance without it, a type the app does not know), the field shows the
+ * text the instance writes, as before, so nothing is invented and nothing breaks.
  */
-fun fieldDisplay(field: FieldShown): FieldDisplay =
-    when {
-        field.isHidden -> FieldDisplay.Hidden
-        !field.rows.isNullOrEmpty() -> FieldDisplay.Rows(field.rows)
-        field.fileName != null -> FieldDisplay.File(field.fileName)
-        field.value != null -> FieldDisplay.Text(field.value)
-        else -> FieldDisplay.NotRecorded
+fun fieldDisplay(field: FieldShown): FieldDisplay {
+    val file = field.file
+    val record = field.record
+    val linkKind = LINK_KINDS[field.type]
+    val linkTarget = field.raw?.let { linkUri(field.type, it) }
+    return when {
+        field.isHidden -> {
+            FieldDisplay.Hidden
+        }
+
+        !field.holdsValue -> {
+            layoutDisplay(field)
+        }
+
+        !field.rows.isNullOrEmpty() -> {
+            FieldDisplay.Rows(field.rows)
+        }
+
+        file != null && field.type in PICTURE_TYPES && file.contentUrl != null -> {
+            FieldDisplay.Picture(file)
+        }
+
+        file != null -> {
+            FieldDisplay.File(file, fileExtension(file.name))
+        }
+
+        record != null && field.type == "relation" -> {
+            FieldDisplay.Relation(record, contactToOpen(record))
+        }
+
+        !field.choices.isNullOrEmpty() && field.type == "multiselect" -> {
+            FieldDisplay.Chips(field.choices)
+        }
+
+        !field.addressLines.isNullOrEmpty() && field.type == "address" -> {
+            FieldDisplay.Address(
+                field.addressLines,
+                mapUri(field.addressLines),
+            )
+        }
+
+        linkKind != null && linkTarget != null -> {
+            FieldDisplay.Link(linkKind, field.value ?: field.raw, linkTarget)
+        }
+
+        field.isTrue != null && field.type == "boolean" -> {
+            FieldDisplay.YesNo(field.isTrue)
+        }
+
+        field.value != null && field.type == "textarea" -> {
+            FieldDisplay.Paragraph(field.value)
+        }
+
+        field.value != null -> {
+            FieldDisplay.Text(field.value)
+        }
+
+        else -> {
+            FieldDisplay.NotRecorded
+        }
     }
+}
+
+private fun layoutDisplay(field: FieldShown): FieldDisplay =
+    when (field.type) {
+        "heading" -> FieldDisplay.Heading(field.label)
+        "help" -> FieldDisplay.Help(field.helpText?.takeIf { it.isNotBlank() } ?: field.label)
+        else -> FieldDisplay.Divider
+    }
+
+/**
+ * The address a phone, email or url field opens. A web address with no scheme is taken as https;
+ * any scheme but http and https is refused, so a value can never launch something else.
+ */
+fun linkUri(
+    type: String,
+    raw: String,
+): String? {
+    val value = raw.trim()
+    if (value.isEmpty()) return null
+    return when (type) {
+        "phone" -> "tel:${encode(value)}"
+        "email" -> "mailto:${encode(value, keep = "@")}"
+        "url" -> webAddress(value)
+        else -> null
+    }
+}
+
+// A scheme, unless what follows the colon is a port ("example.com:8080").
+private val SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\\d)")
+
+private fun webAddress(value: String): String? {
+    if (value.any { it.isWhitespace() }) return null
+    val scheme = SCHEME.find(value)?.value?.lowercase()
+    return when {
+        scheme == null -> "https://$value"
+        scheme == "http:" || scheme == "https:" -> value
+        else -> null
+    }
+}
+
+/** The address a maps app opens on [lines], by query (`geo:0,0?q=`). */
+fun mapUri(lines: List<String>): String = "geo:0,0?q=${encode(lines.joinToString(", "))}"
+
+/** The extension shown on a file's tile, upper case: up to four letters or digits, else none. */
+fun fileExtension(name: String): String? {
+    val dot = name.lastIndexOf('.')
+    if (dot <= 0 || dot == name.lastIndex) return null
+    val extension = name.substring(dot + 1)
+    return extension.takeIf { it.length <= 4 && it.all { char -> char.isLetterOrDigit() } }?.uppercase()
+}
+
+/** The contact page a relation opens: a contact of the vault with a page of its own, else none. */
+fun contactToOpen(record: LinkedRecord): String? = record.id.takeIf { record.kind == RecordKind.Contact && !record.isPartial }
+
+/** A row of a repeating field as a card: its first filled answer as title, the others below it. */
+data class RowCard(
+    val title: FieldShown?,
+    val others: List<FieldShown>,
+)
+
+fun rowCard(row: FieldRow): RowCard {
+    val title =
+        row.fields.firstOrNull {
+            it.holdsValue && fieldDisplay(it) !is FieldDisplay.NotRecorded &&
+                fieldDisplay(it) !is FieldDisplay.Hidden
+        }
+    return RowCard(title, row.fields.filter { it !== title })
+}
+
+/** The content addresses of the pictures [page] shows, rows included, each once. */
+fun picturesOf(page: TemplatePage): List<String> = pictureFiles(page).mapNotNull { it.contentUrl }.distinct()
+
+/** The files of the pictures [page] shows, rows included, in order. */
+fun pictureFiles(page: TemplatePage): List<FieldFile> =
+    page.sections
+        .flatMap { section -> section.fields.flatMap { it.withRows() } }
+        .mapNotNull { (fieldDisplay(it) as? FieldDisplay.Picture)?.file }
 
 /** The first phone number and email address the contact holds, for the quick actions. */
 data class Reach(
@@ -106,7 +291,7 @@ data class Reach(
 fun reachableBy(pages: ContactPages?): Reach {
     val fields = pages?.pages.orEmpty().flatMap { page -> page.sections.flatMap { section -> section.fields.flatMap { it.withRows() } } }
 
-    fun first(type: String) = fields.firstOrNull { it.type == type && !it.isHidden && it.reach != null }?.reach
+    fun first(type: String) = fields.firstOrNull { it.type == type && !it.isHidden && !it.raw.isNullOrBlank() }?.raw
     return Reach(phone = first("phone"), email = first("email"))
 }
 

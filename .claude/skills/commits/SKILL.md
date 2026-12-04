@@ -60,16 +60,7 @@ description: Conventions for commit messages, pull request titles and descriptio
 
 ## Pull requests
 
-- The title follows the Conventional Commits rules above.
-- Reference the issue it closes (`Closes #12`) when there is one. Do not mention anything otherwise.
-- The description is bullet points only: no opening or closing sentence, no paragraph.
-  Short headings (two or three words) may group bullets. One idea per bullet, as few words as
-  possible, understandable by a non-technical reader. Do not restate the title or list what the
-  diff already shows.
-- A change visible on screen says, in a bullet, which accessibility checks were done (TalkBack,
-  largest font, dark theme), following `docs/accessibility.md`.
-- Screenshots are not required. When one is added on request, it is attached with
-  `gh pr create --attach '/tmp/name.png#alt text'` and never committed.
+Titles, descriptions, accessibility notes and screenshots follow the `pull-requests` skill.
 
 ## Checklist before committing
 
