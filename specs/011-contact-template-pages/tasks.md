@@ -107,7 +107,7 @@ ships after the Monica pull request is merged.
   - add the endpoint entry "Read the content of a contact's file" (address, `file-upload` flag, sensitive scope, answers 200, 401 and 404, example request), modelled on `group-files-content-show` in `W/resources/docs/api/31-group-files.php`.
 
   Follow the `api-docs-writer` skill.
-- [ ] T013 [US0] Run Monica's `definition-of-done` skill in `W` (formatting, static analysis, the full test suite, its features list and changelog). Commit with Conventional Commits, push, and open the Monica pull request. The description must say that clients now receive layout fields with `stores_value: false`, so the iOS app is aware. Depends on T009–T012.
+- [X] T013 [US0] Run Monica's `definition-of-done` skill in `W` (formatting, static analysis, the full test suite, its features list and changelog). Commit with Conventional Commits, push, and open the Monica pull request. The description must say that clients now receive layout fields with `stores_value: false`, so the iOS app is aware. Depends on T009–T012.
 
 **Checkpoint**: Monica pull request open and green. The quickstart §1 checks pass on a local instance.
 
@@ -291,7 +291,7 @@ ships after the Monica pull request is merged.
 - [X] T038 [P] Run the `accessibility-reviewer` agent on the changed files of `A/contact/` and `R/`, and fix its findings. Check with Accessibility Scanner and TalkBack on an emulator (quickstart §3, step 7) and note how it was checked for the pull request.
 - [X] T039 [P] Update `docs/FEATURES.md` with the `feature-documentator` skill: fields drawn by type, calling and directions from a field, relations opening contacts, files and photos opening. Update `docs/architecture.md`: `opened-files/` erased with the offline copy, the `FileProvider`, and pictures in memory only.
 - [ ] T040 Run quickstart §3 by hand on an emulator against a local Monica with the T013 branch, and against an instance without it (step 8).
-- [ ] T041 Run the `definition-of-done` skill: `./gradlew spotlessApply lintDebug testDebugUnitTest koverVerifyDebug assembleDebug`, all green, coverage ≥ 80 %. Commit (Conventional Commits, `commits` skill) and open the Android pull request, linking the Monica pull request it depends on.
+- [X] T041 Run the `definition-of-done` skill: `./gradlew spotlessApply lintDebug testDebugUnitTest koverVerifyDebug assembleDebug`, all green, coverage ≥ 80 %. Commit (Conventional Commits, `commits` skill) and open the Android pull request, linking the Monica pull request it depends on.
 
 ---
 
