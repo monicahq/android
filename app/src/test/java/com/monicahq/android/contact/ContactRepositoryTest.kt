@@ -9,8 +9,12 @@ import com.monicahq.android.vault.DatePrecision
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -396,17 +400,17 @@ class ContactRepositoryTest {
                     .sections
                     .single()
                     .fields
-            assertEquals(FieldShown("f1", "Email", "email", "chandler@example.com", reach = "chandler@example.com"), fields[0])
+            assertEquals(FieldShown("f1", "Email", "email", "chandler@example.com", raw = "chandler@example.com"), fields[0])
             assertEquals(
                 listOf(
-                    FieldRow("100", listOf(FieldShown("f3", "Number", "phone", "+1 570 555 0162 (Work)", reach = "+1 570 555 0162"))),
-                    FieldRow("101", listOf(FieldShown("f3", "Number", "phone", "+1 570 555 0199", reach = "+1 570 555 0199"))),
+                    FieldRow("100", listOf(FieldShown("f3", "Number", "phone", "+1 570 555 0162 (Work)", raw = "+1 570 555 0162"))),
+                    FieldRow("101", listOf(FieldShown("f3", "Number", "phone", "+1 570 555 0199", raw = "+1 570 555 0199"))),
                 ),
                 fields[1].rows,
             )
             assertEquals("12 Bedford Street\nNew York", fields[2].value)
             assertEquals(FieldShown("f5", "Secret", "text", isHidden = true), fields[3])
-            assertEquals("cv.pdf", fields[4].fileName)
+            assertEquals("cv.pdf", fields[4].file?.name)
             // A type this app does not know keeps its word and its text, and is never reached.
             assertEquals(FieldShown("f7", "Mood", "hologram", "Sarcastic"), fields[5])
             assertTrue(pages.pages[1].sections.isEmpty())
@@ -438,6 +442,246 @@ class ContactRepositoryTest {
                     .map { it.id },
             )
         }
+
+    @Test
+    fun `an updated instance's keys draw each type`() =
+        runTest {
+            val file =
+                buildJsonObject {
+                    put("id", "d1")
+                    put("name", "lease.pdf")
+                    put("url", "https://monica.test/web/files/d1")
+                    put("mime_type", "application/pdf")
+                    put("size", 245_760)
+                    put("content", "https://monica.test/api/v1/vaults/vault-1/contacts/c1/files/d1/content")
+                }
+            signedIn(
+                chandler().copy(
+                    pages =
+                        ContactJson.pages(
+                            ContactJson.page(
+                                "p1",
+                                "General",
+                                ContactJson.section(
+                                    "s1",
+                                    "All",
+                                    ContactJson.field("f1", "Identity", type = "heading", extra = layout()),
+                                    ContactJson.field(
+                                        "f2",
+                                        "Help",
+                                        type = "help",
+                                        extra = layout(helpText = "Tap a number to call"),
+                                    ),
+                                    ContactJson.field(
+                                        "f3",
+                                        "Phone",
+                                        type = "phone",
+                                        value = "+1 212 555 0198 (Mobile)",
+                                        input = JsonPrimitive("+12125550198"),
+                                        labelWording = "Mobile",
+                                    ),
+                                    ContactJson.field("f4", "Pets", type = "boolean", value = "Yes", input = JsonPrimitive(true)),
+                                    ContactJson.field(
+                                        "f5",
+                                        "Interests",
+                                        type = "multiselect",
+                                        value = "Jokes, Foosball",
+                                        input = buildJsonArray { add(1) },
+                                        extra =
+                                            buildJsonObject {
+                                                put(
+                                                    "choices",
+                                                    buildJsonArray {
+                                                        add("Jokes")
+                                                        add("Foosball")
+                                                    },
+                                                )
+                                            },
+                                    ),
+                                    ContactJson.field(
+                                        "f6",
+                                        "Address",
+                                        type = "address",
+                                        value = "15 Yemen Road, New York",
+                                        input = buildJsonObject { put("street", "15 Yemen Road") },
+                                        labelWording = "Home",
+                                        extra =
+                                            buildJsonObject {
+                                                put(
+                                                    "address_lines",
+                                                    buildJsonArray {
+                                                        add("15 Yemen Road")
+                                                        add("New York")
+                                                    },
+                                                )
+                                            },
+                                    ),
+                                    ContactJson.field(
+                                        "f7",
+                                        "Birthday",
+                                        type = "recurring_date",
+                                        value = "April 8",
+                                        extra = buildJsonObject { put("reminder", "Every year, on the day.") },
+                                    ),
+                                    ContactJson.field(
+                                        "f8",
+                                        "Partner",
+                                        type = "relation",
+                                        value = "Monica Geller",
+                                        input = JsonPrimitive("c2"),
+                                        extra =
+                                            buildJsonObject {
+                                                put(
+                                                    "record",
+                                                    record("contact", "c2", "Monica Geller", isPartial = true),
+                                                )
+                                            },
+                                    ),
+                                    ContactJson.field(
+                                        "f9",
+                                        "Employer",
+                                        type = "relation",
+                                        value = "Ad agency",
+                                        input = JsonPrimitive("e1"),
+                                        extra =
+                                            buildJsonObject {
+                                                put(
+                                                    "record",
+                                                    record("entity", "e1", "Ad agency", entityType = "Organization"),
+                                                )
+                                            },
+                                    ),
+                                    ContactJson.field("f10", "Lease", type = "file", extra = buildJsonObject { put("file", file) }),
+                                    ContactJson.field(
+                                        "f11",
+                                        "Url",
+                                        type = "url",
+                                        value = "example.com",
+                                        input = JsonPrimitive("example.com"),
+                                    ),
+                                    ContactJson.field(
+                                        "f12",
+                                        "Note",
+                                        type = "text",
+                                        value = "Hi",
+                                        input =
+                                            JsonPrimitive(
+                                                "Hi",
+                                            ),
+                                        extra =
+                                            buildJsonObject {
+                                                put("help_text", "")
+                                            },
+                                    ),
+                                    ContactJson.field(
+                                        "f13",
+                                        "Secret",
+                                        isHidden = true,
+                                        extra =
+                                            buildJsonObject {
+                                                put("reminder", "Leaks")
+                                                put("choices", buildJsonArray { add("x") })
+                                            },
+                                    ),
+                                ),
+                            ),
+                        ),
+                ),
+            )
+
+            val fields = (load(ContactPart.Pages) as ContactPages).pages[0].sections[0].fields
+
+            assertEquals(FieldShown("f1", "Identity", "heading", holdsValue = false), fields[0])
+            assertEquals(FieldShown("f2", "Help", "help", holdsValue = false, helpText = "Tap a number to call"), fields[1])
+            assertEquals("Mobile" to "+12125550198", fields[2].tag to fields[2].raw)
+            assertEquals(true, fields[3].isTrue)
+            assertNull(fields[3].raw)
+            assertEquals(listOf("Jokes", "Foosball"), fields[4].choices)
+            assertEquals(listOf("15 Yemen Road", "New York") to "Home", fields[5].addressLines to fields[5].tag)
+            assertNull("An address has no raw value", fields[5].raw)
+            assertEquals("Every year, on the day.", fields[6].reminder)
+            assertEquals(LinkedRecord(RecordKind.Contact, "c2", "Monica Geller", "MG", "#c0392b", isPartial = true), fields[7].record)
+            assertEquals(LinkedRecord(RecordKind.Entity, "e1", "Ad agency", entityType = "Organization"), fields[8].record)
+            assertEquals(
+                FieldFile(
+                    "d1",
+                    "lease.pdf",
+                    "application/pdf",
+                    245_760,
+                    "https://monica.test/api/v1/vaults/vault-1/contacts/c1/files/d1/content",
+                ),
+                fields[9].file,
+            )
+            assertEquals("example.com", fields[10].raw)
+            assertNull("Only phone, email and url keep a raw value", fields[11].raw)
+            assertEquals(FieldShown("f13", "Secret", "text", isHidden = true), fields[12])
+        }
+
+    @Test
+    fun `a record or file missing its name is left out, an unknown record kept as unknown`() =
+        runTest {
+            signedIn(
+                chandler().copy(
+                    pages =
+                        ContactJson.pages(
+                            ContactJson.page(
+                                "p1",
+                                "General",
+                                ContactJson.section(
+                                    "s1",
+                                    "All",
+                                    ContactJson.field(
+                                        "f1",
+                                        "A",
+                                        type = "relation",
+                                        extra = buildJsonObject { put("record", buildJsonObject { put("id", "x") }) },
+                                    ),
+                                    ContactJson.field(
+                                        "f2",
+                                        "B",
+                                        type = "relation",
+                                        extra = buildJsonObject { put("record", record("robot", "r1", "R2")) },
+                                    ),
+                                    ContactJson.field(
+                                        "f3",
+                                        "C",
+                                        type = "file",
+                                        extra = buildJsonObject { put("file", buildJsonObject { put("id", "d") }) },
+                                    ),
+                                ),
+                            ),
+                        ),
+                ),
+            )
+
+            val fields = (load(ContactPart.Pages) as ContactPages).pages[0].sections[0].fields
+
+            assertNull(fields[0].record)
+            assertEquals(RecordKind.Unknown, fields[1].record?.kind)
+            assertNull(fields[2].file)
+        }
+
+    private fun layout(helpText: String? = null) =
+        buildJsonObject {
+            put("stores_value", false)
+            put("help_text", helpText)
+        }
+
+    private fun record(
+        type: String,
+        id: String,
+        name: String,
+        isPartial: Boolean = false,
+        entityType: String? = null,
+    ) = buildJsonObject {
+        put("type", type)
+        put("id", id)
+        put("name", name)
+        put("initials", if (type == "contact") "MG" else null)
+        put("avatar_colour", if (type == "contact") "#c0392b" else null)
+        put("is_partial", if (type == "contact") isPartial else null)
+        put("entity_type", entityType)
+    }
 
     @Test
     fun `nothing is kept for a session that ended`() =

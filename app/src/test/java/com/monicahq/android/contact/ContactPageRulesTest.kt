@@ -12,11 +12,13 @@ class ContactPageRulesTest {
         id: String,
         type: String = "text",
         value: String? = null,
-        reach: String? = null,
+        raw: String? = null,
         hidden: Boolean = false,
-        file: String? = null,
+        file: FieldFile? = null,
         rows: List<FieldRow>? = null,
-    ) = FieldShown(id, "Label $id", type, value, reach, hidden, file, rows)
+    ) = FieldShown(id, "Label $id", type, value, isHidden = hidden, rows = rows, raw = raw, file = file)
+
+    private val cv = FieldFile("d1", "cv.pdf", "application/pdf", 2_048, "https://monica.test/content/d1")
 
     private fun page(
         id: String,
@@ -27,7 +29,7 @@ class ContactPageRulesTest {
 
     @Test
     fun tabsAreOverviewThenTheTemplatesPagesThenRelationships() {
-        val general = page("general", field("a", value = "x"), field("b"), field("c", file = "cv.pdf"))
+        val general = page("general", field("a", value = "x"), field("b"), field("c", file = cv))
         val work = page("work", field("d"))
 
         val tabs = tabs(ContactPages(listOf(general, work)), relationshipsTotal = 14)
@@ -77,11 +79,150 @@ class ContactPageRulesTest {
     fun aFieldShowsItsFileItsRowsHiddenOrNotRecorded() {
         val rows = listOf(FieldRow("r1", listOf(field("n", value = "+1 555"))))
 
-        assertEquals(FieldDisplay.File("cv.pdf"), fieldDisplay(field("a", type = "file", file = "cv.pdf")))
+        assertEquals(FieldDisplay.File(cv, "PDF"), fieldDisplay(field("a", type = "file", file = cv)))
         assertEquals(FieldDisplay.Rows(rows), fieldDisplay(field("b", type = "repeater", rows = rows)))
         assertEquals(FieldDisplay.Hidden, fieldDisplay(field("c", hidden = true)))
         assertEquals(FieldDisplay.NotRecorded, fieldDisplay(field("d")))
         assertEquals(FieldDisplay.NotRecorded, fieldDisplay(field("e", type = "repeater", rows = emptyList())))
+    }
+
+    // Fields drawn by type (specs/011-contact-template-pages)
+
+    private val photo = FieldFile("d2", "montauk.jpg", "image/jpeg", 1_024, "https://monica.test/content/d2")
+
+    @Test
+    fun layoutFieldsDrawAsHeadingHelpOrDivider() {
+        assertEquals(FieldDisplay.Heading("Identity"), fieldDisplay(FieldShown("h", "Identity", "heading", holdsValue = false)))
+        assertEquals(
+            FieldDisplay.Help("Call after 6"),
+            fieldDisplay(FieldShown("h", "Help", "help", holdsValue = false, helpText = "Call after 6")),
+        )
+        assertEquals(FieldDisplay.Help("Help"), fieldDisplay(FieldShown("h", "Help", "help", holdsValue = false, helpText = " ")))
+        assertEquals(FieldDisplay.Divider, fieldDisplay(FieldShown("d", "Divider", "divider", holdsValue = false)))
+    }
+
+    @Test
+    fun aHiddenFieldStaysHiddenWhateverItHolds() {
+        assertEquals(FieldDisplay.Hidden, fieldDisplay(field("a", type = "file", hidden = true, file = cv)))
+        assertEquals(FieldDisplay.Hidden, fieldDisplay(FieldShown("b", "B", "heading", isHidden = true, holdsValue = false)))
+    }
+
+    @Test
+    fun linksOpenTheirNumberAddressOrPage() {
+        assertEquals(
+            FieldDisplay.Link(LinkKind.Phone, "+1 212 555 0198", "tel:%2B1%20212%20555%200198"),
+            fieldDisplay(field("a", type = "phone", value = "+1 212 555 0198", raw = "+1 212 555 0198")),
+        )
+        assertEquals(
+            FieldDisplay.Link(LinkKind.Email, "c@example.com", "mailto:c@example.com"),
+            fieldDisplay(field("b", type = "email", raw = "c@example.com")),
+        )
+        assertEquals(
+            FieldDisplay.Link(LinkKind.Url, "example.com", "https://example.com"),
+            fieldDisplay(field("c", type = "url", value = "example.com", raw = "example.com")),
+        )
+        // A value that cannot be opened safely is shown as text.
+        assertEquals(
+            FieldDisplay.Text("javascript:alert(1)"),
+            fieldDisplay(field("d", type = "url", value = "javascript:alert(1)", raw = "javascript:alert(1)")),
+        )
+    }
+
+    @Test
+    fun onlyHttpAndHttpsLinksAreOpened() {
+        assertEquals("https://example.com/a?b=c", linkUri("url", " https://example.com/a?b=c "))
+        assertEquals("HTTP://example.com", linkUri("url", "HTTP://example.com"))
+        assertEquals("https://example.com:8080/x", linkUri("url", "example.com:8080/x"))
+        assertNull(linkUri("url", "intent://scan#Intent;end"))
+        assertNull(linkUri("url", "file:///sdcard/a"))
+        assertNull(linkUri("url", "example .com"))
+        assertNull(linkUri("url", "  "))
+        assertNull(linkUri("text", "example.com"))
+        assertEquals("mailto:a%2Bb@example.com", linkUri("email", "a+b@example.com"))
+    }
+
+    @Test
+    fun choicesAddressYesNoAndParagraphNeedTheirOwnData() {
+        assertEquals(
+            FieldDisplay.Chips(listOf("Jokes", "Sarcasm, mostly")),
+            fieldDisplay(FieldShown("a", "A", "multiselect", "Jokes, Sarcasm, mostly", choices = listOf("Jokes", "Sarcasm, mostly"))),
+        )
+        assertEquals(
+            FieldDisplay.Address(listOf("15 Yemen Road", "New York"), "geo:0,0?q=15%20Yemen%20Road%2C%20New%20York"),
+            fieldDisplay(FieldShown("b", "B", "address", "15 Yemen Road, New York", addressLines = listOf("15 Yemen Road", "New York"))),
+        )
+        assertEquals(FieldDisplay.YesNo(true), fieldDisplay(FieldShown("c", "C", "boolean", "Yes", isTrue = true)))
+        assertEquals(FieldDisplay.YesNo(false), fieldDisplay(FieldShown("c", "C", "boolean", "No", isTrue = false)))
+        assertEquals(FieldDisplay.Paragraph("a\nb"), fieldDisplay(field("d", type = "textarea", value = "a\nb")))
+        // An unanswered boolean and an old instance's answer.
+        assertEquals(FieldDisplay.NotRecorded, fieldDisplay(field("e", type = "boolean")))
+        assertEquals(FieldDisplay.Text("Yes"), fieldDisplay(field("f", type = "boolean", value = "Yes")))
+        assertEquals(FieldDisplay.Text("Jokes"), fieldDisplay(field("g", type = "multiselect", value = "Jokes")))
+    }
+
+    @Test
+    fun relationsOpenOnlyAContactWithAPageOfTheirOwn() {
+        val monica = LinkedRecord(RecordKind.Contact, "c2", "Monica Geller")
+        val erica = monica.copy(id = "c3", isPartial = true)
+        val agency = LinkedRecord(RecordKind.Entity, "e1", "Ad agency", entityType = "Organization")
+
+        assertEquals(FieldDisplay.Relation(monica, "c2"), fieldDisplay(FieldShown("a", "A", "relation", "Monica Geller", record = monica)))
+        assertEquals(FieldDisplay.Relation(erica, null), fieldDisplay(FieldShown("b", "B", "relation", record = erica)))
+        assertEquals(FieldDisplay.Relation(agency, null), fieldDisplay(FieldShown("c", "C", "relation", record = agency)))
+        assertEquals(FieldDisplay.Text("Monica Geller"), fieldDisplay(field("d", type = "relation", value = "Monica Geller")))
+    }
+
+    @Test
+    fun picturesNeedAContentAddressElseTheyShowAsAFile() {
+        assertEquals(FieldDisplay.Picture(photo), fieldDisplay(field("a", type = "image", file = photo)))
+        assertEquals(FieldDisplay.Picture(photo), fieldDisplay(field("b", type = "avatar", file = photo)))
+        val old = photo.copy(contentUrl = null)
+        assertEquals(FieldDisplay.File(old, "JPG"), fieldDisplay(field("c", type = "image", file = old)))
+    }
+
+    @Test
+    fun aFilesExtensionIsShortAndUpperCase() {
+        assertEquals("PDF", fileExtension("lease.pdf"))
+        assertEquals("JPEG", fileExtension("a.b.jpeg"))
+        assertNull(fileExtension("archive.backup"))
+        assertNull(fileExtension(".env"))
+        assertNull(fileExtension("README"))
+        assertNull(fileExtension("trailing."))
+        assertNull(fileExtension("bad.p-f"))
+    }
+
+    @Test
+    fun aRowCardIsTitledByItsFirstFilledAnswer() {
+        val vaccine = field("v", value = "Flu")
+        val date = field("d", type = "date", value = "12/10/2026")
+        val heading = FieldShown("h", "Shot", "heading", holdsValue = false)
+        val empty = field("e")
+
+        assertEquals(RowCard(vaccine, listOf(heading, empty, date)), rowCard(FieldRow("r", listOf(heading, empty, vaccine, date))))
+        assertEquals(RowCard(null, listOf(empty)), rowCard(FieldRow("r", listOf(empty))))
+    }
+
+    @Test
+    fun thePicturesOfAPageAreFoundInRowsTooEachOnce() {
+        val inRow = field("rows", type = "repeater", rows = listOf(FieldRow("r", listOf(field("i", type = "image", file = photo)))))
+        val page = page("p", field("a", type = "image", file = photo), field("b", type = "file", file = cv), inRow)
+
+        assertEquals(listOf(photo, photo), pictureFiles(page))
+        assertEquals(listOf("https://monica.test/content/d2"), picturesOf(page))
+    }
+
+    @Test
+    fun layoutFieldsAreNotCountedAsFilled() {
+        val page =
+            page(
+                "p",
+                FieldShown("h", "Identity", "heading", holdsValue = false),
+                FieldShown("d", "Divider", "divider", holdsValue = false),
+                field("a", value = "x"),
+                field("b", type = "file", file = cv),
+            )
+
+        assertEquals(2, filledCount(page))
     }
 
     @Test
@@ -98,20 +239,20 @@ class ContactPageRulesTest {
 
     @Test
     fun theFirstVisiblePhoneAndEmailAreFoundDepthFirstRowsIncluded() {
-        val hiddenPhone = field("p0", type = "phone", reach = "+1 000", hidden = true)
+        val hiddenPhone = field("p0", type = "phone", raw = "+1 000", hidden = true)
         val phones =
             field(
                 "phones",
                 type = "repeater",
                 rows =
                     listOf(
-                        FieldRow("r1", listOf(field("p1", type = "phone", value = "+1 570 555 0162 (Work)", reach = "+1 570 555 0162"))),
+                        FieldRow("r1", listOf(field("p1", type = "phone", value = "+1 570 555 0162 (Work)", raw = "+1 570 555 0162"))),
                     ),
             )
-        val email = field("e1", type = "email", value = "chandler@example.com", reach = "chandler@example.com")
+        val email = field("e1", type = "email", value = "chandler@example.com", raw = "chandler@example.com")
         val pages =
             ContactPages(
-                listOf(page("general", hiddenPhone, phones), page("connect", email, field("p2", type = "phone", reach = "+1 999"))),
+                listOf(page("general", hiddenPhone, phones), page("connect", email, field("p2", type = "phone", raw = "+1 999"))),
             )
 
         assertEquals(Reach(phone = "+1 570 555 0162", email = "chandler@example.com"), reachableBy(pages))

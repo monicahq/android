@@ -127,6 +127,20 @@ class AvatarRepositoryTest {
         }
 
     @Test
+    fun `a smaller memory, as the pictures of fields use, keeps fewer`() =
+        runTest {
+            val pictures = AvatarRepository(graph.sessionManager, clock = { graph.now }, maxEntries = 2)
+            val urls = signedInWithPhotos(3)
+            urls.forEach { pictures.avatar(it) }
+            monica.requests.clear()
+
+            pictures.avatar(urls[2])
+            pictures.avatar(urls[0])
+
+            assertEquals(1, photoRequests())
+        }
+
+    @Test
     fun `two photos with the same bytes are equal`() {
         assertEquals(Avatar(byteArrayOf(1, 2)), Avatar(byteArrayOf(1, 2)))
         assertEquals(Avatar(byteArrayOf(1, 2)).hashCode(), Avatar(byteArrayOf(1, 2)).hashCode())

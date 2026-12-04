@@ -153,6 +153,20 @@ class OfflineDatabaseTest {
         }
 
     @Test
+    fun erasingAlsoRemovesTheFilesOpenedFromAContact() =
+        runBlocking {
+            val opened = File(context.cacheDir, "opened-files-test-${UUID.randomUUID()}")
+            val lease = File(File(opened, "d1"), "lease.pdf").apply { parentFile?.mkdirs() }
+            lease.writeText("Beets sold: 1,042")
+            val withFiles = RoomOfflineCopy(context, directory, cipher, Dispatchers.IO, clock = { time }, erasedWith = listOf(opened))
+            withFiles.openOrErase(jane, now)
+
+            withFiles.erase()
+
+            assertFalse(opened.exists())
+        }
+
+    @Test
     fun aCopyWhoseKeyWasLostIsErasedAndReopenedEmpty() =
         runBlocking {
             copy.openOrErase(jane, now)

@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -156,8 +157,34 @@ fun ContactRoute(
                 onReminderFilter = viewModel::selectReminderFilter,
                 onAddReminder = { (uiState.header as? HeaderState.Loaded)?.let { addReminder.open(it.header.name) } },
                 addReminderFocus = addFocus,
+                onOpenUri = { kind, uri ->
+                    val intent = Intent(if (kind == LinkKind.Phone) Intent.ACTION_DIAL else Intent.ACTION_VIEW, uri.toUri())
+                    try {
+                        context.startActivity(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        viewModel.noAppForField()
+                    }
+                },
+                onOpenFile = viewModel::openFile,
+                onOpenPicture = viewModel::openPicture,
+                onClosePicture = viewModel::closePicture,
             ),
     )
+    // A downloaded file goes to the phone's own app for it, read only, through the FileProvider.
+    LaunchedEffect(uiState.fileToOpen) {
+        val saved = uiState.fileToOpen ?: return@LaunchedEffect
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", saved.path)
+        val intent =
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, saved.mimeType ?: context.contentResolver.getType(uri))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            viewModel.noAppForField()
+        }
+        viewModel.fileHandled()
+    }
     if (adding.open) {
         AddReminderSheet(
             state = adding,
@@ -191,6 +218,13 @@ data class ContactActions(
     val onAddReminder: () -> Unit = {},
     /** Where focus goes back once the sheet closes: the Reminders card's Add button. */
     val addReminderFocus: FocusRequester? = null,
+    /** Opens a field's link or address in the phone's app for it; [LinkKind.Phone] dials, nothing is called. */
+    val onOpenUri: (LinkKind?, String) -> Unit = { _, _ -> },
+    /** Downloads a field's file and hands it to an app. */
+    val onOpenFile: (FieldFile) -> Unit = {},
+    /** Shows a field's picture full screen, by its content address. */
+    val onOpenPicture: (String) -> Unit = {},
+    val onClosePicture: () -> Unit = {},
 )
 
 /**
@@ -211,6 +245,9 @@ fun ContactScreen(
         when (uiState.message) {
             is ContactMessage.NoAppFor -> stringResource(R.string.contact_no_app)
             ContactMessage.ReminderAdded -> stringResource(R.string.reminder_add_added)
+            ContactMessage.NoAppForField -> stringResource(R.string.contact_no_app)
+            ContactMessage.FileUnavailable -> stringResource(R.string.contact_field_file_failed)
+            ContactMessage.NotAvailableOffline -> stringResource(R.string.contact_field_not_offline)
             null -> null
         }
     LaunchedEffect(uiState.message) {
@@ -218,6 +255,18 @@ fun ContactScreen(
             snackbarHostState.showSnackbar(text, withDismissAction = true, duration = SnackbarDuration.Long)
             actions.onMessageShown()
         }
+    }
+    // Focus goes back to the thumbnail a picture was opened from once the viewer closes.
+    val pictureFocus = remember { mutableMapOf<String, FocusRequester>() }
+    var shownPicture by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(uiState.openedPicture) {
+        val closed = shownPicture
+        if (closed != null && uiState.openedPicture == null) {
+            withFrameNanos {}
+            // The thumbnail is gone when its page went away meanwhile: nothing to focus.
+            runCatching { pictureFocus[closed]?.requestFocus() }
+        }
+        shownPicture = uiState.openedPicture
     }
     val header = (uiState.header as? HeaderState.Loaded)?.header
     val name = header?.name ?: stringResource(R.string.contact_loading)
@@ -246,9 +295,12 @@ fun ContactScreen(
             }
 
             is HeaderState.Loaded -> {
-                ContactContent(uiState, state.header, actions, now(), content)
+                ContactContent(uiState, state.header, actions, now(), content) { url -> pictureFocus.getOrPut(url) { FocusRequester() } }
             }
         }
+    }
+    uiState.openedPictureFile?.let { file ->
+        PictureViewer(file, uiState.pictures[file.contentUrl], actions.onClosePicture)
     }
 }
 
@@ -301,6 +353,7 @@ private fun ContactContent(
     actions: ContactActions,
     now: Long,
     modifier: Modifier = Modifier,
+    pictureFocus: (String) -> FocusRequester? = { null },
 ) {
     val tabs = uiState.tabs
     val selected = uiState.selectedTab
@@ -317,9 +370,21 @@ private fun ContactContent(
         item(key = "tab:${selected.key}") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 when (selected) {
-                    ContactTab.Overview -> Overview(uiState, header.name, actions, now)
-                    is ContactTab.Page -> TemplatePageView(selected.page, header.name)
-                    is ContactTab.Relationships -> RelationshipsTab(uiState.part(ContactPart.Relationships), actions)
+                    ContactTab.Overview -> {
+                        Overview(uiState, header.name, actions, now)
+                    }
+
+                    is ContactTab.Page -> {
+                        TemplatePageView(
+                            selected.page,
+                            header.name,
+                            FieldContext(uiState.pictures, uiState.openingFile, actions, pictureFocus),
+                        )
+                    }
+
+                    is ContactTab.Relationships -> {
+                        RelationshipsTab(uiState.part(ContactPart.Relationships), actions)
+                    }
                 }
                 // The pages part failing shows only on the tabs that need it.
                 if (selected !is ContactTab.Relationships) {
@@ -945,6 +1010,37 @@ private fun ContactScreenPartsPreview() =
 @Composable
 private fun ContactScreenPagePreview() =
     Preview(ContactUiState(header = HeaderState.Loaded(previewHeader), parts = previewParts, savedTab = "p1"))
+
+@Preview(name = "Every field type, light", showBackground = true, heightDp = 2400)
+@Preview(name = "Every field type, dark", showBackground = true, heightDp = 2400, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Every field type, French", locale = "fr", showBackground = true, heightDp = 2400)
+@Preview(name = "Every field type, largest font", showBackground = true, heightDp = 3600, fontScale = 2f)
+@Composable
+private fun ContactScreenFieldsPreview() =
+    Preview(ContactUiState(header = HeaderState.Loaded(previewHeader), parts = previewParts, savedTab = "p2", openingFile = "d1"))
+
+@Preview(name = "Every field type, offline", showBackground = true, heightDp = 2400)
+@Composable
+private fun ContactScreenFieldsOfflinePreview() =
+    Preview(
+        ContactUiState(
+            header = HeaderState.Loaded(previewHeader, staleSince = CONTACT_PREVIEW_NOW - 3_600_000),
+            parts = previewParts.mapValues { (_, it) -> (it as PartState.Loaded).copy(staleSince = CONTACT_PREVIEW_NOW - 7_200_000) },
+            savedTab = "p2",
+        ),
+    )
+
+@Preview(name = "A picture full screen", showBackground = true)
+@Composable
+private fun ContactScreenPicturePreview() =
+    Preview(
+        ContactUiState(
+            header = HeaderState.Loaded(previewHeader),
+            parts = previewParts,
+            savedTab = "p2",
+            openedPicture = "https://example.com/p",
+        ),
+    )
 
 @Preview(name = "Relationships", showBackground = true, heightDp = 1200)
 @Composable

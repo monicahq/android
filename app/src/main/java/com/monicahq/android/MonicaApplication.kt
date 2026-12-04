@@ -11,6 +11,7 @@ import com.monicahq.android.auth.SessionManager
 import com.monicahq.android.auth.SignInManager
 import com.monicahq.android.auth.TokenEndpointClient
 import com.monicahq.android.contact.AvatarRepository
+import com.monicahq.android.contact.ContactFiles
 import com.monicahq.android.contact.ContactRepository
 import com.monicahq.android.contact.PeopleRepository
 import com.monicahq.android.instance.InstanceChecker
@@ -57,13 +58,21 @@ class MonicaApplication : Application() {
             directory = File(noBackupFilesDir, "offline"),
             cipher = KeystoreTokenCipher(KeystoreTokenCipher.OFFLINE_ALIAS),
             dispatcher = Dispatchers.IO,
+            erasedWith = listOf(openedFilesDirectory),
         )
     }
+
+    /** Files opened from a contact, handed to another app, and erased with the offline copy. */
+    private val openedFilesDirectory by lazy { File(cacheDir, ContactFiles.FOLDER) }
 
     val sessionManager: SessionManager by lazy { SessionManager(authStore, tokenClient, httpClient, offlineCopy) }
 
     val vaultRepository: VaultRepository by lazy { VaultRepository(sessionManager, offlineCopy) }
     val avatarRepository: AvatarRepository by lazy { AvatarRepository(sessionManager) }
+
+    /** Pictures of image and avatar fields: memory only, fewer than faces since they are larger. */
+    val pictureRepository: AvatarRepository by lazy { AvatarRepository(sessionManager, maxEntries = PICTURES_KEPT) }
+    val contactFiles: ContactFiles by lazy { ContactFiles(sessionManager, openedFilesDirectory, Dispatchers.IO) }
     val dashboardRepository: VaultDashboardRepository by lazy { VaultDashboardRepository(sessionManager, offlineCopy) }
     val peopleRepository: PeopleRepository by lazy { PeopleRepository(sessionManager, offlineCopy) }
     val searchRepository: SearchRepository by lazy { SearchRepository(sessionManager, offlineCopy) }
@@ -81,3 +90,6 @@ class MonicaApplication : Application() {
     /** The name the person gave the phone, so the web settings can tell their phones apart. */
     private fun deviceName(): String = Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
 }
+
+/** How many field pictures are kept in memory (specs/011-contact-template-pages, research R7). */
+private const val PICTURES_KEPT = 30

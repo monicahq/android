@@ -85,7 +85,9 @@ data class PageSection(
 
 /**
  * One field with what the contact holds in it. Its [type] is the instance's own word, kept as is so
- * a type the app does not know still shows its label and text.
+ * a type the app does not know still shows its label and text. Everything after [rows] is what the
+ * instance adds so the field can be drawn by type (specs/011-contact-template-pages/data-model.md);
+ * each is null when the instance does not send it, and always when the field is [isHidden].
  */
 @Serializable
 data class FieldShown(
@@ -94,14 +96,59 @@ data class FieldShown(
     val type: String,
     /** The text the instance writes, shown as is; null when empty or hidden. */
     val value: String? = null,
-    /** The raw number or address of a phone or email field (`input.value`), for the quick actions. */
-    val reach: String? = null,
     /** Sensitive, and the key may not read it. */
     val isHidden: Boolean = false,
-    /** The name of the file a file, image or avatar field holds. */
-    val fileName: String? = null,
     /** The rows of a repeating field; null for any other field. */
     val rows: List<FieldRow>? = null,
+    /** False for a divider, a heading or a help text, which hold no value. */
+    val holdsValue: Boolean = true,
+    /** The help written for the field; the words of a help text. */
+    val helpText: String? = null,
+    /** The label a phone, email or address carries ("Mobile", "Home"). */
+    val tag: String? = null,
+    /** The raw number, address or url of a phone, email or url field, for links and quick actions. */
+    val raw: String? = null,
+    /** The answer of a boolean field; null when unanswered. */
+    val isTrue: Boolean? = null,
+    /** The labels picked in a multiple choice, in the list's order. */
+    val choices: List<String>? = null,
+    /** The lines of an address, as the web draws them. */
+    val addressLines: List<String>? = null,
+    /** What the reminder following a date does, in the instance's words. */
+    val reminder: String? = null,
+    /** Who or what a relation points to. */
+    val record: LinkedRecord? = null,
+    /** The file a file, image or avatar field holds. */
+    val file: FieldFile? = null,
+)
+
+/** What a relation field points to: a contact of the vault, or another kind of record. */
+@Serializable
+data class LinkedRecord(
+    val kind: RecordKind,
+    val id: String,
+    val name: String,
+    val initials: String? = null,
+    /** The instance's `avatar_colour`, drawn through [com.monicahq.android.vault.faceColour]. */
+    val avatarColour: String? = null,
+    /** A contact known only through the relation, with no page of their own. */
+    val isPartial: Boolean = false,
+    /** The name of the record's kind ("Organization"); null for a contact. */
+    val entityType: String? = null,
+)
+
+@Serializable
+enum class RecordKind { Contact, Entity, Unknown }
+
+/** A file held by a field. [contentUrl] answers only to the session's token. */
+@Serializable
+data class FieldFile(
+    val id: String,
+    val name: String,
+    val mimeType: String? = null,
+    /** Bytes. */
+    val size: Long? = null,
+    val contentUrl: String? = null,
 )
 
 /** One repetition of a repeating field. */

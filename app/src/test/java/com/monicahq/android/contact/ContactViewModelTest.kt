@@ -17,12 +17,18 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import mockwebserver3.MockResponse
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 
 class ContactViewModelTest {
     @get:Rule
@@ -33,6 +39,11 @@ class ContactViewModelTest {
 
     /** Holds the view models, cleared after each test so none keeps working once its test ended. */
     private val store = ViewModelStore()
+
+    @get:Rule
+    val temporary = TemporaryFolder()
+
+    private val pictures = AvatarRepository(graph.sessionManager, clock = { graph.now }, maxEntries = 30)
 
     @After
     fun tearDown() {
@@ -45,10 +56,21 @@ class ContactViewModelTest {
     private fun viewModel(
         contactId: String = "c1",
         saved: SavedStateHandle = SavedStateHandle(),
+        files: ContactFiles? = null,
     ): ContactViewModel {
         val factory =
             viewModelFactory {
-                initializer { ContactViewModel("vault-1", contactId, graph.contactRepository, graph.avatarRepository, saved) }
+                initializer {
+                    ContactViewModel(
+                        "vault-1",
+                        contactId,
+                        graph.contactRepository,
+                        graph.avatarRepository,
+                        saved,
+                        pictureRepository = pictures,
+                        files = files,
+                    )
+                }
             }
         return ViewModelProvider.create(store, factory)["${created++}", ContactViewModel::class]
     }
@@ -425,5 +447,205 @@ class ContactViewModelTest {
 
             val state = viewModel.awaitState { (it.part(ContactPart.Reminders) as? PartState.Loaded)?.staleSince != null }
             assertEquals(2, state.reminders?.dates?.size)
+        }
+
+    // specs/011-contact-template-pages: pictures and files of the fields
+
+    private val photoPath = "/api/v1/vaults/vault-1/contacts/c1/files/d2/content"
+    private val leasePath = "/api/v1/vaults/vault-1/contacts/c1/files/d1/content"
+
+    private fun content(
+        id: String,
+        name: String,
+        type: String,
+    ) = buildJsonObject {
+        put(
+            "file",
+            buildJsonObject {
+                put("id", id)
+                put("name", name)
+                put("mime_type", type)
+                put("size", 3)
+                put("content", "${monica.url}/api/v1/vaults/vault-1/contacts/c1/files/$id/content")
+            },
+        )
+    }
+
+    private suspend fun signedInWithFiles() {
+        signedIn(
+            fixture().copy(
+                pages =
+                    ContactJson.pages(
+                        ContactJson.page(
+                            "p1",
+                            "Documents",
+                            ContactJson.section(
+                                "s1",
+                                "Documents",
+                                ContactJson.field("f1", "Lease", type = "file", extra = content("d1", "lease.pdf", "application/pdf")),
+                                ContactJson.field("f2", "Photo", type = "image", extra = content("d2", "montauk.jpg", "image/jpeg")),
+                            ),
+                        ),
+                    ),
+            ),
+        )
+        monica.overrides[photoPath] =
+            {
+                MockResponse
+                    .Builder()
+                    .addHeader("Content-Type", "image/jpeg")
+                    .body(Buffer().write(byteArrayOf(9)))
+                    .build()
+            }
+        monica.overrides[leasePath] =
+            {
+                MockResponse
+                    .Builder()
+                    .addHeader("Content-Type", "application/pdf")
+                    .body(Buffer().write(byteArrayOf(1, 2, 3)))
+                    .build()
+            }
+    }
+
+    private val lease get() = FieldFile("d1", "lease.pdf", "application/pdf", 3, "${monica.url}$leasePath")
+
+    @Test
+    fun `the pictures of a page are fetched once it is on screen, not before`() =
+        runTest {
+            signedInWithFiles()
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+            assertTrue(monica.requestsTo(photoPath).isEmpty())
+
+            viewModel.selectTab("p1")
+
+            val state = viewModel.awaitState { it.pictures.isNotEmpty() }
+            assertEquals(mapOf("${monica.url}$photoPath" to Avatar(byteArrayOf(9))), state.pictures)
+            assertTrue(monica.requestsTo(leasePath).isEmpty())
+        }
+
+    @Test
+    fun `a page restored on screen fetches its pictures when its fields arrive`() =
+        runTest {
+            signedInWithFiles()
+
+            val state = viewModel(saved = SavedStateHandle(mapOf("tab" to "p1"))).awaitState { it.pictures.isNotEmpty() }
+
+            assertEquals(1, state.pictures.size)
+        }
+
+    @Test
+    fun `a picture opens full screen, closes, and stays open across a restart`() =
+        runTest {
+            signedInWithFiles()
+            val saved = SavedStateHandle()
+            val viewModel = viewModel(saved = saved)
+            viewModel.awaitSettled()
+            val url = "${monica.url}$photoPath"
+
+            viewModel.openPicture(url)
+
+            assertEquals(
+                "montauk.jpg",
+                viewModel.uiState.value.openedPictureFile
+                    ?.name,
+            )
+            assertEquals("montauk.jpg", viewModel(saved = saved).awaitSettled().openedPictureFile?.name)
+
+            viewModel.closePicture()
+
+            assertNull(viewModel.uiState.value.openedPictureFile)
+            assertNull(viewModel(saved = saved).awaitSettled().openedPicture)
+        }
+
+    @Test
+    fun `a picture the pages no longer hold is not shown`() =
+        runTest {
+            signedInWithFiles()
+
+            val state = viewModel(saved = SavedStateHandle(mapOf("picture" to "https://gone.test/x"))).awaitSettled()
+
+            assertNull(state.openedPictureFile)
+        }
+
+    private fun files() =
+        ContactFiles(graph.sessionManager, File(temporary.root, ContactFiles.FOLDER), Dispatchers.Unconfined, clock = {
+            graph.now
+        })
+
+    @Test
+    fun `a tapped file is downloaded, then handed over once`() =
+        runTest {
+            signedInWithFiles()
+            val viewModel = viewModel(files = files())
+            viewModel.awaitSettled()
+
+            viewModel.openFile(lease)
+
+            val state = viewModel.awaitState { it.fileToOpen != null }
+            assertNull(state.openingFile)
+            assertEquals("lease.pdf", state.fileToOpen?.path?.name)
+            assertEquals("application/pdf", state.fileToOpen?.mimeType)
+
+            viewModel.fileHandled()
+            assertNull(viewModel.uiState.value.fileToOpen)
+        }
+
+    @Test
+    fun `a second file waits for the first`() =
+        runTest {
+            signedInWithFiles()
+            monica.overrides[leasePath] = { FakeMonica.delayed(FakeMonica.json("{}"), 300) }
+            val viewModel = viewModel(files = files())
+            viewModel.awaitSettled()
+
+            viewModel.openFile(lease)
+            viewModel.openFile(lease.copy(id = "other"))
+
+            assertEquals("d1", viewModel.uiState.value.openingFile)
+            viewModel.awaitState { it.openingFile == null }
+            assertEquals(1, monica.requestsTo(leasePath).size)
+        }
+
+    @Test
+    fun `offline, a file says it is not available`() =
+        runTest {
+            signedInWithFiles()
+            val viewModel = viewModel(files = files())
+            viewModel.awaitSettled()
+            monica.close()
+
+            viewModel.openFile(lease)
+
+            val state = viewModel.awaitState { it.message != null }
+            assertEquals(ContactMessage.NotAvailableOffline, state.message)
+            assertNull(state.openingFile)
+            assertNull(state.fileToOpen)
+        }
+
+    @Test
+    fun `a file the instance refuses cannot be opened`() =
+        runTest {
+            signedInWithFiles()
+            monica.overrides[leasePath] = { FakeMonica.json("{}", code = 404) }
+            val viewModel = viewModel(files = files())
+            viewModel.awaitSettled()
+
+            viewModel.openFile(lease)
+
+            assertEquals(ContactMessage.FileUnavailable, viewModel.awaitState { it.message != null }.message)
+        }
+
+    @Test
+    fun `no app for a field is said once`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+
+            viewModel.noAppForField()
+            assertEquals(ContactMessage.NoAppForField, viewModel.uiState.value.message)
+
+            viewModel.messageShown()
+            assertNull(viewModel.uiState.value.message)
         }
 }
