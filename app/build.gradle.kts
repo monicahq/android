@@ -155,6 +155,7 @@ kover {
 sonar {
     properties {
         property("sonar.projectName", "android")
+        property("sonar.sourceEncoding", "UTF-8")
         property(
             "sonar.coverage.jacoco.xmlReportPaths",
             layout.buildDirectory
