@@ -449,6 +449,199 @@ class ContactViewModelTest {
             assertEquals(2, state.reminders?.dates?.size)
         }
 
+    // specs/012-contact-favourite: the star
+
+    private val favouritePath = "/api/v1/vaults/vault-1/contacts/c1/favourite"
+
+    private fun notFavourite() = fixture().copy(contact = ContactJson.contact("c1", "Chandler Bing", hasAvatar = true, age = 58))
+
+    private val ContactUiState.headerShown: ContactHeader? get() = (header as? HeaderState.Loaded)?.header
+
+    private fun favouriteSent(): List<String?> = monica.requestsTo(favouritePath).map { it.body?.utf8() }
+
+    @Test
+    fun `the star marks a contact as a favourite once the instance accepts`() =
+        runTest {
+            signedIn(notFavourite())
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+            var whileSaving: ContactUiState? = null
+            monica.overrides[favouritePath] = {
+                whileSaving = viewModel.uiState.value
+                FakeMonica.json(
+                    """{"data":${ContactJson.contact("c1", "Chandler Bing", hasAvatar = true, isFavourite = true, age = 58)}}""",
+                )
+            }
+
+            viewModel.toggleFavourite()
+
+            val state = viewModel.awaitState { it.message != null }
+            // The star waits, and says so, while the instance answers.
+            assertEquals(true, whileSaving?.savingFavourite)
+            assertEquals(false, whileSaving?.headerShown?.isFavourite)
+            assertEquals(listOf("""{"favourite":true}"""), favouriteSent())
+            assertEquals(true, state.headerShown?.isFavourite)
+            assertEquals(false, state.savingFavourite)
+            assertEquals(ContactMessage.FavouriteAdded, state.message)
+        }
+
+    @Test
+    fun `a second tap while the star is saving sends nothing more`() =
+        runTest {
+            signedIn(notFavourite())
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+            monica.overrides[favouritePath] = {
+                FakeMonica.delayed(
+                    FakeMonica.json("""{"data":${ContactJson.contact("c1", "Chandler Bing", isFavourite = true)}}"""),
+                    300,
+                )
+            }
+
+            viewModel.toggleFavourite()
+            viewModel.toggleFavourite()
+
+            viewModel.awaitState { it.message != null }
+            assertEquals(1, favouriteSent().size)
+        }
+
+    @Test
+    fun `the star does nothing before the header is shown`() =
+        runTest {
+            signedIn()
+            unreachable()
+            val viewModel = viewModel()
+            viewModel.awaitState { it.header is HeaderState.Failed }
+
+            viewModel.toggleFavourite()
+
+            assertTrue(favouriteSent().isEmpty())
+            assertEquals(false, viewModel.uiState.value.savingFavourite)
+        }
+
+    @Test
+    fun `the star takes the favourite mark off`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+
+            viewModel.toggleFavourite()
+
+            val state = viewModel.awaitState { it.message != null }
+            assertEquals(listOf("""{"favourite":false}"""), favouriteSent())
+            assertEquals(false, state.headerShown?.isFavourite)
+            assertEquals(ContactMessage.FavouriteRemoved, state.message)
+        }
+
+    @Test
+    fun `the star follows what the instance answers, not what was asked`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+            // Changed elsewhere meanwhile: the instance still says favourite.
+            monica.overrides[favouritePath] = {
+                FakeMonica.json("""{"data":${ContactJson.contact("c1", "Chandler Bing", isFavourite = true)}}""")
+            }
+
+            viewModel.toggleFavourite()
+
+            val state = viewModel.awaitState { it.message != null }
+            assertEquals(true, state.headerShown?.isFavourite)
+            assertEquals(ContactMessage.FavouriteAdded, state.message)
+        }
+
+    @Test
+    fun `an unreachable instance or a server error keeps the star and says why`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            val before = viewModel.awaitSettled().header
+
+            listOf(503 to AuthError.Unavailable, 500 to AuthError.ServerError).forEach { (code, error) ->
+                monica.overrides[favouritePath] = { FakeMonica.json("{}", code) }
+                viewModel.toggleFavourite()
+
+                val state = viewModel.awaitState { it.message != null }
+                assertEquals(ContactMessage.FavouriteFailed(error), state.message)
+                assertEquals(before, state.header)
+                assertEquals(false, state.savingFavourite)
+                viewModel.messageShown()
+            }
+        }
+
+    @Test
+    fun `a refusal keeps the star and gives the instance's words`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            val before = viewModel.awaitSettled().header
+            monica.overrides[favouritePath] = { FakeMonica.json("""{"message":"This contact is archived."}""", 422) }
+
+            viewModel.toggleFavourite()
+
+            val state = viewModel.awaitState { it.message != null }
+            assertEquals(ContactMessage.FavouriteRefused("This contact is archived."), state.message)
+            assertEquals(before, state.header)
+        }
+
+    @Test
+    fun `a contact gone meanwhile is said to be gone`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+            monica.overrides[favouritePath] = { FakeMonica.json("""{"message":"Not found."}""", 404) }
+
+            viewModel.toggleFavourite()
+
+            val state = viewModel.awaitState { it.header == HeaderState.NotFound }
+            assertEquals(false, state.savingFavourite)
+            assertNull(state.message)
+        }
+
+    @Test
+    fun `a session that ends while the star saves only stops the saving`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            val before = viewModel.awaitSettled().header
+            monica.validAccessToken = "rotated-elsewhere"
+            monica.validRefreshToken = null
+
+            viewModel.toggleFavourite()
+
+            viewModel.awaitState { !it.savingFavourite && graph.sessionManager.state.value is SessionState.SignedOut }
+            assertEquals(before, viewModel.uiState.value.header)
+            assertNull(viewModel.uiState.value.message)
+        }
+
+    @Test
+    fun `offline, the star still tries, and a later success shows a fresh header`() =
+        runTest {
+            signedIn()
+            viewModel().awaitSettled()
+            unreachable()
+            val viewModel = viewModel()
+            viewModel.awaitState { (it.header as? HeaderState.Loaded)?.staleSince != null }
+            monica.overrides[favouritePath] = { FakeMonica.json("{}", 503) }
+
+            viewModel.toggleFavourite()
+
+            val failed = viewModel.awaitState { it.message != null }
+            assertEquals(ContactMessage.FavouriteFailed(AuthError.Unavailable), failed.message)
+            assertTrue((failed.header as HeaderState.Loaded).staleSince != null)
+            viewModel.messageShown()
+
+            monica.overrides.remove(favouritePath)
+            viewModel.toggleFavourite()
+
+            val saved = viewModel.awaitState { it.message != null }
+            assertEquals(ContactMessage.FavouriteRemoved, saved.message)
+            assertNull((saved.header as HeaderState.Loaded).staleSince)
+        }
+
     // specs/011-contact-template-pages: pictures and files of the fields
 
     private val photoPath = "/api/v1/vaults/vault-1/contacts/c1/files/d2/content"

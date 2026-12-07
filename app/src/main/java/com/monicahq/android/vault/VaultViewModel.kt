@@ -9,6 +9,7 @@ import com.monicahq.android.MonicaApplication
 import com.monicahq.android.auth.AuthError
 import com.monicahq.android.contact.Avatar
 import com.monicahq.android.contact.AvatarRepository
+import com.monicahq.android.contact.ContactChanges
 import com.monicahq.android.contact.PhotoFetcher
 import com.monicahq.android.network.ApiResult
 import kotlinx.coroutines.Job
@@ -17,6 +18,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -93,6 +95,7 @@ class VaultViewModel(
     private val vaults: VaultRepository,
     private val dashboard: VaultDashboardRepository,
     private val avatars: AvatarRepository,
+    private val changes: ContactChanges = ContactChanges(),
 ) : ViewModel() {
     private val state = MutableStateFlow(VaultUiState())
     val uiState: StateFlow<VaultUiState> = state.asStateFlow()
@@ -111,6 +114,13 @@ class VaultViewModel(
 
     init {
         load(pulled = false)
+        // A contact of this vault changed from the app (a favourite marked): read the dashboard again.
+        viewModelScope.launch {
+            changes.changes.filter { it == vaultId }.collect {
+                loading?.cancel()
+                load(pulled = false)
+            }
+        }
     }
 
     /** The whole screen failed: start again. */
@@ -282,7 +292,13 @@ class VaultViewModel(
             viewModelFactory {
                 initializer {
                     val app = this[APPLICATION_KEY] as MonicaApplication
-                    VaultViewModel(vaultId, app.vaultRepository, app.dashboardRepository, app.avatarRepository)
+                    VaultViewModel(
+                        vaultId,
+                        app.vaultRepository,
+                        app.dashboardRepository,
+                        app.avatarRepository,
+                        changes = app.contactChanges,
+                    )
                 }
             }
     }

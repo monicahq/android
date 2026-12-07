@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -100,6 +101,7 @@ class PeopleViewModel(
     private val people: PeopleRepository,
     avatars: AvatarRepository,
     private val searchDelayMillis: Long = SEARCH_DELAY_MILLIS,
+    private val changes: ContactChanges = ContactChanges(),
 ) : ViewModel() {
     private val state = MutableStateFlow(PeopleUiState())
     val uiState: StateFlow<PeopleUiState> = state.asStateFlow()
@@ -129,6 +131,8 @@ class PeopleViewModel(
                 .distinctUntilChanged()
                 .collect { reload(pulled = false, withCounts = false) }
         }
+        // A contact of this vault changed from the app (a favourite marked): read the list again.
+        viewModelScope.launch { changes.changes.filter { it == vaultId }.collect { reload(pulled = false, withCounts = true) } }
         reload(pulled = false, withCounts = true)
     }
 
@@ -335,7 +339,7 @@ class PeopleViewModel(
             viewModelFactory {
                 initializer {
                     val app = this[APPLICATION_KEY] as MonicaApplication
-                    PeopleViewModel(vaultId, app.vaultRepository, app.peopleRepository, app.avatarRepository)
+                    PeopleViewModel(vaultId, app.vaultRepository, app.peopleRepository, app.avatarRepository, changes = app.contactChanges)
                 }
             }
     }

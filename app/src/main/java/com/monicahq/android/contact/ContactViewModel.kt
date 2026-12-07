@@ -37,6 +37,8 @@ data class ContactUiState(
     val openingFile: String? = null,
     /** A file ready to hand to another app, once; cleared with [ContactViewModel.fileHandled]. */
     val fileToOpen: FileResult.Saved? = null,
+    /** The favourite mark is being changed on the instance: the star waits and ignores taps. */
+    val savingFavourite: Boolean = false,
 ) {
     /**
      * Something on screen is the copy kept on the phone and the instance could not be reached: when
@@ -134,6 +136,22 @@ sealed interface ContactMessage {
 
     /** A file or picture asked for without a connection. */
     data object NotAvailableOffline : ContactMessage
+
+    /** The instance now has the contact as a favourite. */
+    data object FavouriteAdded : ContactMessage
+
+    /** The instance no longer has the contact as a favourite. */
+    data object FavouriteRemoved : ContactMessage
+
+    /** The favourite mark could not be changed: the instance could not be reached, or failed. */
+    data class FavouriteFailed(
+        val error: AuthError,
+    ) : ContactMessage
+
+    /** The instance refused to change the favourite mark, in its own words. */
+    data class FavouriteRefused(
+        val message: String,
+    ) : ContactMessage
 }
 
 /**
@@ -256,6 +274,49 @@ class ContactViewModel(
     fun reminderAdded() {
         state.update { it.copy(message = ContactMessage.ReminderAdded) }
         viewModelScope.launch { loadPart(ContactPart.Reminders) }
+    }
+
+    /**
+     * The star was tapped: ask the instance for the opposite of the mark shown. The star changes only
+     * to what the instance answers (specs/012-contact-favourite/data-model.md, "Events and transitions").
+     */
+    fun toggleFavourite() {
+        val current = state.value
+        val shown = (current.header as? HeaderState.Loaded)?.header ?: return
+        if (current.savingFavourite) return
+        state.update { it.copy(savingFavourite = true) }
+        viewModelScope.launch {
+            val result = contacts.setFavourite(vaultId, contactId, !shown.isFavourite)
+            state.update {
+                when (result) {
+                    is ApiResult.Success -> {
+                        val header = result.value
+                        it.copy(
+                            header = HeaderState.Loaded(header),
+                            savingFavourite = false,
+                            message = if (header.isFavourite) ContactMessage.FavouriteAdded else ContactMessage.FavouriteRemoved,
+                        )
+                    }
+
+                    is ApiResult.Failed -> {
+                        it.copy(savingFavourite = false, message = ContactMessage.FavouriteFailed(result.error))
+                    }
+
+                    is ApiResult.Invalid -> {
+                        it.copy(savingFavourite = false, message = ContactMessage.FavouriteRefused(result.message))
+                    }
+
+                    ApiResult.NotFound -> {
+                        it.copy(header = HeaderState.NotFound, savingFavourite = false)
+                    }
+
+                    // The app is leaving the signed-in screens.
+                    ApiResult.SessionEnded, ApiResult.Discarded -> {
+                        it.copy(savingFavourite = false)
+                    }
+                }
+            }
+        }
     }
 
     fun messageShown() {

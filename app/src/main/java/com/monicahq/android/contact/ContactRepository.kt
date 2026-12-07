@@ -33,6 +33,7 @@ class ContactRepository(
     private val sessions: SessionManager,
     private val offlineCopy: OfflineCopy,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val changes: ContactChanges = ContactChanges(),
 ) {
     /** The part kept on the phone, shown before (or instead of) the instance's answer. */
     suspend fun cachedPart(
@@ -166,6 +167,39 @@ class ContactRepository(
                 reminder.timezone?.let { put("timezone", it) }
             }
         return client.post("/api/v1/vaults/$vaultId/contacts/$contactId/reminders", body.toString()) { }
+    }
+
+    /**
+     * Marks the contact as a favourite, or takes the mark off (specs/012-contact-favourite/contracts/favourite.md).
+     * The instance answers the contact as it now reads: it is kept on the phone, and the vault is
+     * said changed so the lists behind the page read it again. A contact the instance does not know
+     * is removed from the phone. Nothing is kept otherwise.
+     */
+    suspend fun setFavourite(
+        vaultId: String,
+        contactId: String,
+        favourite: Boolean,
+    ): ApiResult<ContactHeader> {
+        val owner = owner() ?: return ApiResult.Discarded
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val body = buildJsonObject { put("favourite", favourite) }
+        val result =
+            client.put("/api/v1/vaults/$vaultId/contacts/$contactId/favourite", body.toString()) {
+                json.decodeFromString(ContactDocument.serializer(), it).data.toHeader(client.avatarUrl(vaultId))
+            }
+        when (result) {
+            is ApiResult.Success -> {
+                offlineCopy.contacts.replace(owner, vaultId, contactId, result.value, clock())
+                changes.changed(vaultId)
+            }
+
+            ApiResult.NotFound -> {
+                offlineCopy.contacts.remove(owner, vaultId, contactId)
+            }
+
+            else -> {}
+        }
+        return result
     }
 
     /** Whom an answer will be kept for; taken before the call, so a later sign-out drops the write. */

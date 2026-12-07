@@ -10,6 +10,7 @@ import com.monicahq.android.auth.SignInManager
 import com.monicahq.android.auth.StartResult
 import com.monicahq.android.auth.TokenEndpointClient
 import com.monicahq.android.contact.AvatarRepository
+import com.monicahq.android.contact.ContactChanges
 import com.monicahq.android.contact.ContactRepository
 import com.monicahq.android.contact.PeopleRepository
 import com.monicahq.android.instance.FakePreferencesDataStore
@@ -42,7 +43,8 @@ class TestGraph {
     val dashboardRepository = VaultDashboardRepository(sessionManager, offlineCopy, clock = { now })
     val peopleRepository = PeopleRepository(sessionManager, offlineCopy, clock = { now })
     val searchRepository = SearchRepository(sessionManager, offlineCopy)
-    val contactRepository = ContactRepository(sessionManager, offlineCopy, clock = { now })
+    val contactChanges = ContactChanges()
+    val contactRepository = ContactRepository(sessionManager, offlineCopy, clock = { now }, changes = contactChanges)
 
     /** Starts a sign-in on [monica] and returns the authorization address the browser would open. */
     suspend fun startSignIn(

@@ -53,6 +53,7 @@ class VaultViewModelTest {
                         graph.vaultRepository,
                         graph.dashboardRepository,
                         graph.avatarRepository,
+                        changes = graph.contactChanges,
                     )
                 }
             }
@@ -102,6 +103,25 @@ class VaultViewModelTest {
             assertEquals(listOf("Rachel Green"), state.content(SectionKind.Favourites).rows.map { (it as PersonRow).name })
             assertEquals(listOf("Rachel Green", "Nora Bing"), state.content(SectionKind.Recent).rows.map { (it as PersonRow).name })
             assertNull(state.staleSince)
+        }
+
+    @Test
+    fun `a contact changed from the app reloads the dashboard quietly`() =
+        runTest {
+            fillVault()
+            signedIn()
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+            monica.contacts["vault-1"] = monica.contacts.getValue("vault-1").map { it.copy(isFavourite = true) }
+            val favouriteRequests = { monica.requests.count { it.url.queryParameter("filter") == "favourites" } }
+
+            // Another vault's change is not this dashboard's business; this vault's is.
+            graph.contactChanges.changed("vault-2")
+            graph.contactChanges.changed("vault-1")
+
+            val state = viewModel.awaitState { (it.section(SectionKind.Favourites) as? SectionState.Loaded)?.content?.total == 2 }
+            assertEquals(false, state.refreshing)
+            assertEquals(2, favouriteRequests())
         }
 
     @Test
