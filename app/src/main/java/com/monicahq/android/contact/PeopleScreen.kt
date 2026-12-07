@@ -108,7 +108,8 @@ fun PeopleRoute(
     onAllVaults: () -> Unit,
     onDashboard: () -> Unit,
     onContact: (String) -> Unit,
-    viewModel: PeopleViewModel = viewModel(key = "people-$vaultId", factory = PeopleViewModel.factory(vaultId)),
+    deletedName: String? = null,
+    viewModel: PeopleViewModel = viewModel(key = "people-$vaultId", factory = PeopleViewModel.factory(vaultId, deletedName)),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     PeopleScreen(
@@ -136,6 +137,7 @@ fun PeopleRoute(
                 onRefresh = viewModel::refresh,
                 onRefreshErrorShown = viewModel::refreshErrorShown,
                 onTryAgain = viewModel::tryAgain,
+                onDeletedShown = viewModel::deletedShown,
             ),
     )
 }
@@ -156,6 +158,7 @@ data class PeopleActions(
     val onRefresh: () -> Unit = {},
     val onRefreshErrorShown: () -> Unit = {},
     val onTryAgain: () -> Unit = {},
+    val onDeletedShown: () -> Unit = {},
 )
 
 /**
@@ -180,6 +183,14 @@ fun PeopleScreen(
         if (uiState.refreshError != null) {
             snackbarHostState.showSnackbar(refreshFailed, withDismissAction = true, duration = SnackbarDuration.Long)
             actions.onRefreshErrorShown()
+        }
+    }
+    val deleted =
+        uiState.deletedName?.let { stringResource(R.string.people_deleted, it) + " " + stringResource(R.string.people_deleted_description) }
+    LaunchedEffect(uiState.deletedName) {
+        if (deleted != null) {
+            snackbarHostState.showSnackbar(deleted, withDismissAction = true, duration = SnackbarDuration.Long)
+            actions.onDeletedShown()
         }
     }
     val title = stringResource(R.string.people_title)

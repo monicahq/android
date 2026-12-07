@@ -86,9 +86,269 @@ class ContactRepositoryTest {
                     age = 58,
                     templateName = "Basic contact",
                     lastInTouchAt = 1_700_000_000_000,
+                    nameParts = ContactName(),
+                    structureVersionId = "1",
                 ),
                 header,
             )
+        }
+
+    // Name parts, for the edit screen (specs/014-contact-edit)
+
+    @Test
+    fun `the contact is read with the parts of the name, the template version and the other ways it is written`() =
+        runTest {
+            signedIn(
+                chandler(
+                    ContactJson.contact(
+                        "c1",
+                        "Chandler Bing",
+                        firstName = "Chandler",
+                        lastName = "Bing",
+                        nickname = "Chan",
+                        structureVersionId = 42,
+                        nameWays = 2,
+                    ),
+                ),
+            )
+
+            val header = load(ContactPart.Contact) as ContactHeader
+
+            assertEquals(ContactName(firstName = "Chandler", lastName = "Bing", nickname = "Chan"), header.nameParts)
+            assertEquals("42", header.structureVersionId)
+            assertTrue(header.otherNameWays)
+        }
+
+    @Test
+    fun `a copy kept before name parts were read still decodes, without them`() {
+        val old = """{"type":"contact","id":"c1","name":"Chandler Bing","isFavourite":true}"""
+
+        val header = Json.decodeFromString(ContactPartContent.serializer(), old) as ContactHeader
+
+        assertNull(header.nameParts)
+        assertNull(header.structureVersionId)
+        assertFalse(header.otherNameWays)
+    }
+
+    @Test
+    fun `a name change sends only the parts given, nulls kept, and keeps the answer`() =
+        runTest {
+            signedIn(chandler(ContactJson.contact("c1", "Chandler Bing", firstName = "Chandler", lastName = "Bing", nickname = "Chan")))
+            val changed = mutableListOf<String>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { graph.contactChanges.changes.collect { changed += it } }
+
+            val result = repository.updateName("vault-1", "c1", mapOf("last_name" to "Bingg", "nickname" to null))
+
+            val sent = monica.requestsTo("/api/v1/vaults/vault-1/contacts/c1/name").single()
+            assertEquals("PUT", sent.method)
+            assertEquals("""{"last_name":"Bingg","nickname":null}""", sent.body?.utf8())
+            val header = (result as ApiResult.Success).value
+            assertEquals(ContactName(firstName = "Chandler", lastName = "Bingg"), header.nameParts)
+            assertEquals("Chandler Bingg", header.name)
+            assertEquals(header.copy(avatarUrl = null), repository.cachedPart("vault-1", "c1", ContactPart.Contact)?.value)
+            assertEquals(listOf("vault-1"), changed)
+        }
+
+    @Test
+    fun `a refused name gives each field's message, and a missing contact leaves the phone`() =
+        runTest {
+            signedIn()
+            load(ContactPart.Contact)
+            val path = "/api/v1/vaults/vault-1/contacts/c1/name"
+            monica.overrides[path] = { FakeMonica.json("""{"message":"Invalid.","errors":{"first_name":["Too long."]}}""", 422) }
+
+            assertEquals(
+                ApiResult.Invalid("Invalid.", mapOf("first_name" to "Too long.")),
+                repository.updateName(
+                    "vault-1",
+                    "c1",
+                    mapOf("first_name" to "x"),
+                ),
+            )
+
+            monica.overrides[path] = { FakeMonica.json("{}", 404) }
+            assertEquals(ApiResult.NotFound, repository.updateName("vault-1", "c1", mapOf("first_name" to "x")))
+            assertNull(repository.cachedPart("vault-1", "c1", ContactPart.Contact))
+        }
+
+    @Test
+    fun `an unreachable instance changes nothing`() =
+        runTest {
+            signedIn()
+            load(ContactPart.Contact)
+            val kept = repository.cachedPart("vault-1", "c1", ContactPart.Contact)
+            monica.close()
+
+            assertTrue(repository.updateName("vault-1", "c1", mapOf("first_name" to "x")) is ApiResult.Failed)
+            assertTrue(repository.delete("vault-1", "c1") is ApiResult.Failed)
+            assertEquals(kept, repository.cachedPart("vault-1", "c1", ContactPart.Contact))
+        }
+
+    @Test
+    fun `deleting removes every part kept and says the vault changed, even when already gone`() =
+        runTest {
+            signedIn()
+            load(ContactPart.Contact)
+            load(ContactPart.Timeline)
+            val changed = mutableListOf<String>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { graph.contactChanges.changes.collect { changed += it } }
+
+            assertEquals(ApiResult.Success(Unit), repository.delete("vault-1", "c1"))
+
+            assertEquals("DELETE", monica.requestsTo("/api/v1/vaults/vault-1/contacts/c1").single { it.method != "GET" }.method)
+            assertNull(repository.cachedPart("vault-1", "c1", ContactPart.Contact))
+            assertNull(repository.cachedPart("vault-1", "c1", ContactPart.Timeline))
+            // Gone already: done all the same.
+            assertEquals(ApiResult.Success(Unit), repository.delete("vault-1", "c1"))
+            assertEquals(listOf("vault-1", "vault-1"), changed)
+        }
+
+    @Test
+    fun `the Me contact is refused deletion with the instance's words and stays on the phone`() =
+        runTest {
+            signedIn(chandler(ContactJson.contact("c1", "Chandler Bing", isMe = true)))
+            load(ContactPart.Contact)
+
+            val result = repository.delete("vault-1", "c1")
+
+            assertEquals("The contact that represents you stays.", (result as ApiResult.Invalid).message)
+            assertTrue(repository.cachedPart("vault-1", "c1", ContactPart.Contact) != null)
+        }
+
+    @Test
+    fun `a photo is sent as a form, kept, and the face in memory is forgotten`() =
+        runTest {
+            signedIn()
+            monica.avatars["c1"] = byteArrayOf(1)
+            val url = monica.avatarUrl("vault-1", "c1")
+            graph.avatarRepository.avatar(url)
+
+            val answer = repository.putPhoto("vault-1", "c1", byteArrayOf(9, 9), "image/png")
+
+            val header = ((answer as PhotoAnswer.Done).result as ApiResult.Success).value
+            assertEquals(url, header.avatarUrl)
+            val sent = monica.requests.last { it.method == "POST" }
+            assertTrue(sent.headers["Content-Type"].orEmpty().startsWith("multipart/form-data"))
+            assertTrue(
+                sent.body
+                    ?.utf8()
+                    .orEmpty()
+                    .contains("""name="avatar"; filename="photo.png""""),
+            )
+            // The next ask fetches the new photo.
+            monica.requests.clear()
+            graph.avatarRepository.avatar(url)
+            assertEquals(1, monica.requests.count { it.method == "GET" && it.url.encodedPath.endsWith("/avatar") })
+        }
+
+    @Test
+    fun `uploads off answer as such while the contact still reads, else not found`() =
+        runTest {
+            signedIn()
+            monica.uploadsOff = true
+
+            assertEquals(PhotoAnswer.UploadsOff, repository.putPhoto("vault-1", "c1", byteArrayOf(1), "image/jpeg"))
+
+            monica.overrides["/api/v1/vaults/vault-1/contacts/c1/avatar"] = { FakeMonica.json("{}", 404) }
+            monica.contactPages.remove("vault-1/c1")
+            assertEquals(PhotoAnswer.Done(ApiResult.NotFound), repository.putPhoto("vault-1", "c1", byteArrayOf(1), "image/jpeg"))
+        }
+
+    @Test
+    fun `a refused photo comes back in the instance's words`() =
+        runTest {
+            signedIn()
+            monica.overrides["/api/v1/vaults/vault-1/contacts/c1/avatar"] =
+                { FakeMonica.json("""{"message":"The storage is full."}""", 422) }
+
+            val answer = repository.putPhoto("vault-1", "c1", byteArrayOf(1), "image/jpeg")
+
+            assertEquals(PhotoAnswer.Done(ApiResult.Invalid("The storage is full.")), answer)
+        }
+
+    @Test
+    fun `removing the photo keeps the contact without one`() =
+        runTest {
+            signedIn(chandler(ContactJson.contact("c1", "Chandler Bing", hasAvatar = true)))
+
+            val result = repository.removePhoto("vault-1", "c1")
+
+            assertNull((result as ApiResult.Success).value.avatarUrl)
+            assertEquals("DELETE", monica.requests.last().method)
+        }
+
+    @Test
+    fun `making a contact partial sends true and keeps the answer, a refusal gives its words`() =
+        runTest {
+            signedIn()
+
+            val result = repository.setPartial("vault-1", "c1")
+
+            assertEquals(
+                """{"partial":true}""",
+                monica
+                    .requestsTo("/api/v1/vaults/vault-1/contacts/c1/partial")
+                    .single()
+                    .body
+                    ?.utf8(),
+            )
+            assertTrue((result as ApiResult.Success).value.isPartial)
+
+            monica.contactPages["vault-1/c1"] = chandler(ContactJson.contact("c1", "Chandler Bing", isArchived = true))
+            assertEquals(ApiResult.Invalid("No.", mapOf("partial" to "This contact stays full.")), repository.setPartial("vault-1", "c1"))
+        }
+
+    @Test
+    fun `a template change is previewed with or without a version, and applied`() =
+        runTest {
+            signedIn()
+            monica.templates += TemplateJson.template("t2", "Work")
+            monica.templateVersions["t2"] = listOf(TemplateJson.version("7", 1))
+            monica.templatePreview =
+                """{"is_change":true,"set_aside":[{"field_id":1,"label":"Birthday","section":"Dates","count":2}],"brought_back":[],""" +
+                """"reminders_stopped":[{"id":"r1","label":"Birthday"}],"reminders_restarted":[],"hidden_count":3}"""
+
+            val preview = repository.previewTemplate("vault-1", "c1", "t2", "7")
+            repository.previewTemplate("vault-1", "c1", "t2", null)
+
+            assertEquals(
+                TemplatePreview(
+                    isChange = true,
+                    setAside = listOf(PreviewField("Birthday", "Dates", 2)),
+                    remindersStopped = listOf("Birthday"),
+                    hiddenCount = 3,
+                ),
+                (preview as ApiResult.Success).value,
+            )
+            val asked = monica.requestsTo("/api/v1/vaults/vault-1/contacts/c1/template-preview").map { it.url.query }
+            assertEquals(listOf("template=t2&structure_version_id=7", "template=t2"), asked)
+
+            val changed = repository.changeTemplate("vault-1", "c1", "t2", "7")
+
+            assertEquals(
+                """{"template":"t2","structure_version_id":7}""",
+                monica
+                    .requestsTo("/api/v1/vaults/vault-1/contacts/c1/template")
+                    .single()
+                    .body
+                    ?.utf8(),
+            )
+            val header = (changed as ApiResult.Success).value
+            assertEquals("Work", header.templateName)
+            assertEquals("7", header.structureVersionId)
+        }
+
+    @Test
+    fun `a refused template comes back with the instance's message`() =
+        runTest {
+            signedIn()
+            val refusal = """{"message":"No.","errors":{"template":["This template is not active."]}}"""
+            monica.overrides["/api/v1/vaults/vault-1/contacts/c1/template-preview"] = { FakeMonica.json(refusal, 422) }
+            monica.overrides["/api/v1/vaults/vault-1/contacts/c1/template"] = { FakeMonica.json(refusal, 422) }
+
+            val expected = ApiResult.Invalid("No.", mapOf("template" to "This template is not active."))
+            assertEquals(expected, repository.previewTemplate("vault-1", "c1", "t2", null))
+            assertEquals(expected, repository.changeTemplate("vault-1", "c1", "t2", null))
         }
 
     @Test

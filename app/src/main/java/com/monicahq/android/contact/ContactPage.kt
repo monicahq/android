@@ -51,11 +51,32 @@ data class ContactHeader(
     val templateName: String? = null,
     /** When they were last in touch, milliseconds; null when never. */
     val lastInTouchAt: Long? = null,
+    /** The parts of the name, to edit them; null in copies kept before they were read (specs/014). */
+    val nameParts: ContactName? = null,
+    /** The template version the contact follows, to tick it among the choices. */
+    val structureVersionId: String? = null,
+    /** The name is also written other ways, changed on the web only. */
+    val otherNameWays: Boolean = false,
 ) : ContactPartContent {
     override val part: ContactPart get() = ContactPart.Contact
 
     override fun withoutPhotos(): ContactPartContent = copy(avatarUrl = null)
 }
+
+/**
+ * The parts of a contact's name as the instance keeps them (specs/014-contact-edit/data-model.md),
+ * each empty when not set.
+ */
+@Serializable
+data class ContactName(
+    val prefix: String = "",
+    val firstName: String = "",
+    val middleName: String = "",
+    val lastName: String = "",
+    val suffix: String = "",
+    val nickname: String = "",
+    val maidenName: String = "",
+)
 
 /** The pages of the contact's own template version, with what is written on them (research R3). */
 @Serializable

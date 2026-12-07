@@ -25,8 +25,14 @@ object ContactJson {
         isPartial: Boolean = false,
         isMe: Boolean = false,
         age: Int? = null,
-        templateName: String = "Basic contact",
+        templateName: String? = "Basic contact",
         lastInteractionAt: Long? = null,
+        firstName: String? = null,
+        lastName: String? = null,
+        nickname: String? = null,
+        structureVersionId: Int? = 1,
+        /** How many ways the name is written. */
+        nameWays: Int = 1,
     ): String =
         buildJsonObject {
             put("type", "contact")
@@ -45,6 +51,15 @@ object ContactJson {
                     put("age", age)
                     put("template_name", templateName)
                     put("last_interaction_at", lastInteractionAt)
+                    put("prefix", null as String?)
+                    put("first_name", firstName)
+                    put("middle_name", null as String?)
+                    put("last_name", lastName)
+                    put("suffix", null as String?)
+                    put("nickname", nickname)
+                    put("maiden_name", null as String?)
+                    put("structure_version_id", structureVersionId)
+                    put("name_representations", JsonArray(List(nameWays) { buildJsonObject { put("position", it + 1) } }))
                 },
             )
         }.toString()

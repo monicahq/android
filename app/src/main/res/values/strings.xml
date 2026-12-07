@@ -386,4 +386,105 @@
     <string name="reminder_add_change_time">Change notification time</string>
     <!-- Said on Add reminder while the instance has not answered -->
     <string name="reminder_add_saving">Adding…</string>
+    <!-- Edit contact (specs/014-contact-edit): the web's edit page, words from its lang/en.json -->
+    <string name="edit_title">Edit contact</string>
+    <string name="edit_description">What the template does not decide about %1$s.</string>
+    <string name="edit_offline_section">This needs a connection to the instance.</string>
+    <!-- Said in a section when the instance could not be reached for a change; what was typed stays -->
+    <string name="edit_saving">Saving…</string>
+    <string name="edit_photo_title">Photo</string>
+    <string name="edit_photo_description">A square photo reads best. JPEG, PNG or WebP, up to 5 MB. Without one, %1$s keeps their initials on a coloured background.</string>
+    <string name="edit_photo_choose">Choose a photo</string>
+    <string name="edit_photo_take">Take a photo</string>
+    <string name="edit_photo_remove">Remove the photo</string>
+    <string name="edit_photo_remove_title">Remove the photo of %1$s?</string>
+    <string name="edit_photo_remove_body">They are drawn as their initials again.</string>
+    <string name="edit_photo_uploading">Sending the photo…</string>
+    <string name="edit_photo_removing">Removing the photo…</string>
+    <string name="edit_photo_too_big">The photo must be under 5 MB.</string>
+    <!-- Not on the web, which only filters the file chooser -->
+    <string name="edit_photo_wrong_type">The photo must be a JPEG, PNG or WebP image.</string>
+    <string name="edit_photo_no_camera">No app on this phone can take a photo.</string>
+    <string name="edit_photo_uploads_off">Uploads are unavailable on this account for now.</string>
+    <string name="edit_photo_saved">The photo is saved.</string>
+    <string name="edit_photo_removed">The photo is removed.</string>
+    <string name="edit_name_title">Change the name</string>
+    <string name="edit_name_prefix">Prefix</string>
+    <string name="edit_name_first">First name</string>
+    <string name="edit_name_middle">Middle name</string>
+    <string name="edit_name_last">Last name</string>
+    <string name="edit_name_suffix">Suffix</string>
+    <string name="edit_name_nickname">Nickname</string>
+    <string name="edit_name_nickname_help">What they are actually called.</string>
+    <string name="edit_name_maiden">Name before marriage</string>
+    <!-- Not on the web: the app edits only the way the name is shown -->
+    <string name="edit_name_other_ways">This name is also written in other ways. Those are changed on the web.</string>
+    <string name="edit_name_cancel">Cancel</string>
+    <string name="edit_name_save">Save the name</string>
+    <string name="edit_discard_title">Discard your changes?</string>
+    <string name="edit_discard">Discard</string>
+    <string name="edit_keep_editing">Keep editing</string>
+    <string name="edit_template_title">Template</string>
+    <string name="edit_template_subtitle">Decides which sections and fields %1$s’s page shows.</string>
+    <string name="edit_template_label">Template used for %1$s</string>
+    <string name="edit_template_deleted">A template that was deleted</string>
+    <string name="edit_template_version">Version %1$d</string>
+    <string name="edit_template_latest">Latest</string>
+    <plurals name="edit_template_versions">
+        <item quantity="one">%d version</item>
+        <item quantity="other">%d versions</item>
+    </plurals>
+    <string name="edit_template_switch_version">Switch %1$s to the %2$s template (version %3$d)?</string>
+    <string name="edit_template_switch">Switch %1$s to the %2$s template?</string>
+    <string name="edit_template_sentence">Changing the template will update the sections and fields displayed on %1$s’s page.</string>
+    <string name="edit_template_no_loss">No data will be lost.</string>
+    <string name="edit_template_no_loss_body">Any information that doesn’t have a matching field in the new template will remain accessible in Unused answers.</string>
+    <string name="edit_template_set_aside">Information moving to Unused answers</string>
+    <string name="edit_template_set_aside_note">These fields have no match in the new template, so they will be set aside in Unused answers.</string>
+    <string name="edit_template_brought_back">Information coming back</string>
+    <string name="edit_template_reminders_stopped">Reminders that stop</string>
+    <string name="edit_template_reminders_restarted">Reminders that run again</string>
+    <plurals name="edit_template_answers">
+        <item quantity="one">(%d answer)</item>
+        <item quantity="other">(%d answers)</item>
+    </plurals>
+    <!-- Not on the web: answers and reminders in sensitive fields the app may not name -->
+    <plurals name="edit_template_hidden">
+        <item quantity="one">%d sensitive answer or reminder is not listed.</item>
+        <item quantity="other">%d sensitive answers or reminders are not listed.</item>
+    </plurals>
+    <string name="edit_template_switch_back">You can switch back to your previous template at any time.</string>
+    <string name="edit_template_change">Change template</string>
+    <string name="edit_template_cancel">Cancel</string>
+    <string name="edit_template_changed">The template is changed.</string>
+    <string name="edit_template_consequences">Changing a template will have some consequences.</string>
+    <string name="edit_template_read_more">Read more</string>
+    <string name="edit_template_show_less">Show less</string>
+    <string name="edit_template_lead">The template decides which fields %1$s’s page holds. Changing it changes the page, not what you wrote down.</string>
+    <string name="edit_template_consequence_move">An answer moves to the matching field of the new template, when there is one.</string>
+    <string name="edit_template_consequence_unused">An answer with no matching field goes to Unused answers. Nothing is deleted, and the answer comes back if the field is added to the template later.</string>
+    <string name="edit_template_consequence_reminder">A reminder on a date that goes to Unused answers stops. It starts again when the date comes back.</string>
+    <string name="edit_template_consequence_name">The name and the picture do not change.</string>
+    <string name="edit_template_consequence_history">A copy of the page as it is now is kept in its version history.</string>
+    <string name="edit_partial_title">Keep %1$s as a partial contact</string>
+    <string name="edit_partial_lead">For somebody you only need to know through another person, like a colleague’s partner or a friend’s child.</string>
+    <string name="edit_partial_line_list">%1$s leaves your list of people and no longer counts towards your plan.</string>
+    <string name="edit_partial_line_stays">Everything written about %1$s stays, and so do their relationships.</string>
+    <string name="edit_partial_line_back">You can make %1$s a full contact again at any time.</string>
+    <string name="edit_partial_confirm_title">Make %1$s a partial contact?</string>
+    <string name="edit_partial_confirm_body">%1$s leaves the list of people and the address books synchronised to your phones, and their birthday leaves your birthday calendar. Everything written about them stays, and they can still be found in search.</string>
+    <string name="edit_partial_unreached">%1$s has no relationship, so you will find them only under Partial contacts in the list of people, or in search.</string>
+    <string name="edit_partial_make">Make a partial contact</string>
+    <string name="edit_partial_refused_me">This is the contact that represents you, and it stays a full contact.</string>
+    <string name="edit_partial_refused_archived">%1$s is archived, so they cannot become a partial contact.</string>
+    <string name="edit_partial_done">%1$s is now a partial contact.</string>
+    <string name="edit_delete_title">Delete contact</string>
+    <string name="edit_delete_description">They wait 30 days in the trash of this vault, where they can be restored.</string>
+    <string name="edit_delete_button">Delete the contact</string>
+    <string name="edit_delete_confirm_title">Delete %1$s?</string>
+    <string name="edit_delete_confirm_body">Their relationships, reminders and life events go with them to the trash of this vault, where they wait 30 days and can be restored.</string>
+    <string name="edit_delete_refused_me">This is the contact that represents you, and it stays. Everything on the record is written from its point of view.</string>
+    <string name="edit_dialog_cancel">Cancel</string>
+    <string name="people_deleted">%1$s is deleted.</string>
+    <string name="people_deleted_description">Nothing they took part in went with them.</string>
 </resources>

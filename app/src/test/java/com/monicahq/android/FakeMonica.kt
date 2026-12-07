@@ -2,6 +2,7 @@ package com.monicahq.android
 
 import com.monicahq.android.contact.ContactJson
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -266,6 +267,19 @@ class FakeMonica(
 
     val contactPages = ConcurrentHashMap<String, ContactFixture>()
 
+    /** Uploads switched off for the account: the avatar route answers 404 to a POST (specs/014). */
+    var uploadsOff = false
+
+    /** The account's templates (`GET /templates`), as `data` objects. */
+    val templates = CopyOnWriteArrayList<String>()
+
+    /** The versions of each template (`GET /templates/{t}/versions`), as `data` objects, by template id. */
+    val templateVersions = ConcurrentHashMap<String, List<String>>()
+
+    /** What `GET …/template-preview` answers, as the `attributes` object. */
+    var templatePreview: String =
+        """{"is_change":true,"set_aside":[],"brought_back":[],"reminders_stopped":[],"reminders_restarted":[],"hidden_count":0}"""
+
     /** The account's relationship types (`GET /relationship-types`), as `data` objects. */
     val relationshipTypes = CopyOnWriteArrayList<String>()
 
@@ -277,14 +291,52 @@ class FakeMonica(
         val contact = CONTACT_PATH.matchEntire(path)
         val list = VAULT_LIST_PATH.matchEntire(path)
         val search = SEARCH_PATH.matchEntire(path)
+        val versions = TEMPLATE_VERSIONS_PATH.matchEntire(path)
         return when {
-            avatar != null -> avatar(request, avatar.groupValues[1], avatar.groupValues[2])
-            contact != null -> contactPage(request, contact.groupValues[1], contact.groupValues[2], contact.groupValues[3])
-            path == "/api/v1/relationship-types" -> if (authorized(request)) paged(request, relationshipTypes) else unauthenticated()
-            search != null -> search(request, search.groupValues[1])
-            list != null -> vaultList(request, list.groupValues[1], list.groupValues[2])
-            path.startsWith("/api/v1/vaults/") -> vault(request, path.substringAfterLast('/'))
-            else -> notFound()
+            avatar != null && request.method != "GET" -> {
+                changeAvatar(request, avatar.groupValues[1], avatar.groupValues[2])
+            }
+
+            avatar != null -> {
+                avatar(request, avatar.groupValues[1], avatar.groupValues[2])
+            }
+
+            path == "/api/v1/templates" -> {
+                if (authorized(request)) paged(request, templates) else unauthenticated()
+            }
+
+            versions != null -> {
+                if (!authorized(request)) {
+                    unauthenticated()
+                } else {
+                    templateVersions[versions.groupValues[1]]?.let { paged(request, it) }
+                        ?: notFound()
+                }
+            }
+
+            contact != null -> {
+                contactPage(request, contact.groupValues[1], contact.groupValues[2], contact.groupValues[3])
+            }
+
+            path == "/api/v1/relationship-types" -> {
+                if (authorized(request)) paged(request, relationshipTypes) else unauthenticated()
+            }
+
+            search != null -> {
+                search(request, search.groupValues[1])
+            }
+
+            list != null -> {
+                vaultList(request, list.groupValues[1], list.groupValues[2])
+            }
+
+            path.startsWith("/api/v1/vaults/") -> {
+                vault(request, path.substringAfterLast('/'))
+            }
+
+            else -> {
+                notFound()
+            }
         }
     }
 
@@ -448,14 +500,61 @@ class FakeMonica(
         if (vaults.none { it.id == vaultId }) return notFound()
         val fixture = contactPages["$vaultId/$contactId"] ?: return notFound()
         return when (resource) {
-            "" -> json("""{"data":${fixture.contact}}""")
-            "pages" -> json("""{"data":{"type":"contact_pages","id":"$contactId","attributes":{"pages":${fixture.pages}}}}""")
-            "reminder-occurrences" -> paged(request, fixture.occurrences)
-            "reminders" -> if (request.method == "POST") createReminder(request, vaultId, contactId) else paged(request, fixture.reminders)
-            "relationships" -> paged(request, fixture.relationships)
-            "groups" -> fixture.groups?.let { json("""{"data":[${it.joinToString(",")}]}""") } ?: notFound()
-            "favourite" -> if (request.method == "PUT") setFavourite(request, vaultId, contactId) else notFound()
-            else -> notFound()
+            "" if request.method == "DELETE" -> {
+                deleteContact(vaultId, contactId)
+            }
+
+            "" -> {
+                json("""{"data":${fixture.contact}}""")
+            }
+
+            "name" if request.method == "PUT" -> {
+                changeContact(
+                    vaultId,
+                    contactId,
+                    Json.parseToJsonElement(request.body?.utf8().orEmpty()).jsonObject,
+                )
+            }
+
+            "partial" if request.method == "PUT" -> {
+                makePartial(vaultId, contactId)
+            }
+
+            "template" if request.method == "PUT" -> {
+                changeTemplate(request, vaultId, contactId)
+            }
+
+            "template-preview" -> {
+                json("""{"data":{"type":"template_change_preview","attributes":$templatePreview}}""")
+            }
+
+            "pages" -> {
+                json("""{"data":{"type":"contact_pages","id":"$contactId","attributes":{"pages":${fixture.pages}}}}""")
+            }
+
+            "reminder-occurrences" -> {
+                paged(request, fixture.occurrences)
+            }
+
+            "reminders" -> {
+                if (request.method == "POST") createReminder(request, vaultId, contactId) else paged(request, fixture.reminders)
+            }
+
+            "relationships" -> {
+                paged(request, fixture.relationships)
+            }
+
+            "groups" -> {
+                fixture.groups?.let { json("""{"data":[${it.joinToString(",")}]}""") } ?: notFound()
+            }
+
+            "favourite" -> {
+                if (request.method == "PUT") setFavourite(request, vaultId, contactId) else notFound()
+            }
+
+            else -> {
+                notFound()
+            }
         }
     }
 
@@ -507,6 +606,109 @@ class FakeMonica(
         val changed = JsonObject(contact + ("attributes" to attributes)).toString()
         contactPages["$vaultId/$contactId"] = fixture.copy(contact = changed)
         return json("""{"data":$changed}""")
+    }
+
+    /** The attributes of a contact as kept. */
+    private fun attributesOf(
+        vaultId: String,
+        contactId: String,
+    ): JsonObject =
+        Json
+            .parseToJsonElement(contactPages.getValue("$vaultId/$contactId").contact)
+            .jsonObject
+            .getValue("attributes")
+            .jsonObject
+
+    /** Writes [changes] into the contact's attributes and answers the contact as it now reads. */
+    private fun changeContact(
+        vaultId: String,
+        contactId: String,
+        changes: Map<String, JsonElement>,
+    ): MockResponse {
+        val fixture = contactPages.getValue("$vaultId/$contactId")
+        val contact = Json.parseToJsonElement(fixture.contact).jsonObject
+        var attributes = JsonObject(contact.getValue("attributes").jsonObject + changes)
+        if ("first_name" in changes || "last_name" in changes) {
+            val name = listOf("first_name", "last_name").mapNotNull { (attributes[it] as? JsonPrimitive)?.contentOrNull }.joinToString(" ")
+            attributes = JsonObject(attributes + ("name" to JsonPrimitive(name)))
+        }
+        val changed = JsonObject(contact + ("attributes" to attributes)).toString()
+        contactPages["$vaultId/$contactId"] = fixture.copy(contact = changed)
+        return json("""{"data":$changed}""")
+    }
+
+    /** `DELETE …/contacts/{c}`: gone with 204; the Me contact is refused. */
+    private fun deleteContact(
+        vaultId: String,
+        contactId: String,
+    ): MockResponse {
+        if (attributesOf(vaultId, contactId)["is_me"]?.jsonPrimitive?.boolean == true) {
+            return json(
+                """{"message":"The contact that represents you stays.","errors":{"contact":["The contact that represents you stays."]}}""",
+                422,
+            )
+        }
+        contactPages.remove("$vaultId/$contactId")
+        return MockResponse.Builder().code(204).build()
+    }
+
+    private fun makePartial(
+        vaultId: String,
+        contactId: String,
+    ): MockResponse {
+        val attributes = attributesOf(vaultId, contactId)
+        if (attributes["is_me"]?.jsonPrimitive?.boolean == true || attributes["is_archived"]?.jsonPrimitive?.boolean == true) {
+            return json("""{"message":"No.","errors":{"partial":["This contact stays full."]}}""", 422)
+        }
+        return changeContact(vaultId, contactId, mapOf("is_partial" to JsonPrimitive(true)))
+    }
+
+    /** `PUT …/template`: the contact follows the version sent, or the template's newest one. */
+    private fun changeTemplate(
+        request: RecordedRequest,
+        vaultId: String,
+        contactId: String,
+    ): MockResponse {
+        val body = Json.parseToJsonElement(request.body?.utf8().orEmpty()).jsonObject
+        val templateId = body.getValue("template").jsonPrimitive.content
+        val template =
+            templates
+                .map {
+                    Json
+                        .parseToJsonElement(
+                            it,
+                        ).jsonObject
+                }.firstOrNull { it["id"]?.jsonPrimitive?.content == templateId }
+        val name = template?.get("attributes")?.jsonObject?.get("name") ?: return notFound()
+        val version =
+            body["structure_version_id"]
+                ?: Json.parseToJsonElement(templateVersions[templateId].orEmpty().first()).jsonObject.getValue("id")
+        return changeContact(
+            vaultId,
+            contactId,
+            mapOf(
+                "template_name" to name,
+                "structure_version_id" to JsonPrimitive(version.jsonPrimitive.content.toInt()),
+            ),
+        )
+    }
+
+    /** `POST` and `DELETE …/avatar`: the contact gets a photo, or loses it. */
+    private fun changeAvatar(
+        request: RecordedRequest,
+        vaultId: String,
+        contactId: String,
+    ): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (contactPages["$vaultId/$contactId"] == null) return notFound()
+        return if (request.method == "POST") {
+            if (uploadsOff) return notFound()
+            avatars[contactId] = request.body?.toByteArray() ?: ByteArray(0)
+            changeContact(vaultId, contactId, mapOf("avatar" to buildJsonObject { put("id", "file-$contactId") }))
+        } else {
+            avatars.remove(contactId)
+            changeContact(vaultId, contactId, mapOf("avatar" to JsonNull))
+        }
     }
 
     /** One page of [items], honouring `page` and `per_page` as the instance does. */
@@ -709,7 +911,10 @@ class FakeMonica(
         const val CODE = "the-code"
         private val AVATAR_PATH = Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+)/avatar")
         private val CONTACT_PATH =
-            Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+?)(?:/(pages|reminder-occurrences|reminders|relationships|groups|favourite))?")
+            Regex(
+                "/api/v1/vaults/([^/]+)/contacts/([^/]+?)(?:/(pages|reminder-occurrences|reminders|relationships|groups|favourite|name|partial|template|template-preview))?",
+            )
+        private val TEMPLATE_VERSIONS_PATH = Regex("/api/v1/templates/([^/]+)/versions")
         private val SEARCH_PATH = Regex("/api/v1/vaults/([^/]+)/search")
         private val VAULT_LIST_PATH = Regex("/api/v1/vaults/([^/]+)/(life-events|reminder-occurrences|contacts)")
 

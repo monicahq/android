@@ -105,6 +105,10 @@ fun ContactRoute(
     onDashboard: () -> Unit,
     onPeople: () -> Unit,
     onContact: (String) -> Unit,
+    onEdit: () -> Unit = {},
+    /** The contact was changed from their edit screen: read again, then [onEditedSeen]. */
+    edited: Boolean = false,
+    onEditedSeen: () -> Unit = {},
     viewModel: ContactViewModel =
         viewModel(key = "contact-$vaultId-$contactId", factory = ContactViewModel.factory(vaultId, contactId)),
     addReminder: AddReminderViewModel =
@@ -114,6 +118,12 @@ fun ContactRoute(
     val adding by addReminder.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val addFocus = remember { FocusRequester() }
+    LaunchedEffect(edited) {
+        if (edited) {
+            viewModel.edited()
+            onEditedSeen()
+        }
+    }
     // Accepted: close the sheet, read the reminders again and say so.
     LaunchedEffect(adding.added) {
         if (adding.added) {
@@ -139,6 +149,7 @@ fun ContactRoute(
                 onDashboard = onDashboard,
                 onPeople = onPeople,
                 onContact = onContact,
+                onEdit = onEdit,
                 onQuickAction = { action ->
                     val uri = actionUri(action, uiState.reach) ?: return@ContactActions
                     val intent =
@@ -211,6 +222,8 @@ data class ContactActions(
     val onPeople: () -> Unit = {},
     /** Opens another contact of the vault: a family member, a relationship. */
     val onContact: (String) -> Unit = {},
+    /** Opens the contact's edit screen (specs/014-contact-edit). */
+    val onEdit: () -> Unit = {},
     val onQuickAction: (QuickAction) -> Unit = {},
     val onMessageShown: () -> Unit = {},
     val onTryAgain: () -> Unit = {},
@@ -282,7 +295,7 @@ fun ContactScreen(
     Scaffold(
         modifier = modifier.fillMaxSize().semantics { paneTitle = name },
         containerColor = MaterialTheme.colorScheme.surface,
-        topBar = { ContactTopBar(header?.name, actions.onBack) },
+        topBar = { ContactTopBar(header?.name, actions.onBack, onEdit = actions.onEdit.takeIf { header != null }) },
         bottomBar = { VaultNavigationBar(VaultTab.People, onDashboard = actions.onDashboard, onPeople = actions.onPeople) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
@@ -317,6 +330,8 @@ fun ContactScreen(
 private fun ContactTopBar(
     name: String?,
     onBack: () -> Unit,
+    /** Null until the contact is shown. */
+    onEdit: (() -> Unit)?,
 ) {
     Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(
@@ -338,11 +353,11 @@ private fun ContactTopBar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
             )
-            // Writing comes later: shown, inactive (FR-011).
-            TextButton(onClick = {}, enabled = false, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = { onEdit?.invoke() }, enabled = onEdit != null, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(16.dp))
                 Text(stringResource(R.string.contact_edit), modifier = Modifier.padding(start = 6.dp))
             }
+            // Writing more comes later: shown, inactive (FR-011).
             IconButton(onClick = {}, enabled = false) {
                 Icon(
                     painterResource(R.drawable.ic_more),

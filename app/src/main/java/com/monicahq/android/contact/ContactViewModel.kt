@@ -319,6 +319,17 @@ class ContactViewModel(
         }
     }
 
+    /**
+     * The contact was changed from their edit screen: read the header and every part again, keeping
+     * what is on screen until the answers replace it (specs/014-contact-edit, research R8).
+     */
+    fun edited() {
+        viewModelScope.launch {
+            launch { loadHeader() }
+            ContactUiState.LISTED_PARTS.forEach { part -> launch { loadPart(part) } }
+        }
+    }
+
     fun messageShown() {
         state.update { it.copy(message = null) }
     }

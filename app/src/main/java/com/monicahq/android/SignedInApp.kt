@@ -14,6 +14,7 @@ import androidx.navigation.toRoute
 import com.monicahq.android.account.AccountSheet
 import com.monicahq.android.account.AccountViewModel
 import com.monicahq.android.account.SignOutDialog
+import com.monicahq.android.contact.ContactEditRoute
 import com.monicahq.android.contact.ContactRoute
 import com.monicahq.android.contact.PeopleRoute
 import com.monicahq.android.search.SearchRoute
@@ -34,10 +35,14 @@ data class VaultDestination(
     val id: String,
 )
 
-/** The people of one vault; above its dashboard, so back returns to it. */
+/**
+ * The people of one vault; above its dashboard, so back returns to it. [deletedName] names a
+ * contact just deleted, said once (specs/014-contact-edit).
+ */
 @Serializable
 data class PeopleDestination(
     val vaultId: String,
+    val deletedName: String? = null,
 )
 
 /** The search of one vault; above its dashboard, so back returns to it. */
@@ -52,6 +57,16 @@ data class ContactDestination(
     val vaultId: String,
     val contactId: String,
 )
+
+/** The edit screen of a contact; above their page, which reads them again after a change. */
+@Serializable
+data class ContactEditDestination(
+    val vaultId: String,
+    val contactId: String,
+)
+
+/** Set on the contact's entry when their edit screen changed them (research R8). */
+private const val CONTACT_EDITED = "contact_edited"
 
 /** The vault creation form; the default option is offered only when the account has vaults. */
 @Serializable
@@ -117,6 +132,7 @@ fun SignedInApp(
         composable<PeopleDestination> { entry ->
             PeopleRoute(
                 vaultId = entry.toRoute<PeopleDestination>().vaultId,
+                deletedName = entry.toRoute<PeopleDestination>().deletedName,
                 accountInitials = account.initials,
                 onAccountClick = accountViewModel::openSheet,
                 // Another vault's people, above that vault's dashboard: back leads to it, then to the list.
@@ -136,6 +152,7 @@ fun SignedInApp(
         }
         composable<ContactDestination> { entry ->
             val route = entry.toRoute<ContactDestination>()
+            val edited by entry.savedStateHandle.getStateFlow(CONTACT_EDITED, false).collectAsStateWithLifecycle()
             ContactRoute(
                 vaultId = route.vaultId,
                 contactId = route.contactId,
@@ -151,6 +168,25 @@ fun SignedInApp(
                 },
                 // Another person of the vault, above this one: back walks back through them.
                 onContact = { contactId -> entry.ifOnTop { navController.navigate(ContactDestination(route.vaultId, contactId)) } },
+                onEdit = { entry.ifOnTop { navController.navigate(ContactEditDestination(route.vaultId, route.contactId)) } },
+                edited = edited,
+                onEditedSeen = { entry.savedStateHandle[CONTACT_EDITED] = false },
+            )
+        }
+        composable<ContactEditDestination> { entry ->
+            val route = entry.toRoute<ContactEditDestination>()
+            ContactEditRoute(
+                vaultId = route.vaultId,
+                contactId = route.contactId,
+                onEdited = { navController.previousBackStackEntry?.savedStateHandle?.set(CONTACT_EDITED, true) },
+                onClosed = { entry.ifOnTop { navController.popBackStack() } },
+                // Back from People leads to the dashboard, never to the contact deleted.
+                onDeleted = { name ->
+                    entry.ifOnTop {
+                        navController.showVault(route.vaultId)
+                        navController.navigate(PeopleDestination(route.vaultId, deletedName = name))
+                    }
+                },
             )
         }
         composable<NewVaultDestination> { entry ->

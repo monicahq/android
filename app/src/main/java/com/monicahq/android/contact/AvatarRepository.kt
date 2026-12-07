@@ -69,6 +69,11 @@ class AvatarRepository(
         return avatar
     }
 
+    /** Drops the photo kept for [url]: it changed on the instance, and the next ask fetches it again. */
+    suspend fun forget(url: String) {
+        mutex.withLock { memory.remove(url) }
+    }
+
     companion object {
         /** As the instance's `Cache-Control: private, max-age=3600`. */
         val MAX_AGE = TimeUnit.HOURS.toMillis(1)

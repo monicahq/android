@@ -73,3 +73,9 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Privacy: Files opened from a contact are erased with the copy kept on the phone, and photos are never stored.
 * Contact: The star on the contact's face marks them as a favourite, or takes the mark off, and People and the vault dashboard follow.
 * Vaults: Tapping a person in Favourite people or Recently viewed on the vault dashboard opens their page.
+* Contact: The Edit button opens the contact's edit page, as on the web; it shows the last copy without a connection.
+* Contact: Correct a contact's name part by part: prefix, first, middle and last name, suffix, nickname and name before marriage. Leaving with unsaved changes asks first.
+* Contact: Give a contact a photo from the phone's photos or the camera, or take it off; every screen shows the new face.
+* Contact: Move a contact to another template or version, after seeing what moves to Unused answers and which reminders stop.
+* Contact: Make a contact partial, with the web's explanation and confirmation.
+* Contact: Delete a contact after confirming; People then says who was deleted. The contact that represents you cannot be deleted.
