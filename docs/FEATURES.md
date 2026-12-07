@@ -79,3 +79,6 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Contact: Move a contact to another template or version, after seeing what moves to Unused answers and which reminders stop.
 * Contact: Make a contact partial, with the web's explanation and confirmation.
 * Contact: Delete a contact after confirming; People then says who was deleted. The contact that represents you cannot be deleted.
+* Contact: "See the whole timeline" opens every life event of the contact, upcoming ones first then each year with its count, loading more while scrolling.
+* Contact: The whole timeline can be narrowed to a period (upcoming, past or a year) and to an event type, with "Clear filters" to see everything again.
+* Contact: The whole timeline stays readable without a connection, from the last copy kept on the phone, saying it is not up to date.

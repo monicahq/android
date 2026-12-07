@@ -85,6 +85,11 @@ class ContactRepository(
                         json.decodeFromString(LifeEventList.serializer(), it).toTimeline(contactId)
                     }
                 }
+
+                // Read page by page by ContactTimelineRepository, never as one part.
+                ContactPart.WholeTimeline -> {
+                    return ApiResult.NotFound
+                }
             }
         when {
             result is ApiResult.Success -> offlineCopy.contacts.replace(owner, vaultId, contactId, result.value, clock())
@@ -890,20 +895,42 @@ private data class ParticipantObject(
 )
 
 private fun LifeEventList.toTimeline(contactId: String): ContactTimeline {
-    val events =
-        data.mapNotNull { event ->
-            val attributes = event.attributes ?: return@mapNotNull null
-            LifeEventShown(
-                id = event.id ?: return@mapNotNull null,
-                name = attributes.name ?: return@mapNotNull null,
-                happenedOn = attributes.happenedOn?.takeIf { isIsoDate(it) } ?: return@mapNotNull null,
-                precision = datePrecision(attributes.datePrecision),
-                location = attributes.location?.takeIf { it.isNotBlank() },
-                narrative = attributes.narrative?.takeIf { it.isNotBlank() },
-                participants = attributes.participants.filter { it.id != contactId }.mapNotNull { it.name },
-            )
-        }
+    val events = data.mapNotNull { it.toShown(contactId) }
     return ContactTimeline(events, total = maxOf(meta.total, events.size))
+}
+
+/** One page of `GET /vaults/{v}/life-events`, as rows of [contactId]'s timeline. */
+internal class LifeEventPage(
+    val events: List<LifeEventShown>,
+    /** `meta.total`, or the rows read when it is lower. */
+    val total: Int,
+    /** How many life events the instance sent, rows left out included: none ends the list. */
+    val received: Int,
+)
+
+/** Reads a page of life events; one missing its id, name or a valid date is left out. */
+internal fun lifeEventPage(
+    body: String,
+    contactId: String,
+): LifeEventPage {
+    val list = lifeEventJson.decodeFromString(LifeEventList.serializer(), body)
+    val events = list.data.mapNotNull { it.toShown(contactId) }
+    return LifeEventPage(events, total = maxOf(list.meta.total, events.size), received = list.data.size)
+}
+
+private val lifeEventJson = Json { ignoreUnknownKeys = true }
+
+private fun LifeEventObject.toShown(contactId: String): LifeEventShown? {
+    val attributes = attributes ?: return null
+    return LifeEventShown(
+        id = id ?: return null,
+        name = attributes.name ?: return null,
+        happenedOn = attributes.happenedOn?.takeIf { isIsoDate(it) } ?: return null,
+        precision = datePrecision(attributes.datePrecision),
+        location = attributes.location?.takeIf { it.isNotBlank() },
+        narrative = attributes.narrative?.takeIf { it.isNotBlank() },
+        participants = attributes.participants.filter { it.id != contactId }.mapNotNull { it.name },
+    )
 }
 
 private fun datePrecision(value: String?): DatePrecision =

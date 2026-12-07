@@ -142,22 +142,17 @@ class PeopleTest {
 
     // Loading more
 
-    private fun list(
-        loaded: Int,
-        nextPage: Int?,
-    ) = PeopleList(PeopleFilter.Everybody, (1..loaded).map { person("p$it") }, total = 130, nextPage = nextPage)
-
     @Test
     fun `the next page loads when one of the last ten rows shows`() {
-        assertFalse(shouldLoadMore(lastVisibleIndex = 39, list = list(50, 2), loading = false))
-        assertTrue(shouldLoadMore(lastVisibleIndex = 40, list = list(50, 2), loading = false))
-        assertTrue(shouldLoadMore(lastVisibleIndex = 49, list = list(50, 2), loading = false))
+        assertFalse(shouldLoadMore(lastVisibleIndex = 39, loaded = 50, hasNext = true, loading = false))
+        assertTrue(shouldLoadMore(lastVisibleIndex = 40, loaded = 50, hasNext = true, loading = false))
+        assertTrue(shouldLoadMore(lastVisibleIndex = 49, loaded = 50, hasNext = true, loading = false))
     }
 
     @Test
     fun `nothing more loads once everybody is there or while a page loads`() {
-        assertFalse(shouldLoadMore(lastVisibleIndex = 49, list = list(50, null), loading = false))
-        assertFalse(shouldLoadMore(lastVisibleIndex = 49, list = list(50, 2), loading = true))
+        assertFalse(shouldLoadMore(lastVisibleIndex = 49, loaded = 50, hasNext = false, loading = false))
+        assertFalse(shouldLoadMore(lastVisibleIndex = 49, loaded = 50, hasNext = true, loading = true))
     }
 
     // Search failures

@@ -14,6 +14,7 @@ import com.monicahq.android.contact.AvatarRepository
 import com.monicahq.android.contact.ContactChanges
 import com.monicahq.android.contact.ContactFiles
 import com.monicahq.android.contact.ContactRepository
+import com.monicahq.android.contact.ContactTimelineRepository
 import com.monicahq.android.contact.ContentPhotoSource
 import com.monicahq.android.contact.PeopleRepository
 import com.monicahq.android.contact.PhotoSource
@@ -87,6 +88,7 @@ class MonicaApplication : Application() {
         ContactRepository(sessionManager, offlineCopy, changes = contactChanges, avatars = avatarRepository)
     }
     val templateRepository: TemplateRepository by lazy { TemplateRepository(sessionManager) }
+    val contactTimelineRepository: ContactTimelineRepository by lazy { ContactTimelineRepository(sessionManager, offlineCopy) }
 
     /** Photos picked or taken for a contact; the camera's lands with the opened files (specs/014). */
     val photoSource: PhotoSource by lazy { ContentPhotoSource(this, openedFilesDirectory, Dispatchers.IO) }

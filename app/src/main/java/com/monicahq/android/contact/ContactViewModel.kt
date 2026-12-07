@@ -78,8 +78,9 @@ data class ContactUiState(
     private inline fun <reified T : ContactPartContent> loaded(part: ContactPart): T? = (parts[part] as? PartState.Loaded)?.content as? T
 
     companion object {
-        /** The parts below the header, each loaded and kept on its own. */
-        val LISTED_PARTS = ContactPart.entries - ContactPart.Contact
+        /** The parts below the header, each loaded and kept on its own. The whole timeline has its own screen. */
+        val LISTED_PARTS =
+            listOf(ContactPart.Pages, ContactPart.Reminders, ContactPart.Relationships, ContactPart.Groups, ContactPart.Timeline)
     }
 }
 

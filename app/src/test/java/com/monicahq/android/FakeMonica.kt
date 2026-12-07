@@ -280,6 +280,14 @@ class FakeMonica(
     var templatePreview: String =
         """{"is_change":true,"set_aside":[],"brought_back":[],"reminders_stopped":[],"reminders_restarted":[],"hidden_count":0}"""
 
+    /** The key owner's today, separating upcoming life events from past ones (specs/015). */
+    @Volatile
+    var today: String = "2026-12-07"
+
+    /** The account's life event categories and types, as `data` objects (`ContactJson`). */
+    val lifeEventCategories = CopyOnWriteArrayList<String>()
+    val lifeEventTypes = CopyOnWriteArrayList<String>()
+
     /** The account's relationship types (`GET /relationship-types`), as `data` objects. */
     val relationshipTypes = CopyOnWriteArrayList<String>()
 
@@ -316,6 +324,14 @@ class FakeMonica(
 
             contact != null -> {
                 contactPage(request, contact.groupValues[1], contact.groupValues[2], contact.groupValues[3])
+            }
+
+            path == "/api/v1/life-event-categories" -> {
+                if (authorized(request)) paged(request, lifeEventCategories) else unauthenticated()
+            }
+
+            path == "/api/v1/life-event-types" -> {
+                if (authorized(request)) paged(request, lifeEventTypes) else unauthenticated()
             }
 
             path == "/api/v1/relationship-types" -> {
@@ -442,9 +458,23 @@ class FakeMonica(
                     val contactId = request.url.queryParameter("contact")
                     if (contactId != null) {
                         val fixture = contactPages["$vaultId/$contactId"] ?: return notFound()
-                        return paged(request, fixture.lifeEvents)
+                        val slice = request.url.queryParameter("slice")
+                        if (slice != null && slice != "upcoming" && slice != "past" && !Regex("\\d{4}").matches(slice)) {
+                            return json("""{"message":"The slice is invalid.","errors":{"slice":["The slice is invalid."]}}""", code = 422)
+                        }
+                        val chosen =
+                            fixture.lifeEvents
+                                .filter { request.url.queryParameter("life_event_type")?.let { type -> typeOf(it) == type } ?: true }
+                                .filter { slice == null || sliceHolds(slice, dateOf(it)) }
+                        return paged(request, if (slice == "upcoming") chosen.sortedBy { dateOf(it) } else chosen)
                     }
                     lifeEvents[vaultId].orEmpty().map { lifeEventJson(it) }
+                }
+
+                "life-event-slices" -> {
+                    val contactId = request.url.queryParameter("contact")
+                    val fixture = contactPages["$vaultId/$contactId"] ?: return notFound()
+                    return json(slices(fixture.lifeEvents, request.url.queryParameter("life_event_type")))
                 }
 
                 "reminder-occurrences" -> {
@@ -722,6 +752,49 @@ class FakeMonica(
         return json("""{"data":[$data],"meta":{"page":$page,"per_page":$perPage,"total":${items.size}}}""")
     }
 
+    private fun attributesOf(event: String): JsonObject? = Json.parseToJsonElement(event).jsonObject["attributes"]?.jsonObject
+
+    private fun dateOf(event: String): String =
+        attributesOf(event)
+            ?.get("happened_on")
+            ?.jsonPrimitive
+            ?.contentOrNull
+            .orEmpty()
+
+    private fun typeOf(event: String): String? =
+        (attributesOf(event)?.get("life_event_type") as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNull
+
+    /** Whether a life event dated [date] is in [slice], as the instance cuts them on [today]. */
+    private fun sliceHolds(
+        slice: String,
+        date: String,
+    ): Boolean =
+        when (slice) {
+            "upcoming" -> date >= today
+            "past" -> date < today
+            else -> date < today && date.startsWith("$slice-")
+        }
+
+    /** `GET /life-event-slices`: upcoming, past, then each year before today, newest first. */
+    private fun slices(
+        events: List<String>,
+        type: String?,
+    ): String {
+        val dates = events.map { dateOf(it) }
+        val chosen = events.filter { type == null || typeOf(it) == type }.map { dateOf(it) }
+        val years =
+            dates
+                .filter { it < today }
+                .map { it.take(4) }
+                .distinct()
+                .sortedDescending()
+        val rows =
+            (listOf("upcoming") + (if (dates.any { it < today }) listOf("past") else emptyList()) + years).map { slice ->
+                """{"slice":"$slice","count":${chosen.count { sliceHolds(slice, it) }},"total":${dates.count { sliceHolds(slice, it) }}}"""
+            }
+        return """{"data":[${rows.joinToString(",")}],"meta":{"total":${events.size},"today":"$today"}}"""
+    }
+
     private fun lifeEventJson(event: LifeEvent): JsonObject =
         buildJsonObject {
             put("type", "life_event")
@@ -916,7 +989,7 @@ class FakeMonica(
             )
         private val TEMPLATE_VERSIONS_PATH = Regex("/api/v1/templates/([^/]+)/versions")
         private val SEARCH_PATH = Regex("/api/v1/vaults/([^/]+)/search")
-        private val VAULT_LIST_PATH = Regex("/api/v1/vaults/([^/]+)/(life-events|reminder-occurrences|contacts)")
+        private val VAULT_LIST_PATH = Regex("/api/v1/vaults/([^/]+)/(life-events|life-event-slices|reminder-occurrences|contacts)")
 
         fun json(
             body: String,

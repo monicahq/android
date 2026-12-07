@@ -106,6 +106,8 @@ fun ContactRoute(
     onPeople: () -> Unit,
     onContact: (String) -> Unit,
     onEdit: () -> Unit = {},
+    /** Opens the whole timeline, given the name the contact is shown under. */
+    onTimeline: (String) -> Unit = {},
     /** The contact was changed from their edit screen: read again, then [onEditedSeen]. */
     edited: Boolean = false,
     onEditedSeen: () -> Unit = {},
@@ -150,6 +152,7 @@ fun ContactRoute(
                 onPeople = onPeople,
                 onContact = onContact,
                 onEdit = onEdit,
+                onWholeTimeline = { (uiState.header as? HeaderState.Loaded)?.header?.name?.let(onTimeline) },
                 onQuickAction = { action ->
                     val uri = actionUri(action, uiState.reach) ?: return@ContactActions
                     val intent =
@@ -224,6 +227,8 @@ data class ContactActions(
     val onContact: (String) -> Unit = {},
     /** Opens the contact's edit screen (specs/014-contact-edit). */
     val onEdit: () -> Unit = {},
+    /** Opens the contact's whole timeline (specs/015-contact-timeline). */
+    val onWholeTimeline: () -> Unit = {},
     val onQuickAction: (QuickAction) -> Unit = {},
     val onMessageShown: () -> Unit = {},
     val onTryAgain: () -> Unit = {},
