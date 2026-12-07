@@ -45,7 +45,7 @@ Monica's CLAUDE.md, Spec Kit and definition of done.
 - [X] T006 [US0] Add `offer` and `reminder_input` per field in `../monica/app/Http/Resources/ContactPagesResource.php` (and the rows' child fields), eager-loading value list items and the reminder to avoid one query per field
 - [X] T007 [P] [US0] Write a failing test that the MCP tool reading contact pages answers as the endpoint and names the new data, then update its description in `../monica/app/Mcp/`
 - [X] T008 [P] [US0] Document every new attribute in `$contactPagesAttributes` and one sentence in the body of "Get the pages of a contact" in `../monica/resources/docs/api/06-contacts.php`
-- [ ] T009 [US0] Run Monica's definition of done and open its pull request (Conventional Commits, no mention of an assistant)
+- [X] T009 [US0] Run Monica's definition of done and open its pull request (Conventional Commits, no mention of an assistant)
 
 **Checkpoint**: an instance on this branch sends offers; the app stories can be checked by hand against it.
 
