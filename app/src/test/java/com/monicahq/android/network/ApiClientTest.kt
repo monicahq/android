@@ -251,6 +251,94 @@ class ApiClientTest {
         }
 
     @Test
+    fun `a delete sends no body and a 204 is a success`() =
+        runTest {
+            val client = signedInClient()
+            monica.overrides["/api/v1/things/1"] = { MockResponse.Builder().code(204).build() }
+
+            assertEquals(ApiResult.Success(Unit), client.delete("/api/v1/things/1"))
+            val request = monica.requestsTo("/api/v1/things/1").single()
+            assertEquals("DELETE", request.method)
+            assertEquals(0L, request.bodySize)
+            assertEquals("Bearer access-1", request.headers["Authorization"])
+        }
+
+    @Test
+    fun `a delete keeps the instance's refusals`() =
+        runTest {
+            val client = signedInClient()
+            monica.overrides["/api/v1/things/1"] = { FakeMonica.json("""{"message":"No.","errors":{"contact":["Stays."]}}""", 422) }
+            monica.overrides["/api/v1/things/2"] = { FakeMonica.json("{}", 404) }
+
+            assertEquals(ApiResult.Invalid("No.", mapOf("contact" to "Stays.")), client.delete("/api/v1/things/1"))
+            assertEquals(ApiResult.NotFound, client.delete("/api/v1/things/2"))
+        }
+
+    @Test
+    fun `a delete refused with 401 is renewed and sent once more as a delete`() =
+        runTest {
+            val client = signedInClient()
+            monica.validAccessToken = "rotated-elsewhere"
+            monica.overrides["/api/v1/things/1"] = { request ->
+                if (request.headers["Authorization"] == "Bearer ${monica.validAccessToken}") {
+                    MockResponse.Builder().code(204).build()
+                } else {
+                    FakeMonica.json("""{"message":"Unauthenticated."}""", 401)
+                }
+            }
+
+            assertEquals(ApiResult.Success(Unit), client.delete("/api/v1/things/1"))
+            assertEquals(listOf("DELETE", "DELETE"), monica.requestsTo("/api/v1/things/1").map { it.method })
+        }
+
+    @Test
+    fun `a delete answering a body gives it to be read`() =
+        runTest {
+            val client = signedInClient()
+            monica.overrides["/api/v1/things/1"] = { FakeMonica.json("""{"done":true}""") }
+
+            assertEquals(ApiResult.Success("""{"done":true}"""), client.deleteFor("/api/v1/things/1") { it })
+            assertEquals("DELETE", monica.requestsTo("/api/v1/things/1").single().method)
+        }
+
+    @Test
+    fun `a file is posted as a form with its field, name and type`() =
+        runTest {
+            val client = signedInClient()
+            monica.overrides["/api/v1/things"] = { FakeMonica.json("{}") }
+
+            val file = SentFile(byteArrayOf(1, 2, 3), "image/png", "photo.png")
+            assertTrue(client.postFile("/api/v1/things", "avatar", file) { it } is ApiResult.Success)
+            val request = monica.requestsTo("/api/v1/things").single()
+            assertEquals("POST", request.method)
+            assertTrue(request.headers["Content-Type"].orEmpty().startsWith("multipart/form-data"))
+            val body = request.body?.utf8().orEmpty()
+            assertTrue(body.contains("""name="avatar"; filename="photo.png""""))
+            assertTrue(body.contains("Content-Type: image/png"))
+            assertEquals("Bearer access-1", request.headers["Authorization"])
+        }
+
+    @Test
+    fun `a file refused with 401 is renewed and sent whole once more`() =
+        runTest {
+            val client = signedInClient()
+            monica.validAccessToken = "rotated-elsewhere"
+            monica.overrides["/api/v1/things"] = { request ->
+                if (request.headers["Authorization"] == "Bearer ${monica.validAccessToken}") {
+                    FakeMonica.json("{}")
+                } else {
+                    FakeMonica.json("""{"message":"Unauthenticated."}""", 401)
+                }
+            }
+
+            val file = SentFile(ByteArray(10) { 7 }, "image/jpeg", "photo.jpg")
+            assertTrue(client.postFile("/api/v1/things", "avatar", file) { it } is ApiResult.Success)
+            val sent = monica.requestsTo("/api/v1/things")
+            assertEquals(2, sent.size)
+            assertEquals(sent[0].bodySize, sent[1].bodySize)
+        }
+
+    @Test
     fun `a get stays a get and a post stays a post`() =
         runTest {
             val client = signedInClient()

@@ -1,7 +1,9 @@
 package com.monicahq.android.contact
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -45,6 +47,8 @@ data class PeopleUiState(
     val vaults: List<Vault> = emptyList(),
     /** The photos fetched so far, by address. A row missing here shows its initials. */
     val avatars: Map<String, Avatar> = emptyMap(),
+    /** The contact just deleted from their edit screen: said once (specs/014-contact-edit). */
+    val deletedName: String? = null,
 ) {
     /** The rows in the web's runs (research R4). */
     val groups: List<PeopleGroup>
@@ -102,8 +106,12 @@ class PeopleViewModel(
     avatars: AvatarRepository,
     private val searchDelayMillis: Long = SEARCH_DELAY_MILLIS,
     private val changes: ContactChanges = ContactChanges(),
+    /** The contact deleted on the way here, if any. */
+    deletedName: String? = null,
+    private val saved: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
-    private val state = MutableStateFlow(PeopleUiState())
+    // Said once: not again when the screen is created anew.
+    private val state = MutableStateFlow(PeopleUiState(deletedName = deletedName.takeIf { saved.get<Boolean>(DELETED_SHOWN) != true }))
     val uiState: StateFlow<PeopleUiState> = state.asStateFlow()
 
     private val queries = MutableStateFlow("")
@@ -332,15 +340,32 @@ class PeopleViewModel(
         photos.fetch(rows.mapNotNull { it.avatarUrl }, state.value.avatars.keys)
     }
 
+    /** The deletion was said. */
+    fun deletedShown() {
+        saved[DELETED_SHOWN] = true
+        state.update { it.copy(deletedName = null) }
+    }
+
     companion object {
         const val SEARCH_DELAY_MILLIS = 300L
+        private const val DELETED_SHOWN = "deletedShown"
 
-        fun factory(vaultId: String) =
-            viewModelFactory {
-                initializer {
-                    val app = this[APPLICATION_KEY] as MonicaApplication
-                    PeopleViewModel(vaultId, app.vaultRepository, app.peopleRepository, app.avatarRepository, changes = app.contactChanges)
-                }
+        fun factory(
+            vaultId: String,
+            deletedName: String? = null,
+        ) = viewModelFactory {
+            initializer {
+                val app = this[APPLICATION_KEY] as MonicaApplication
+                PeopleViewModel(
+                    vaultId,
+                    app.vaultRepository,
+                    app.peopleRepository,
+                    app.avatarRepository,
+                    changes = app.contactChanges,
+                    deletedName = deletedName,
+                    saved = createSavedStateHandle(),
+                )
             }
+        }
     }
 }

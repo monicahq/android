@@ -1,5 +1,6 @@
 package com.monicahq.android.contact
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -39,7 +40,11 @@ class PeopleViewModelTest {
 
     private var created = 0
 
-    private fun viewModel(id: String = "vault-1"): PeopleViewModel {
+    private fun viewModel(
+        id: String = "vault-1",
+        deletedName: String? = null,
+        saved: SavedStateHandle = SavedStateHandle(),
+    ): PeopleViewModel {
         val factory =
             viewModelFactory {
                 initializer {
@@ -49,6 +54,8 @@ class PeopleViewModelTest {
                         graph.peopleRepository,
                         graph.avatarRepository,
                         changes = graph.contactChanges,
+                        deletedName = deletedName,
+                        saved = saved,
                     )
                 }
             }
@@ -503,5 +510,22 @@ class PeopleViewModelTest {
 
             viewModel.closeSwitcher()
             assertFalse(viewModel.uiState.value.switcherOpen)
+        }
+
+    // A contact deleted on the way here (specs/014-contact-edit)
+
+    @Test
+    fun `the contact just deleted is said once, not again when the screen is created anew`() =
+        runTest {
+            signedIn()
+            val saved = SavedStateHandle()
+            val viewModel = viewModel(deletedName = "Chandler Bing", saved = saved)
+
+            assertEquals("Chandler Bing", viewModel.uiState.value.deletedName)
+            viewModel.deletedShown()
+            assertNull(viewModel.uiState.value.deletedName)
+
+            assertNull(viewModel(deletedName = "Chandler Bing", saved = saved).uiState.value.deletedName)
+            assertNull(viewModel().uiState.value.deletedName)
         }
 }

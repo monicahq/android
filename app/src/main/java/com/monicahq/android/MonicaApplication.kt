@@ -14,7 +14,10 @@ import com.monicahq.android.contact.AvatarRepository
 import com.monicahq.android.contact.ContactChanges
 import com.monicahq.android.contact.ContactFiles
 import com.monicahq.android.contact.ContactRepository
+import com.monicahq.android.contact.ContentPhotoSource
 import com.monicahq.android.contact.PeopleRepository
+import com.monicahq.android.contact.PhotoSource
+import com.monicahq.android.contact.TemplateRepository
 import com.monicahq.android.instance.InstanceChecker
 import com.monicahq.android.instance.InstanceRepository
 import com.monicahq.android.network.HttpClients
@@ -80,7 +83,13 @@ class MonicaApplication : Application() {
 
     /** Which vault's contacts were just changed from the app (specs/012-contact-favourite). */
     val contactChanges = ContactChanges()
-    val contactRepository: ContactRepository by lazy { ContactRepository(sessionManager, offlineCopy, changes = contactChanges) }
+    val contactRepository: ContactRepository by lazy {
+        ContactRepository(sessionManager, offlineCopy, changes = contactChanges, avatars = avatarRepository)
+    }
+    val templateRepository: TemplateRepository by lazy { TemplateRepository(sessionManager) }
+
+    /** Photos picked or taken for a contact; the camera's lands with the opened files (specs/014). */
+    val photoSource: PhotoSource by lazy { ContentPhotoSource(this, openedFilesDirectory, Dispatchers.IO) }
 
     val signInManager: SignInManager by lazy {
         SignInManager(authStore, instanceChecker, tokenClient, sessionManager, deviceName())

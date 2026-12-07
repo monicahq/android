@@ -4,6 +4,7 @@ import com.monicahq.android.auth.SessionManager
 import com.monicahq.android.auth.SessionState
 import com.monicahq.android.network.ApiClient
 import com.monicahq.android.network.ApiResult
+import com.monicahq.android.network.SentFile
 import com.monicahq.android.offline.Cached
 import com.monicahq.android.offline.OfflineCopy
 import com.monicahq.android.offline.Owner
@@ -34,6 +35,8 @@ class ContactRepository(
     private val offlineCopy: OfflineCopy,
     private val clock: () -> Long = System::currentTimeMillis,
     private val changes: ContactChanges = ContactChanges(),
+    /** The faces kept in memory, forgotten when a photo changes. */
+    private val avatars: AvatarRepository? = null,
 ) {
     /** The part kept on the phone, shown before (or instead of) the instance's answer. */
     suspend fun cachedPart(
@@ -183,10 +186,151 @@ class ContactRepository(
         val owner = owner() ?: return ApiResult.Discarded
         val client = sessions.apiClient() ?: return ApiResult.Discarded
         val body = buildJsonObject { put("favourite", favourite) }
+        return keepHeader(owner, vaultId, contactId) {
+            client.put("${base(vaultId, contactId)}/favourite", body.toString(), header(client, vaultId))
+        }
+    }
+
+    /**
+     * Changes the parts of the name in [changes], by API key, a null clearing one
+     * (specs/014-contact-edit/contracts/api.md). The answer is kept as [setFavourite] does.
+     */
+    suspend fun updateName(
+        vaultId: String,
+        contactId: String,
+        changes: Map<String, String?>,
+    ): ApiResult<ContactHeader> {
+        val owner = owner() ?: return ApiResult.Discarded
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val body = buildJsonObject { changes.forEach { (key, value) -> put(key, value) } }
+        return keepHeader(
+            owner,
+            vaultId,
+            contactId,
+        ) { client.put("${base(vaultId, contactId)}/name", body.toString(), header(client, vaultId)) }
+    }
+
+    /**
+     * Sends the contact to the vault's trash. Gone already counts as done: either way every part kept
+     * on the phone is removed and the vault is said changed. The Me contact is refused (422).
+     */
+    suspend fun delete(
+        vaultId: String,
+        contactId: String,
+    ): ApiResult<Unit> {
+        val owner = owner() ?: return ApiResult.Discarded
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
         val result =
-            client.put("/api/v1/vaults/$vaultId/contacts/$contactId/favourite", body.toString()) {
-                json.decodeFromString(ContactDocument.serializer(), it).data.toHeader(client.avatarUrl(vaultId))
+            when (val answer = client.delete(base(vaultId, contactId))) {
+                ApiResult.NotFound -> ApiResult.Success(Unit)
+                else -> answer
             }
+        if (result is ApiResult.Success) {
+            offlineCopy.contacts.remove(owner, vaultId, contactId)
+            changes.changed(vaultId)
+        }
+        return result
+    }
+
+    /**
+     * Gives the contact [bytes] as their photo. The photo's address does not change, so the face kept
+     * in [avatars] is forgotten. A 404 while the contact still reads means uploads are off (research R4).
+     */
+    suspend fun putPhoto(
+        vaultId: String,
+        contactId: String,
+        bytes: ByteArray,
+        mediaType: String,
+    ): PhotoAnswer {
+        val owner = owner() ?: return PhotoAnswer.Done(ApiResult.Discarded)
+        val client = sessions.apiClient() ?: return PhotoAnswer.Done(ApiResult.Discarded)
+        val file = SentFile(bytes, mediaType, "photo.${mediaType.substringAfter('/')}")
+        val path = "${base(vaultId, contactId)}/avatar"
+        val answer = client.postFile(path, "avatar", file, header(client, vaultId))
+        if (answer == ApiResult.NotFound && client.get(base(vaultId, contactId)) { } is ApiResult.Success) {
+            return PhotoAnswer.UploadsOff
+        }
+        val result = keepHeader(owner, vaultId, contactId) { answer }
+        if (result is ApiResult.Success) avatars?.forget(client.avatarUrl(vaultId)(contactId))
+        return PhotoAnswer.Done(result)
+    }
+
+    /** Takes the contact's photo off: they are drawn as their initials again. */
+    suspend fun removePhoto(
+        vaultId: String,
+        contactId: String,
+    ): ApiResult<ContactHeader> {
+        val owner = owner() ?: return ApiResult.Discarded
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val result =
+            keepHeader(owner, vaultId, contactId) { client.deleteFor("${base(vaultId, contactId)}/avatar", header(client, vaultId)) }
+        if (result is ApiResult.Success) avatars?.forget(client.avatarUrl(vaultId)(contactId))
+        return result
+    }
+
+    /** Makes the contact partial. The Me contact and archived ones are refused (422). */
+    suspend fun setPartial(
+        vaultId: String,
+        contactId: String,
+    ): ApiResult<ContactHeader> {
+        val owner = owner() ?: return ApiResult.Discarded
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val body = buildJsonObject { put("partial", true) }
+        return keepHeader(
+            owner,
+            vaultId,
+            contactId,
+        ) { client.put("${base(vaultId, contactId)}/partial", body.toString(), header(client, vaultId)) }
+    }
+
+    /** What moving the contact to [templateId] (at [versionId], else its published version) would do. */
+    suspend fun previewTemplate(
+        vaultId: String,
+        contactId: String,
+        templateId: String,
+        versionId: String?,
+    ): ApiResult<TemplatePreview> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val version = versionId?.let { "&structure_version_id=$it" }.orEmpty()
+        return client.get("${base(vaultId, contactId)}/template-preview?template=$templateId$version") {
+            json
+                .decodeFromString(PreviewDocument.serializer(), it)
+                .data.attributes
+                .toPreview()
+        }
+    }
+
+    /** Moves the contact to [templateId] at [versionId]; their pages are read again afterwards. */
+    suspend fun changeTemplate(
+        vaultId: String,
+        contactId: String,
+        templateId: String,
+        versionId: String?,
+    ): ApiResult<ContactHeader> {
+        val owner = owner() ?: return ApiResult.Discarded
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val body =
+            buildJsonObject {
+                put("template", templateId)
+                versionId?.toLongOrNull()?.let { put("structure_version_id", it) }
+            }
+        return keepHeader(owner, vaultId, contactId) {
+            client.put("${base(vaultId, contactId)}/template", body.toString(), header(client, vaultId))
+        }
+    }
+
+    /**
+     * Runs a change answering the contact as it now reads: the answer is kept on the phone and the
+     * vault is said changed, so the lists behind the page read it again. A contact the instance does
+     * not know is removed from the phone. Nothing is kept otherwise.
+     */
+    private suspend fun keepHeader(
+        owner: Owner,
+        vaultId: String,
+        contactId: String,
+        call: suspend () -> ApiResult<ContactHeader>,
+    ): ApiResult<ContactHeader> {
+        val result = call()
         when (result) {
             is ApiResult.Success -> {
                 offlineCopy.contacts.replace(owner, vaultId, contactId, result.value, clock())
@@ -201,6 +345,16 @@ class ContactRepository(
         }
         return result
     }
+
+    private fun base(
+        vaultId: String,
+        contactId: String,
+    ) = "/api/v1/vaults/$vaultId/contacts/$contactId"
+
+    private fun header(
+        client: ApiClient,
+        vaultId: String,
+    ): (String) -> ContactHeader = { json.decodeFromString(ContactDocument.serializer(), it).data.toHeader(client.avatarUrl(vaultId)) }
 
     /** Whom an answer will be kept for; taken before the call, so a later sign-out drops the write. */
     private fun owner(): Owner? = (sessions.state.value as? SessionState.SignedIn)?.let { Owner(it.instanceUrl, it.user.id) }
@@ -220,6 +374,16 @@ class ContactRepository(
         /** How many past life events the Timeline block shows. */
         const val TIMELINE_ROWS = 5
     }
+}
+
+/** What putting a photo came to. */
+sealed interface PhotoAnswer {
+    data class Done(
+        val result: ApiResult<ContactHeader>,
+    ) : PhotoAnswer
+
+    /** The instance takes no files from this account for now. */
+    data object UploadsOff : PhotoAnswer
 }
 
 /** A failed answer, typed for any part. Only called on what is not a [ApiResult.Success]. */
@@ -268,6 +432,16 @@ private data class ContactAttributes(
     @SerialName("template_name") val templateName: String? = null,
     /** Seconds since 1970. */
     @SerialName("last_interaction_at") val lastInteractionAt: Long? = null,
+    val prefix: String? = null,
+    @SerialName("first_name") val firstName: String? = null,
+    @SerialName("middle_name") val middleName: String? = null,
+    @SerialName("last_name") val lastName: String? = null,
+    val suffix: String? = null,
+    val nickname: String? = null,
+    @SerialName("maiden_name") val maidenName: String? = null,
+    /** A number on the instance; kept as text. */
+    @SerialName("structure_version_id") val structureVersionId: JsonPrimitive? = null,
+    @SerialName("name_representations") val nameRepresentations: List<JsonElement> = emptyList(),
 )
 
 private fun ContactObject.toHeader(avatarUrl: (String) -> String) =
@@ -284,7 +458,63 @@ private fun ContactObject.toHeader(avatarUrl: (String) -> String) =
         age = attributes.age,
         templateName = attributes.templateName,
         lastInTouchAt = attributes.lastInteractionAt?.let { TimeUnit.SECONDS.toMillis(it) },
+        nameParts =
+            ContactName(
+                prefix = attributes.prefix.orEmpty(),
+                firstName = attributes.firstName.orEmpty(),
+                middleName = attributes.middleName.orEmpty(),
+                lastName = attributes.lastName.orEmpty(),
+                suffix = attributes.suffix.orEmpty(),
+                nickname = attributes.nickname.orEmpty(),
+                maidenName = attributes.maidenName.orEmpty(),
+            ),
+        structureVersionId = attributes.structureVersionId?.takeIf { it !is JsonNull }?.contentOrNull,
+        otherNameWays = attributes.nameRepresentations.size > 1,
     )
+
+@Serializable
+private data class PreviewDocument(
+    val data: PreviewObject,
+)
+
+@Serializable
+private data class PreviewObject(
+    val attributes: PreviewAttributes = PreviewAttributes(),
+)
+
+@Serializable
+private data class PreviewAttributes(
+    @SerialName("is_change") val isChange: Boolean = true,
+    @SerialName("set_aside") val setAside: List<PreviewFieldObject> = emptyList(),
+    @SerialName("brought_back") val broughtBack: List<PreviewFieldObject> = emptyList(),
+    @SerialName("reminders_stopped") val remindersStopped: List<PreviewReminderObject> = emptyList(),
+    @SerialName("reminders_restarted") val remindersRestarted: List<PreviewReminderObject> = emptyList(),
+    @SerialName("hidden_count") val hiddenCount: Int = 0,
+)
+
+@Serializable
+private data class PreviewFieldObject(
+    val label: String? = null,
+    val section: String? = null,
+    val count: Int = 1,
+)
+
+@Serializable
+private data class PreviewReminderObject(
+    val label: String? = null,
+)
+
+private fun PreviewAttributes.toPreview() =
+    TemplatePreview(
+        isChange = isChange,
+        setAside = setAside.mapNotNull { it.toField() },
+        broughtBack = broughtBack.mapNotNull { it.toField() },
+        remindersStopped = remindersStopped.mapNotNull { it.label },
+        remindersRestarted = remindersRestarted.mapNotNull { it.label },
+        hiddenCount = hiddenCount,
+    )
+
+private fun PreviewFieldObject.toField(): PreviewField? = label?.let { PreviewField(it, section.orEmpty(), count) }
 
 @Serializable
 private data class PagesDocument(

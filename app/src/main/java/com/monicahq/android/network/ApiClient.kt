@@ -13,8 +13,10 @@ import okhttp3.Dispatcher
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 /** The outcome of a request to the instance. */
@@ -81,7 +83,7 @@ class ApiClient internal constructor(
     internal suspend fun <T> get(
         path: String,
         parse: (String) -> T,
-    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), "GET", jsonBody = null, JSON_ACCEPT) { parse(it.decodeToString()) }
+    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), "GET", body = null, JSON_ACCEPT) { parse(it.decodeToString()) }
 
     /**
      * `GET` an image at the absolute [url] the instance gave (a contact's photo), as bytes. Only an
@@ -90,7 +92,7 @@ class ApiClient internal constructor(
      */
     internal suspend fun getImage(url: String): ApiResult<ByteArray> {
         val address = url.toHttpUrlOrNull()?.takeIf { it.sameOrigin(origin) } ?: return ApiResult.NotFound
-        return request(address, "GET", jsonBody = null, IMAGE_ACCEPT) { it }
+        return request(address, "GET", body = null, IMAGE_ACCEPT) { it }
     }
 
     /**
@@ -99,7 +101,7 @@ class ApiClient internal constructor(
      */
     internal suspend fun getBytes(url: String): ApiResult<ByteArray> {
         val address = url.toHttpUrlOrNull()?.takeIf { it.sameOrigin(origin) } ?: return ApiResult.NotFound
-        return request(address, "GET", jsonBody = null, ANY_ACCEPT) { it }
+        return request(address, "GET", body = null, ANY_ACCEPT) { it }
     }
 
     /**
@@ -110,7 +112,10 @@ class ApiClient internal constructor(
         path: String,
         jsonBody: String,
         parse: (String) -> T,
-    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), "POST", jsonBody, JSON_ACCEPT) { parse(it.decodeToString()) }
+    ): ApiResult<T> =
+        request((instanceUrl + path).toHttpUrl(), "POST", jsonBody.toRequestBody(JSON), JSON_ACCEPT) {
+            parse(it.decodeToString())
+        }
 
     /**
      * `PUT` [jsonBody] to [path]. Retried once after a renewal like a `POST`: the refused attempt
@@ -120,12 +125,45 @@ class ApiClient internal constructor(
         path: String,
         jsonBody: String,
         parse: (String) -> T,
-    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), "PUT", jsonBody, JSON_ACCEPT) { parse(it.decodeToString()) }
+    ): ApiResult<T> =
+        request((instanceUrl + path).toHttpUrl(), "PUT", jsonBody.toRequestBody(JSON), JSON_ACCEPT) { parse(it.decodeToString()) }
+
+    /**
+     * `DELETE` [path], for an answer without a body worth reading (204). Retried once after a renewal
+     * like a `PUT`: the refused attempt never reached the instance's logic.
+     */
+    internal suspend fun delete(path: String): ApiResult<Unit> =
+        request((instanceUrl + path).toHttpUrl(), "DELETE", body = null, JSON_ACCEPT) { }
+
+    /** `DELETE` [path], giving the body of a 2xx answer to [parse] (a contact's photo removed). */
+    internal suspend fun <T> deleteFor(
+        path: String,
+        parse: (String) -> T,
+    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), "DELETE", body = null, JSON_ACCEPT) { parse(it.decodeToString()) }
+
+    /**
+     * `POST` one file to [path] as `multipart/form-data`, in the form field [field] (a contact's
+     * photo). The bytes are held in memory, so the body can be sent again after a renewal.
+     */
+    internal suspend fun <T> postFile(
+        path: String,
+        field: String,
+        file: SentFile,
+        parse: (String) -> T,
+    ): ApiResult<T> {
+        val body =
+            MultipartBody
+                .Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart(field, file.name, file.bytes.toRequestBody(file.mediaType.toMediaType()))
+                .build()
+        return request((instanceUrl + path).toHttpUrl(), "POST", body, JSON_ACCEPT) { parse(it.decodeToString()) }
+    }
 
     private suspend fun <T> request(
         url: okhttp3.HttpUrl,
         method: String,
-        jsonBody: String?,
+        body: RequestBody?,
         accept: String,
         parse: (ByteArray) -> T,
     ): ApiResult<T> {
@@ -136,7 +174,7 @@ class ApiClient internal constructor(
                 Access.Discarded -> return ApiResult.Discarded
                 is Access.Failed -> return ApiResult.Failed(access.error)
             }
-        val first = send(url, method, token, jsonBody, accept)
+        val first = send(url, method, token, body, accept)
         if (first !is Sent.Answer || first.code != 401) return finish(first, parse)
 
         // Only an explicit "not authenticated" from this instance renews access, and only once.
@@ -147,7 +185,7 @@ class ApiClient internal constructor(
                 Access.Discarded -> return ApiResult.Discarded
                 is Access.Failed -> return ApiResult.Failed(access.error)
             }
-        val second = send(url, method, renewed, jsonBody, accept)
+        val second = send(url, method, renewed, body, accept)
         if (second is Sent.Answer && second.code == 401) {
             sessions.rejected(generation)
             return ApiResult.SessionEnded
@@ -170,11 +208,11 @@ class ApiClient internal constructor(
         url: okhttp3.HttpUrl,
         method: String,
         token: String,
-        jsonBody: String?,
+        body: RequestBody?,
         accept: String,
     ): Sent {
         val request = Request.Builder().url(url).header("Accept", accept)
-        request.method(method, jsonBody?.toRequestBody(JSON))
+        request.method(method, body)
         if (url.sameOrigin(origin)) request.header("Authorization", "Bearer $token")
         return try {
             client.newCall(request.build()).fetch().let { Sent.Answer(it.code, it.bytes) }
@@ -249,6 +287,13 @@ class ApiClient internal constructor(
         const val ANY_ACCEPT = "*/*"
     }
 }
+
+/** A file sent to the instance: its bytes, what they are, and the name the form gives it. */
+class SentFile(
+    val bytes: ByteArray,
+    val mediaType: String,
+    val name: String,
+)
 
 /** Monica's answer to a refused request: a message, and with 422 the fields at fault. */
 @Serializable

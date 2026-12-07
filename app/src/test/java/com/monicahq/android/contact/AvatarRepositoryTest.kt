@@ -55,6 +55,19 @@ class AvatarRepositoryTest {
         }
 
     @Test
+    fun `a forgotten photo is fetched again, as it now is`() =
+        runTest {
+            val url = signedInWithPhotos().single()
+            repository.avatar(url)
+            monica.avatars["c1"] = photo
+
+            repository.forget(url)
+
+            assertEquals(Avatar(photo), repository.avatar(url))
+            assertEquals(2, photoRequests())
+        }
+
+    @Test
     fun `after an hour the photo is fetched again`() =
         runTest {
             val url = signedInWithPhotos().single()

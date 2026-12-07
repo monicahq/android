@@ -841,4 +841,22 @@ class ContactViewModelTest {
             viewModel.messageShown()
             assertNull(viewModel.uiState.value.message)
         }
+
+    // Back from the edit screen (specs/014-contact-edit)
+
+    @Test
+    fun `after an edit the header and the pages are read again and show the change`() =
+        runTest {
+            signedIn()
+            val viewModel = viewModel()
+            viewModel.awaitSettled()
+            monica.contactPages["vault-1/c1"] = fixture().copy(contact = ContactJson.contact("c1", "Chandler Bingg", hasAvatar = true))
+            monica.requests.clear()
+
+            viewModel.edited()
+
+            val state = viewModel.awaitState { it.headerShown?.name == "Chandler Bingg" }
+            assertEquals("Chandler Bingg", state.headerShown?.name)
+            viewModel.awaitState { monica.requestsTo("/api/v1/vaults/vault-1/contacts/c1/pages").isNotEmpty() }
+        }
 }
