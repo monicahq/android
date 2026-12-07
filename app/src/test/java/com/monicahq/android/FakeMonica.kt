@@ -5,6 +5,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -453,6 +454,7 @@ class FakeMonica(
             "reminders" -> if (request.method == "POST") createReminder(request, vaultId, contactId) else paged(request, fixture.reminders)
             "relationships" -> paged(request, fixture.relationships)
             "groups" -> fixture.groups?.let { json("""{"data":[${it.joinToString(",")}]}""") } ?: notFound()
+            "favourite" -> if (request.method == "PUT") setFavourite(request, vaultId, contactId) else notFound()
             else -> notFound()
         }
     }
@@ -480,6 +482,31 @@ class FakeMonica(
                         ContactJson.occurrence("$id-1", id, name, body.getValue("starts_on").jsonPrimitive.content, "upcoming"),
             )
         return json("""{"data":${ContactJson.reminder(id, cadence)}}""", code = 201)
+    }
+
+    /**
+     * `PUT …/contacts/{c}/favourite` (specs/012-contact-favourite): the contact's `is_favourite` takes
+     * the value sent, and the contact is answered as it now reads. Refusals and failures are set with
+     * [overrides] on the path.
+     */
+    private fun setFavourite(
+        request: RecordedRequest,
+        vaultId: String,
+        contactId: String,
+    ): MockResponse {
+        val fixture = contactPages.getValue("$vaultId/$contactId")
+        val favourite =
+            Json
+                .parseToJsonElement(request.body?.utf8().orEmpty())
+                .jsonObject
+                .getValue("favourite")
+                .jsonPrimitive
+                .boolean
+        val contact = Json.parseToJsonElement(fixture.contact).jsonObject
+        val attributes = JsonObject(contact.getValue("attributes").jsonObject + ("is_favourite" to JsonPrimitive(favourite)))
+        val changed = JsonObject(contact + ("attributes" to attributes)).toString()
+        contactPages["$vaultId/$contactId"] = fixture.copy(contact = changed)
+        return json("""{"data":$changed}""")
     }
 
     /** One page of [items], honouring `page` and `per_page` as the instance does. */
@@ -682,7 +709,7 @@ class FakeMonica(
         const val CODE = "the-code"
         private val AVATAR_PATH = Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+)/avatar")
         private val CONTACT_PATH =
-            Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+?)(?:/(pages|reminder-occurrences|reminders|relationships|groups))?")
+            Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+?)(?:/(pages|reminder-occurrences|reminders|relationships|groups|favourite))?")
         private val SEARCH_PATH = Regex("/api/v1/vaults/([^/]+)/search")
         private val VAULT_LIST_PATH = Regex("/api/v1/vaults/([^/]+)/(life-events|reminder-occurrences|contacts)")
 

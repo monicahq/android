@@ -42,7 +42,15 @@ class PeopleViewModelTest {
     private fun viewModel(id: String = "vault-1"): PeopleViewModel {
         val factory =
             viewModelFactory {
-                initializer { PeopleViewModel(id, graph.vaultRepository, graph.peopleRepository, graph.avatarRepository) }
+                initializer {
+                    PeopleViewModel(
+                        id,
+                        graph.vaultRepository,
+                        graph.peopleRepository,
+                        graph.avatarRepository,
+                        changes = graph.contactChanges,
+                    )
+                }
             }
         return ViewModelProvider.create(store, factory)["${created++}", PeopleViewModel::class]
     }
@@ -110,6 +118,27 @@ class PeopleViewModelTest {
                 state.groups.map { it.header },
             )
             assertNull(state.empty)
+        }
+
+    @Test
+    fun `a contact changed from the app reloads the list and its counts, without the pull indicator`() =
+        runTest {
+            signedIn(*office)
+            val viewModel = viewModel()
+            viewModel.awaitLoaded()
+            monica.contacts["vault-1"] = office.map { if (it.id == "dwight") it.copy(isFavourite = true) else it }
+
+            // Another vault's change is not this list's business; this vault's is.
+            graph.contactChanges.changed("vault-2")
+            graph.contactChanges.changed("vault-1")
+
+            val state =
+                viewModel.awaitState {
+                    it.counts.favourites == 3 &&
+                        it.rows().any { row -> row.name == "Dwight Schrute" && row.isFavourite }
+                }
+            assertEquals(false, state.refreshing)
+            assertEquals(2, pageRequests().size)
         }
 
     @Test

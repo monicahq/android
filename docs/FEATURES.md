@@ -71,3 +71,4 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Contact: Photos in a page show as thumbnails and open full screen.
 * Contact: Each entry of a repeating field shows as a card, its answers on two columns, one at large font.
 * Privacy: Files opened from a contact are erased with the copy kept on the phone, and photos are never stored.
+* Contact: The star on the contact's face marks them as a favourite, or takes the mark off, and People and the vault dashboard follow.

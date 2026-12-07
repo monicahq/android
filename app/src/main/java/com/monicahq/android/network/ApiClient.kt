@@ -81,7 +81,7 @@ class ApiClient internal constructor(
     internal suspend fun <T> get(
         path: String,
         parse: (String) -> T,
-    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), jsonBody = null, JSON_ACCEPT) { parse(it.decodeToString()) }
+    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), "GET", jsonBody = null, JSON_ACCEPT) { parse(it.decodeToString()) }
 
     /**
      * `GET` an image at the absolute [url] the instance gave (a contact's photo), as bytes. Only an
@@ -90,7 +90,7 @@ class ApiClient internal constructor(
      */
     internal suspend fun getImage(url: String): ApiResult<ByteArray> {
         val address = url.toHttpUrlOrNull()?.takeIf { it.sameOrigin(origin) } ?: return ApiResult.NotFound
-        return request(address, jsonBody = null, IMAGE_ACCEPT) { it }
+        return request(address, "GET", jsonBody = null, IMAGE_ACCEPT) { it }
     }
 
     /**
@@ -99,7 +99,7 @@ class ApiClient internal constructor(
      */
     internal suspend fun getBytes(url: String): ApiResult<ByteArray> {
         val address = url.toHttpUrlOrNull()?.takeIf { it.sameOrigin(origin) } ?: return ApiResult.NotFound
-        return request(address, jsonBody = null, ANY_ACCEPT) { it }
+        return request(address, "GET", jsonBody = null, ANY_ACCEPT) { it }
     }
 
     /**
@@ -110,10 +110,21 @@ class ApiClient internal constructor(
         path: String,
         jsonBody: String,
         parse: (String) -> T,
-    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), jsonBody, JSON_ACCEPT) { parse(it.decodeToString()) }
+    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), "POST", jsonBody, JSON_ACCEPT) { parse(it.decodeToString()) }
+
+    /**
+     * `PUT` [jsonBody] to [path]. Retried once after a renewal like a `POST`: the refused attempt
+     * never reached the instance's logic.
+     */
+    internal suspend fun <T> put(
+        path: String,
+        jsonBody: String,
+        parse: (String) -> T,
+    ): ApiResult<T> = request((instanceUrl + path).toHttpUrl(), "PUT", jsonBody, JSON_ACCEPT) { parse(it.decodeToString()) }
 
     private suspend fun <T> request(
         url: okhttp3.HttpUrl,
+        method: String,
         jsonBody: String?,
         accept: String,
         parse: (ByteArray) -> T,
@@ -125,7 +136,7 @@ class ApiClient internal constructor(
                 Access.Discarded -> return ApiResult.Discarded
                 is Access.Failed -> return ApiResult.Failed(access.error)
             }
-        val first = send(url, token, jsonBody, accept)
+        val first = send(url, method, token, jsonBody, accept)
         if (first !is Sent.Answer || first.code != 401) return finish(first, parse)
 
         // Only an explicit "not authenticated" from this instance renews access, and only once.
@@ -136,7 +147,7 @@ class ApiClient internal constructor(
                 Access.Discarded -> return ApiResult.Discarded
                 is Access.Failed -> return ApiResult.Failed(access.error)
             }
-        val second = send(url, renewed, jsonBody, accept)
+        val second = send(url, method, renewed, jsonBody, accept)
         if (second is Sent.Answer && second.code == 401) {
             sessions.rejected(generation)
             return ApiResult.SessionEnded
@@ -157,12 +168,13 @@ class ApiClient internal constructor(
 
     private suspend fun send(
         url: okhttp3.HttpUrl,
+        method: String,
         token: String,
         jsonBody: String?,
         accept: String,
     ): Sent {
         val request = Request.Builder().url(url).header("Accept", accept)
-        if (jsonBody != null) request.post(jsonBody.toRequestBody(JSON))
+        request.method(method, jsonBody?.toRequestBody(JSON))
         if (url.sameOrigin(origin)) request.header("Authorization", "Bearer $token")
         return try {
             client.newCall(request.build()).fetch().let { Sent.Answer(it.code, it.bytes) }

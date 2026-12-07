@@ -219,6 +219,49 @@ class ApiClientTest {
         }
 
     @Test
+    fun `a put sends its JSON body with the session's token`() =
+        runTest {
+            val client = signedInClient()
+            monica.overrides["/api/v1/things"] = { FakeMonica.json("{}") }
+
+            assertTrue(client.put("/api/v1/things", """{"favourite":true}""") { it } is ApiResult.Success)
+            val request = monica.requestsTo("/api/v1/things").single()
+            assertEquals("PUT", request.method)
+            assertEquals("""{"favourite":true}""", request.body?.utf8())
+            assertTrue(request.headers["Content-Type"].orEmpty().startsWith("application/json"))
+            assertEquals("Bearer access-1", request.headers["Authorization"])
+        }
+
+    @Test
+    fun `a put refused with 401 is renewed and sent once more as a put`() =
+        runTest {
+            val client = signedInClient()
+            monica.validAccessToken = "rotated-elsewhere"
+            monica.overrides["/api/v1/things"] = { request ->
+                if (request.headers["Authorization"] == "Bearer ${monica.validAccessToken}") {
+                    FakeMonica.json("{}")
+                } else {
+                    FakeMonica.json("""{"message":"Unauthenticated."}""", 401)
+                }
+            }
+
+            assertTrue(client.put("/api/v1/things", """{"favourite":true}""") { it } is ApiResult.Success)
+            assertEquals(listOf("/api/v1/things", "/oauth/token", "/api/v1/things"), monica.requests.map { it.url.encodedPath })
+            assertEquals(listOf("PUT", "PUT"), monica.requestsTo("/api/v1/things").map { it.method })
+        }
+
+    @Test
+    fun `a get stays a get and a post stays a post`() =
+        runTest {
+            val client = signedInClient()
+            monica.overrides["/api/v1/things"] = { FakeMonica.json("{}") }
+
+            client.get("/api/v1/things") { it }
+            client.post("/api/v1/things", "{}") { it }
+            assertEquals(listOf("GET", "POST"), monica.requestsTo("/api/v1/things").map { it.method })
+        }
+
+    @Test
     fun `a post redirected elsewhere is not followed, so neither token nor body reaches it`() =
         runTest {
             val client = signedInClient()

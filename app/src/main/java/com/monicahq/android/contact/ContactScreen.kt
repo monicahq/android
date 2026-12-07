@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,6 +30,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -68,6 +69,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -153,6 +155,7 @@ fun ContactRoute(
                 onMessageShown = viewModel::messageShown,
                 onTryAgain = viewModel::tryAgain,
                 onRetry = viewModel::retry,
+                onToggleFavourite = viewModel::toggleFavourite,
                 onSelectTab = viewModel::selectTab,
                 onReminderFilter = viewModel::selectReminderFilter,
                 onAddReminder = { (uiState.header as? HeaderState.Loaded)?.let { addReminder.open(it.header.name) } },
@@ -214,6 +217,8 @@ data class ContactActions(
     val onRetry: (ContactPart) -> Unit = {},
     val onSelectTab: (String) -> Unit = {},
     val onReminderFilter: (ReminderFilter) -> Unit = {},
+    /** Marks the contact as a favourite, or takes the mark off (specs/012-contact-favourite). */
+    val onToggleFavourite: () -> Unit = {},
     /** Opens the "Add a reminder" sheet (specs/010-add-contact-reminder). */
     val onAddReminder: () -> Unit = {},
     /** Where focus goes back once the sheet closes: the Reminders card's Add button. */
@@ -248,6 +253,10 @@ fun ContactScreen(
             ContactMessage.NoAppForField -> stringResource(R.string.contact_no_app)
             ContactMessage.FileUnavailable -> stringResource(R.string.contact_field_file_failed)
             ContactMessage.NotAvailableOffline -> stringResource(R.string.contact_field_not_offline)
+            ContactMessage.FavouriteAdded -> stringResource(R.string.contact_favourite_added)
+            ContactMessage.FavouriteRemoved -> stringResource(R.string.contact_favourite_removed)
+            is ContactMessage.FavouriteFailed -> stringResource(uiState.message.error.message)
+            is ContactMessage.FavouriteRefused -> uiState.message.message
             null -> null
         }
     LaunchedEffect(uiState.message) {
@@ -361,7 +370,7 @@ private fun ContactContent(
         item(key = "stale") {
             StaleNotice(uiState.staleSince, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp), now = now)
         }
-        item(key = "header") { Header(header, uiState.avatar) }
+        item(key = "header") { Header(header, uiState.avatar, uiState.savingFavourite, actions.onToggleFavourite) }
         if (uiState.quickActions.isNotEmpty()) {
             item(key = "actions") { QuickActions(uiState.quickActions, actions.onQuickAction) }
         }
@@ -399,11 +408,13 @@ private fun ContactContent(
     }
 }
 
-/** The face, the star, the name as the screen's heading, age and template, and the badges. */
+/** The face with its favourite star, the name as the screen's heading, age and template, and the badges. */
 @Composable
 private fun Header(
     header: ContactHeader,
     avatar: Avatar?,
+    savingFavourite: Boolean,
+    onToggleFavourite: () -> Unit,
 ) {
     val subtitle =
         header.age?.let {
@@ -414,46 +425,31 @@ private fun Header(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        // The face and the star are decorative: the name's heading says who it is, favourite included.
-        Box(Modifier.clearAndSetSemantics {}) {
-            FaceCircle(
-                face = faceShown(header.name, avatar),
-                size = 96.dp,
-                colours = faceColour(header.avatarColour).colours(),
-                initialsSize = 32.sp,
-            )
-            if (header.isFavourite) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = 2.dp, y = 2.dp)
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.background)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_star),
-                        contentDescription = null,
-                        tint = VaultColour.Amber.colours().initial,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
+        // Room around the face so the star's whole 48 dp target sits inside it, the face still centred.
+        Box(Modifier.size(118.dp), contentAlignment = Alignment.Center) {
+            // The face is decorative: the name's heading says who it is.
+            Box(Modifier.clearAndSetSemantics {}) {
+                FaceCircle(
+                    face = faceShown(header.name, avatar),
+                    size = 96.dp,
+                    colours = faceColour(header.avatarColour).colours(),
+                    initialsSize = 32.sp,
+                )
             }
+            FavouriteStar(
+                isFavourite = header.isFavourite,
+                saving = savingFavourite,
+                onToggle = onToggleFavourite,
+                modifier = Modifier.align(Alignment.BottomEnd),
+            )
         }
-        val favourite = stringResource(R.string.contact_favourite)
         Text(
             text = header.name,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
-            modifier =
-                Modifier.padding(top = 6.dp).semantics {
-                    heading()
-                    contentDescription = if (header.isFavourite) "${header.name}, $favourite" else header.name
-                },
+            modifier = Modifier.padding(top = 6.dp).semantics { heading() },
         )
         if (!subtitle.isNullOrEmpty()) {
             Text(
@@ -473,6 +469,58 @@ private fun Header(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
                 badges.forEach { WordBadge(stringResource(it)) }
             }
+        }
+    }
+}
+
+/**
+ * The star on the face's corner, as on the web: outlined on a plain disc when the contact is not a
+ * favourite, filled on amber when they are (specs/012-contact-favourite, research R6). A 48 dp
+ * toggle with one name, "Favourite", whose on/off state says whether the contact is one. While the
+ * instance answers, it is disabled, says it is saving, and a ring replaces the star.
+ */
+@Composable
+private fun FavouriteStar(
+    isFavourite: Boolean,
+    saving: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val amber = VaultColour.Amber.colours().initial
+    val label = stringResource(R.string.contact_favourite)
+    val savingText = stringResource(R.string.contact_favourite_saving)
+    IconToggleButton(
+        checked = isFavourite,
+        onCheckedChange = { onToggle() },
+        enabled = !saving,
+        modifier = modifier.semantics { if (saving) stateDescription = savingText },
+    ) {
+        Box(
+            Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(if (isFavourite) amber else MaterialTheme.colorScheme.background)
+                .border(
+                    if (isFavourite) 2.dp else 1.dp,
+                    if (isFavourite) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.outlineVariant,
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (saving) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = if (isFavourite) MaterialTheme.colorScheme.background else amber,
+                )
+            }
+            Icon(
+                painterResource(if (isFavourite) R.drawable.ic_star else R.drawable.ic_star_outline),
+                contentDescription = label,
+                tint = if (isFavourite) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurfaceVariant,
+                // Kept in the tree while saving, so the button keeps its name.
+                modifier = Modifier.size(16.dp).alpha(if (saving) 0f else 1f),
+            )
         }
     }
 }
@@ -949,6 +997,26 @@ private fun ContactScreenLoadedPreview() = Preview(ContactUiState(header = Heade
 @Preview(name = "French", locale = "fr", showBackground = true, heightDp = 1600)
 @Composable
 private fun ContactScreenFrenchPreview() = Preview(ContactUiState(header = HeaderState.Loaded(previewHeader), parts = previewParts))
+
+@Preview(name = "Star: not a favourite, light", showBackground = true, heightDp = 500)
+@Preview(name = "Star: not a favourite, dark", showBackground = true, heightDp = 500, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Star: not a favourite, French, largest font", locale = "fr", showBackground = true, heightDp = 700, fontScale = 2f)
+@Composable
+private fun ContactScreenNotFavouritePreview() =
+    Preview(ContactUiState(header = HeaderState.Loaded(previewHeader.copy(isFavourite = false)), parts = previewParts))
+
+@Preview(name = "Star: saving a favourite, light", showBackground = true, heightDp = 500)
+@Preview(name = "Star: saving a favourite, dark", showBackground = true, heightDp = 500, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ContactScreenSavingFavouritePreview() =
+    Preview(ContactUiState(header = HeaderState.Loaded(previewHeader), parts = previewParts, savingFavourite = true))
+
+@Preview(name = "Star: saving, not a favourite", showBackground = true, heightDp = 500)
+@Composable
+private fun ContactScreenSavingNotFavouritePreview() =
+    Preview(
+        ContactUiState(header = HeaderState.Loaded(previewHeader.copy(isFavourite = false)), parts = previewParts, savingFavourite = true),
+    )
 
 @Preview(name = "Me, partial, archived, no age, no actions", showBackground = true, heightDp = 900)
 @Composable

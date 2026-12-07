@@ -215,6 +215,9 @@
     <string name="contact_edit">Éditer</string>
     <string name="contact_more_options">Plus d’options</string>
     <string name="contact_favourite">Favori</string>
+    <string name="contact_favourite_saving">Enregistrement…</string>
+    <string name="contact_favourite_added">Cette personne est dans vos favoris.</string>
+    <string name="contact_favourite_removed">Cette personne n’est plus dans vos favoris.</string>
     <string name="contact_you">Vous</string>
     <string name="contact_partial">Contact partiel</string>
     <string name="contact_archived">Archivé</string>

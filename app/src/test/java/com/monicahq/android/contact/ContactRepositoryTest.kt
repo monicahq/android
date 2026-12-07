@@ -6,6 +6,8 @@ import com.monicahq.android.auth.AuthError
 import com.monicahq.android.network.ApiResult
 import com.monicahq.android.vault.AttentionCategory
 import com.monicahq.android.vault.DatePrecision
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -799,6 +801,86 @@ class ContactRepositoryTest {
 
             assertEquals(ApiResult.Discarded, repository.addReminder("vault-1", "c1", newReminder()))
             assertTrue(monica.requestsTo(reminderPath).isEmpty())
+        }
+
+    // The favourite mark (specs/012-contact-favourite)
+
+    private val favouritePath = "/api/v1/vaults/vault-1/contacts/c1/favourite"
+
+    private fun favouriteSent(): String? =
+        monica
+            .requestsTo(favouritePath)
+            .lastOrNull()
+            ?.body
+            ?.utf8()
+
+    @Test
+    fun `marking a favourite sends it, answers the header, keeps it on the phone and says the vault changed`() =
+        runTest {
+            signedIn()
+            val said = mutableListOf<String>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { graph.contactChanges.changes.collect { said += it } }
+
+            val result = repository.setFavourite("vault-1", "c1", favourite = true)
+
+            assertEquals("""{"favourite":true}""", favouriteSent())
+            assertEquals("PUT", monica.requestsTo(favouritePath).single().method)
+            val header = (result as ApiResult.Success).value
+            assertTrue(header.isFavourite)
+            assertEquals("Chandler Bing", header.name)
+            assertEquals(header, repository.cachedPart("vault-1", "c1", ContactPart.Contact)?.value)
+            assertEquals(listOf("vault-1"), said)
+        }
+
+    @Test
+    fun `unmarking a favourite sends false and keeps the answer`() =
+        runTest {
+            signedIn(chandler(ContactJson.contact("c1", "Chandler Bing", isFavourite = true)))
+
+            val header = (repository.setFavourite("vault-1", "c1", favourite = false) as ApiResult.Success).value
+
+            assertEquals("""{"favourite":false}""", favouriteSent())
+            assertFalse(header.isFavourite)
+            assertFalse((repository.cachedPart("vault-1", "c1", ContactPart.Contact)?.value as ContactHeader).isFavourite)
+        }
+
+    @Test
+    fun `a missing contact is removed from the phone`() =
+        runTest {
+            signedIn()
+            load(ContactPart.Contact)
+            monica.overrides[favouritePath] = { FakeMonica.json("""{"message":"Not found."}""", 404) }
+
+            assertEquals(ApiResult.NotFound, repository.setFavourite("vault-1", "c1", favourite = true))
+            assertNull(repository.cachedPart("vault-1", "c1", ContactPart.Contact))
+        }
+
+    @Test
+    fun `a refusal or an unreachable instance leaves the copy as it was and says nothing changed`() =
+        runTest {
+            signedIn()
+            val kept = load(ContactPart.Contact)
+            val said = mutableListOf<String>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { graph.contactChanges.changes.collect { said += it } }
+
+            monica.overrides[favouritePath] = { FakeMonica.json("""{"message":"This contact is archived."}""", 422) }
+            assertEquals(ApiResult.Invalid("This contact is archived."), repository.setFavourite("vault-1", "c1", favourite = true))
+
+            monica.overrides[favouritePath] = { FakeMonica.json("{}", 503) }
+            assertEquals(ApiResult.Failed(AuthError.Unavailable), repository.setFavourite("vault-1", "c1", favourite = true))
+
+            assertEquals(kept, repository.cachedPart("vault-1", "c1", ContactPart.Contact)?.value)
+            assertTrue(said.isEmpty())
+        }
+
+    @Test
+    fun `no favourite is sent once the session ended`() =
+        runTest {
+            signedIn()
+            graph.sessionManager.logOut()
+
+            assertEquals(ApiResult.Discarded, repository.setFavourite("vault-1", "c1", favourite = true))
+            assertTrue(monica.requestsTo(favouritePath).isEmpty())
         }
 
     companion object {
