@@ -255,6 +255,19 @@ class VaultDashboardRepositoryTest {
         }
 
     @Test
+    fun `recently viewed is kept with the contacts to open and when they were viewed`() =
+        runTest {
+            signedIn().contacts["vault-1"] = listOf(FakeMonica.Contact("c1", "Nora Bing", lastConsultedAt = 1_800_000_000))
+
+            load(SectionKind.Recent)
+
+            assertEquals(
+                RecentSection(1, listOf(PersonRow("c1", "Nora Bing", viewedAt = 1_800_000_000_000))),
+                repository.cachedSection("vault-1", SectionKind.Recent)?.value,
+            )
+        }
+
+    @Test
     fun `a failure leaves the copy as it was`() =
         runTest {
             signedIn().lifeEvents["vault-1"] = listOf(FakeMonica.LifeEvent("e1", "Trip"))

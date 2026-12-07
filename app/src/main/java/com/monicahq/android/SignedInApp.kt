@@ -99,6 +99,10 @@ fun SignedInApp(
                     val id = entry.toRoute<VaultDestination>().id
                     entry.ifOnTop { navController.navigate(SearchDestination(id)) }
                 },
+                onContact = { contactId ->
+                    val id = entry.toRoute<VaultDestination>().id
+                    entry.ifOnTop { navController.navigate(ContactDestination(id, contactId)) }
+                },
                 onBack = { entry.ifOnTop { navController.popBackStack() } },
             )
         }
