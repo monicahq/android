@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
@@ -258,6 +259,44 @@ class ContactRepository(
         val result = keepHeader(owner, vaultId, contactId) { answer }
         if (result is ApiResult.Success) avatars?.forget(client.avatarUrl(vaultId)(contactId))
         return PhotoAnswer.Done(result)
+    }
+
+    /**
+     * Saves one section of the contact's page with what [changes] holds (specs/016-contact-section-edit,
+     * contracts/monica-api.md §2): JSON, or a multipart `POST` with `_method=PUT` when a file is sent or
+     * removed, [files] holding the picked files' bytes by form key. The answer is kept as [setFavourite]
+     * does; the pages are read again by the contact's screen.
+     */
+    suspend fun saveSection(
+        vaultId: String,
+        contactId: String,
+        sectionId: String,
+        changes: SectionChanges,
+        files: Map<String, SentFile> = emptyMap(),
+    ): ApiResult<ContactHeader> {
+        val owner = owner() ?: return ApiResult.Discarded
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val path = "${base(vaultId, contactId)}/sections/$sectionId"
+        return keepHeader(owner, vaultId, contactId) {
+            if (changes.needsForm) {
+                val fields = listOf("_method" to "PUT") + formParts(changes.body) + changes.removedFiles.map { it to "" }
+                client.postForm(path, fields, files, header(client, vaultId))
+            } else {
+                client.put(path, changes.body.toString(), header(client, vaultId))
+            }
+        }
+    }
+
+    /** Every country an address can be in, as the instance names them; read for an address, never kept. */
+    suspend fun countries(): ApiResult<List<Country>> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        return client.get("/api/v1/countries") { body ->
+            json
+                .decodeFromString(CountryList.serializer(), body)
+                .data
+                .mapNotNull { country -> Country(country.code ?: return@mapNotNull null, country.name ?: return@mapNotNull null) }
+                .distinctBy { it.code }
+        }
     }
 
     /** Takes the contact's photo off: they are drawn as their initials again. */
@@ -567,6 +606,55 @@ private data class FieldObject(
     val record: RecordObject? = null,
     val file: FileObject? = null,
     val rows: List<RowObject>? = null,
+    @SerialName("is_required") val isRequired: Boolean = false,
+    val offer: OfferObject? = null,
+    @SerialName("reminder_input") val reminderInput: ReminderInputObject? = null,
+)
+
+@Serializable
+private data class OfferObject(
+    val items: List<OfferedItemObject> = emptyList(),
+    @SerialName("takes_new_choices") val takesNewChoices: Boolean = false,
+    val min: Double? = null,
+    val max: Double? = null,
+    @SerialName("accepted_mime_types") val acceptedMimeTypes: List<String> = emptyList(),
+    @SerialName("max_file_size") val maxFileSize: Long? = null,
+    @SerialName("uploads_available") val uploadsAvailable: Boolean? = null,
+    val relation: RelationObject? = null,
+    @SerialName("rows_min") val rowsMin: Int? = null,
+    @SerialName("rows_max") val rowsMax: Int? = null,
+    val fields: List<FieldObject>? = null,
+    @SerialName("takes_reminder") val takesReminder: Boolean = false,
+    @SerialName("year_may_be_unknown") val yearMayBeUnknown: Boolean = false,
+)
+
+@Serializable
+private data class OfferedItemObject(
+    val id: Long? = null,
+    val label: String? = null,
+    @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("takes_wording") val takesWording: Boolean = false,
+)
+
+@Serializable
+private data class RelationObject(
+    val target: String? = null,
+    @SerialName("entity_type") val entityType: EntityTypeRef? = null,
+)
+
+@Serializable
+private data class EntityTypeRef(
+    val id: String? = null,
+    val name: String? = null,
+)
+
+@Serializable
+private data class ReminderInputObject(
+    val cadence: String? = null,
+    val interval: Int? = null,
+    val time: String? = null,
+    val timezone: String? = null,
+    val name: String? = null,
 )
 
 @Serializable
@@ -621,7 +709,16 @@ private fun FieldObject.toField(): FieldShown? {
     val id = id ?: return null
     val label = label ?: return null
     val type = type ?: return null
-    val base = FieldShown(id = id, label = label, type = type, isHidden = isHidden, holdsValue = storesValue, helpText = helpText)
+    val base =
+        FieldShown(
+            id = id,
+            label = label,
+            type = type,
+            isHidden = isHidden,
+            holdsValue = storesValue,
+            helpText = helpText,
+            isRequired = isRequired,
+        )
     // A field the key may not read carries nothing but its name.
     if (isHidden) return base
     val inputValue = input?.get("value") as? JsonPrimitive
@@ -640,8 +737,50 @@ private fun FieldObject.toField(): FieldShown? {
         reminder = reminder?.takeIf { it.isNotBlank() },
         record = record?.toRecord(),
         file = file?.toFile(),
+        input = input?.toInput(),
+        offer = offer?.toOffer(),
+        reminderInput =
+            reminderInput?.cadence?.let {
+                ReminderInput(it, reminderInput.interval ?: 1, reminderInput.time ?: "09:00", reminderInput.timezone, reminderInput.name)
+            },
     )
 }
+
+private fun JsonObject.toInput(): FieldInput =
+    FieldInput(
+        value = get("value")?.takeIf { it !is JsonNull },
+        labelId = (get("label_id") as? JsonPrimitive)?.longOrNull,
+        labelWording = (get("label_wording") as? JsonPrimitive)?.contentOrNull,
+        yearIsUnknown = (get("year_is_unknown") as? JsonPrimitive)?.booleanOrNull == true,
+        monthIsUnknown = (get("month_is_unknown") as? JsonPrimitive)?.booleanOrNull == true,
+    )
+
+private fun OfferObject.toOffer(): FieldOffer =
+    FieldOffer(
+        items =
+            items.mapNotNull { item ->
+                OfferedItem(item.id ?: return@mapNotNull null, item.label.orEmpty(), item.isActive, item.takesWording)
+            },
+        takesNewChoices = takesNewChoices,
+        min = min,
+        max = max,
+        acceptedTypes = acceptedMimeTypes,
+        maxFileSize = maxFileSize,
+        uploadsAvailable = uploadsAvailable != false,
+        relation =
+            relation?.let {
+                when (it.target) {
+                    "contact" -> RelationTarget(RecordKind.Contact)
+                    "entity" -> RelationTarget(RecordKind.Entity, it.entityType?.id, it.entityType?.name)
+                    else -> null
+                }
+            },
+        minRows = rowsMin,
+        maxRows = rowsMax,
+        fields = fields.orEmpty().mapNotNull { it.toField() },
+        takesReminder = takesReminder,
+        yearMayBeUnknown = yearMayBeUnknown,
+    )
 
 private fun RecordObject.toRecord(): LinkedRecord? {
     val id = id ?: return null
@@ -943,3 +1082,21 @@ private fun datePrecision(value: String?): DatePrecision =
     }
 
 private fun isIsoDate(value: String): Boolean = runCatching { java.time.LocalDate.parse(value) }.isSuccess
+
+/** A country an address can be in. */
+data class Country(
+    /** Two letter ISO 3166 code. */
+    val code: String,
+    val name: String,
+)
+
+@Serializable
+private data class CountryList(
+    val data: List<CountryObject> = emptyList(),
+)
+
+@Serializable
+private data class CountryObject(
+    val code: String? = null,
+    val name: String? = null,
+)

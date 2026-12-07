@@ -3,7 +3,11 @@ package com.monicahq.android.search
 import com.monicahq.android.FakeMonica
 import com.monicahq.android.TestGraph
 import com.monicahq.android.auth.AuthError
+import com.monicahq.android.contact.LinkedRecord
 import com.monicahq.android.contact.PeopleFilter
+import com.monicahq.android.contact.RecordKind
+import com.monicahq.android.contact.RelationTarget
+import com.monicahq.android.network.ApiResult
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -305,5 +309,54 @@ class SearchRepositoryTest {
 
             assertEquals(listOf("Angela Martin" to "Work", "Zoé Martin" to "Family"), results.people.map { it.name to it.vaultName })
             assertEquals(listOf("Angela Martin"), found("martin").people.map { it.name })
+        }
+
+    // A relation field's picker (specs/016-contact-section-edit)
+
+    @Test
+    fun `a relation to a contact asks for the people group and gets contacts`() =
+        runTest {
+            signedIn(dwight, pam)
+
+            val found = repository.findForField("vault-1", " pam ", RelationTarget(RecordKind.Contact))
+
+            assertEquals(ApiResult.Success(listOf(LinkedRecord(RecordKind.Contact, "pam", "Pam Beesly"))), found)
+            assertEquals("people", lastQuery()["group"])
+            assertEquals("pam", lastQuery()["query"])
+        }
+
+    @Test
+    fun `a relation to an entity type asks for that type's group and keeps only entities`() =
+        runTest {
+            signedIn()
+            monica.overrides["/api/v1/vaults/vault-1/search"] = {
+                FakeMonica.json(
+                    """{"data":[{"group":"people","label":"People","results":[{"type":"contact","id":"c1","name":"Dunder"}]},
+                    {"group":"entity-type-et1","label":"Organization","results":[{"type":"entity","id":"e1","name":"Dunder Mifflin"},
+                    {"type":"possession","id":"x","name":"Dunder chair"},{"type":"entity","id":null,"name":"No id"}]}]}""",
+                )
+            }
+
+            val found = repository.findForField("vault-1", "dunder", RelationTarget(RecordKind.Entity, "et1", "Organization"))
+
+            assertEquals(
+                ApiResult.Success(listOf(LinkedRecord(RecordKind.Entity, "e1", "Dunder Mifflin", entityType = "Organization"))),
+                found,
+            )
+            assertEquals("entity-type-et1", lastQuery()["group"])
+        }
+
+    @Test
+    fun `a relation to any entity asks every group, and a refused query finds nothing`() =
+        runTest {
+            signedIn()
+
+            repository.findForField("vault-1", "du", RelationTarget(RecordKind.Entity))
+            assertNull(lastQuery()["group"])
+
+            assertEquals(
+                ApiResult.Success(emptyList<LinkedRecord>()),
+                repository.findForField("vault-1", "!", RelationTarget(RecordKind.Contact)),
+            )
         }
 }

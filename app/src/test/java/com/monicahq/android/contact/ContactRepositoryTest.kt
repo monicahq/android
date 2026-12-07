@@ -4,6 +4,7 @@ import com.monicahq.android.FakeMonica
 import com.monicahq.android.TestGraph
 import com.monicahq.android.auth.AuthError
 import com.monicahq.android.network.ApiResult
+import com.monicahq.android.network.SentFile
 import com.monicahq.android.vault.AttentionCategory
 import com.monicahq.android.vault.DatePrecision
 import kotlinx.coroutines.launch
@@ -662,19 +663,29 @@ class ContactRepositoryTest {
                     .sections
                     .single()
                     .fields
-            assertEquals(FieldShown("f1", "Email", "email", "chandler@example.com", raw = "chandler@example.com"), fields[0])
+            assertEquals(
+                FieldShown(
+                    "f1",
+                    "Email",
+                    "email",
+                    "chandler@example.com",
+                    raw = "chandler@example.com",
+                    input = FieldInput(JsonPrimitive("chandler@example.com")),
+                ),
+                fields[0],
+            )
             assertEquals(
                 listOf(
                     FieldRow("100", listOf(FieldShown("f3", "Number", "phone", "+1 570 555 0162 (Work)", raw = "+1 570 555 0162"))),
                     FieldRow("101", listOf(FieldShown("f3", "Number", "phone", "+1 570 555 0199", raw = "+1 570 555 0199"))),
                 ),
-                fields[1].rows,
+                fields[1].rows?.map { row -> row.copy(fields = row.fields.map { it.copy(input = null) }) },
             )
             assertEquals("12 Bedford Street\nNew York", fields[2].value)
             assertEquals(FieldShown("f5", "Secret", "text", isHidden = true), fields[3])
             assertEquals("cv.pdf", fields[4].file?.name)
             // A type this app does not know keeps its word and its text, and is never reached.
-            assertEquals(FieldShown("f7", "Mood", "hologram", "Sarcastic"), fields[5])
+            assertEquals(FieldShown("f7", "Mood", "hologram", "Sarcastic", input = FieldInput(JsonPrimitive(3))), fields[5])
             assertTrue(pages.pages[1].sections.isEmpty())
             assertEquals(pages, repository.cachedPart("vault-1", "c1", ContactPart.Pages)?.value)
         }
@@ -1141,6 +1152,179 @@ class ContactRepositoryTest {
 
             assertEquals(ApiResult.Discarded, repository.setFavourite("vault-1", "c1", favourite = true))
             assertTrue(monica.requestsTo(favouritePath).isEmpty())
+        }
+
+    // Editing a section (specs/016-contact-section-edit)
+
+    @Test
+    fun `what each field offers is read with the stored input and the reminder`() =
+        runTest {
+            val offer =
+                Json.parseToJsonElement(
+                    """{"items":[{"id":31,"label":"Mobile","is_active":true,"takes_wording":false},{"id":32,"label":"Old","is_active":false,"takes_wording":true}],
+                    "takes_new_choices":true,"min":1,"max":9.5,"accepted_mime_types":["image/*"],"max_file_size":2048,"uploads_available":null,
+                    "relation":{"target":"entity","entity_type":{"id":"et-1","name":"Organization"}},"rows_min":1,"rows_max":3,
+                    "takes_reminder":true,"year_may_be_unknown":true,"fields":[{"id":"9","label":"Child","type":"text"}]}""",
+                )
+            val input = Json.parseToJsonElement("""{"value":"1968-04-08","label_id":31,"label_wording":"Cell","year_is_unknown":true}""")
+            val extra =
+                buildJsonObject {
+                    put("is_required", true)
+                    put("offer", offer)
+                    put("input", input)
+                    put(
+                        "reminder_input",
+                        Json.parseToJsonElement(
+                            """{"cadence":"yearly","interval":2,"time":"08:30","timezone":"America/New_York","name":"Cake"}""",
+                        ),
+                    )
+                }
+            val plain = buildJsonObject { put("offer", Json.parseToJsonElement("""{"relation":{"target":"contact"}}""")) }
+            val anyEntity =
+                buildJsonObject { put("offer", Json.parseToJsonElement("""{"relation":{"target":"entity","entity_type":null}}""")) }
+            signedIn(
+                chandler().copy(
+                    pages =
+                        ContactJson.pages(
+                            ContactJson.page(
+                                "p1",
+                                "Life",
+                                ContactJson.section(
+                                    "s1",
+                                    "Birth",
+                                    ContactJson.field("1", "Born", "recurring_date", extra = extra),
+                                    ContactJson.field("2", "Friend", "relation", extra = plain),
+                                    ContactJson.field("3", "Employer", "relation", extra = anyEntity),
+                                ),
+                            ),
+                        ),
+                ),
+            )
+
+            val fields = (load(ContactPart.Pages) as ContactPages).pages[0].sections[0].fields
+
+            val born = fields[0]
+            assertTrue(born.isRequired)
+            assertEquals(FieldInput(JsonPrimitive("1968-04-08"), 31, "Cell", yearIsUnknown = true), born.input)
+            assertEquals(ReminderInput("yearly", 2, "08:30", "America/New_York", "Cake"), born.reminderInput)
+            val read = born.offer ?: error("no offer")
+            assertEquals(listOf(OfferedItem(31, "Mobile"), OfferedItem(32, "Old", isActive = false, takesWording = true)), read.items)
+            assertTrue(read.takesNewChoices)
+            assertEquals(1.0, read.min)
+            assertEquals(9.5, read.max)
+            assertEquals(listOf("image/*"), read.acceptedTypes)
+            assertEquals(2048L, read.maxFileSize)
+            assertTrue(read.uploadsAvailable)
+            assertEquals(RelationTarget(RecordKind.Entity, "et-1", "Organization"), read.relation)
+            assertEquals(1, read.minRows)
+            assertEquals(3, read.maxRows)
+            assertTrue(read.takesReminder)
+            assertTrue(read.yearMayBeUnknown)
+            assertEquals(listOf("9"), read.fields.map { it.id })
+            assertEquals(RelationTarget(RecordKind.Contact), fields[1].offer?.relation)
+            assertEquals(RelationTarget(RecordKind.Entity), fields[2].offer?.relation)
+        }
+
+    @Test
+    fun `an instance that does not say what fields offer gives none, and a copy kept before still decodes`() =
+        runTest {
+            val work = ContactJson.section("s1", "Work", ContactJson.field("1", "Job", value = "Chef"))
+            signedIn(chandler().copy(pages = ContactJson.pages(ContactJson.page("p1", "Life", work))))
+
+            val pages = load(ContactPart.Pages) as ContactPages
+            val job = pages.pages[0].sections[0].fields[0]
+            assertNull(job.offer)
+            assertNull(job.reminderInput)
+            assertFalse(job.isRequired)
+
+            val old =
+                """{"type":"pages","pages":[{"id":"p1","key":"life","label":"Life","sections":[{"id":"s1","title":"Work",""" +
+                    """"fields":[{"id":"1","label":"Job","type":"text","value":"Chef"}]}]}]}"""
+            val decoded = Json.decodeFromString(ContactPartContent.serializer(), old) as ContactPages
+            assertNull(
+                decoded.pages[0]
+                    .sections[0]
+                    .fields[0]
+                    .offer,
+            )
+        }
+
+    @Test
+    fun `a section is saved as JSON, and the answer kept`() =
+        runTest {
+            signedIn()
+            val path = "/api/v1/vaults/vault-1/contacts/c1/sections/s1"
+            monica.overrides[path] = { FakeMonica.json("""{"data":${ContactJson.contact("c1", "Chandler Bing")}}""") }
+            val body = buildJsonObject { put("fields", buildJsonObject { put("1", "Chef") }) }
+
+            val result = repository.saveSection("vault-1", "c1", "s1", SectionChanges(body))
+
+            val sent = monica.requestsTo(path).single()
+            assertEquals("PUT", sent.method)
+            assertEquals("""{"fields":{"1":"Chef"}}""", sent.body?.utf8())
+            assertEquals("Chandler Bing", (result as ApiResult.Success).value.name)
+            assertEquals(result.value.copy(avatarUrl = null), repository.cachedPart("vault-1", "c1", ContactPart.Contact)?.value)
+        }
+
+    @Test
+    fun `a section with a file is sent as a form posted with PUT as its method`() =
+        runTest {
+            signedIn()
+            val path = "/api/v1/vaults/vault-1/contacts/c1/sections/s1"
+            monica.overrides[path] = { FakeMonica.json("""{"data":${ContactJson.contact("c1", "Chandler Bing")}}""") }
+            val picked = PickedFile("content://cv", "cv.pdf", "application/pdf", 3)
+            val changes =
+                SectionChanges(
+                    buildJsonObject { put("year_is_unknown", buildJsonObject { put("4", true) }) },
+                    files = mapOf("fields[2]" to picked),
+                    removedFiles = listOf("fields[3]"),
+                )
+
+            val bytes = mapOf("fields[2]" to SentFile(byteArrayOf(1, 2, 3), "application/pdf", "cv.pdf"))
+            repository.saveSection("vault-1", "c1", "s1", changes, bytes)
+
+            val sent = monica.requestsTo(path).single()
+            assertEquals("POST", sent.method)
+            assertTrue(sent.headers["Content-Type"].orEmpty().startsWith("multipart/form-data"))
+            val form = sent.body?.utf8().orEmpty()
+            assertTrue(form.contains("name=\"_method\""))
+            assertTrue(form.contains("PUT"))
+            assertTrue(form.contains("name=\"year_is_unknown[4]\""))
+            assertTrue(form.contains("name=\"fields[3]\""))
+            assertTrue(form.contains("name=\"fields[2]\"; filename=\"cv.pdf\""))
+        }
+
+    @Test
+    fun `a refused section gives each field's message, and a missing contact leaves the phone`() =
+        runTest {
+            signedIn()
+            load(ContactPart.Contact)
+            val path = "/api/v1/vaults/vault-1/contacts/c1/sections/s1"
+            monica.overrides[path] = { FakeMonica.json("""{"message":"Invalid.","errors":{"fields.1":["Too long."]}}""", code = 422) }
+            val body = buildJsonObject { put("fields", buildJsonObject { put("1", "x") }) }
+
+            val refused = repository.saveSection("vault-1", "c1", "s1", SectionChanges(body))
+
+            assertEquals(mapOf("fields.1" to "Too long."), (refused as ApiResult.Invalid).fields)
+            monica.overrides[path] = { FakeMonica.json("""{"message":"Not found."}""", code = 404) }
+            assertEquals(ApiResult.NotFound, repository.saveSection("vault-1", "c1", "s1", SectionChanges(body)))
+            assertNull(repository.cachedPart("vault-1", "c1", ContactPart.Contact))
+        }
+
+    @Test
+    fun `countries are read once each, without the incomplete ones`() =
+        runTest {
+            signedIn()
+            monica.overrides["/api/v1/countries"] = {
+                FakeMonica.json(
+                    """{"data":[{"code":"FR","name":"France","favourite_id":null},{"code":"FR","name":"France again"},
+                    {"code":null,"name":"Nowhere"},{"code":"CA","name":"Canada"}]}""",
+                )
+            }
+
+            val countries = (repository.countries() as ApiResult.Success).value
+
+            assertEquals(listOf(Country("FR", "France"), Country("CA", "Canada")), countries)
         }
 
     companion object {

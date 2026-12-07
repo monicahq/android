@@ -80,6 +80,8 @@ internal data class FieldContext(
     val actions: ContactActions = ContactActions(),
     /** Where focus goes back once a picture opened from this thumbnail closes, by content address. */
     val pictureFocus: (String) -> FocusRequester? = { null },
+    /** The pages were read from the instance: each section's pencil is active (specs/016). */
+    val canEdit: Boolean = false,
 )
 
 @Composable
@@ -92,15 +94,42 @@ internal fun TemplatePageView(
         Card { EmptyLine(stringResource(R.string.contact_empty_page, name)) }
         return
     }
+    val editable =
+        page.sections
+            .filter { sectionIsEditable(it) }
+            .map { it.id }
+            .toSet()
+    if (editable.isNotEmpty() && !context.canEdit) {
+        Text(
+            stringResource(R.string.section_edit_needs_connection),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     page.sections.forEach { section ->
         Card {
-            BlockHeader(R.drawable.ic_template, VaultColour.Slate, section.title)
+            BlockHeader(R.drawable.ic_template, VaultColour.Slate, section.title) {
+                if (section.id in editable) EditSectionButton(section.title, context.canEdit) { context.actions.onEditSection(section.id) }
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             section.fields.forEachIndexed { index, field ->
                 if (index > 0) HorizontalDivider(Modifier.padding(start = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 FieldView(field, context)
             }
         }
+    }
+}
+
+/** The pencil of a section's heading; inactive while the page shows its copy (research R10). */
+@Composable
+private fun EditSectionButton(
+    title: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val description = stringResource(R.string.section_edit_open, title)
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
+        Icon(painterResource(R.drawable.ic_edit), contentDescription = null, modifier = Modifier.size(20.dp))
     }
 }
 

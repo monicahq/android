@@ -106,6 +106,8 @@ fun ContactRoute(
     onPeople: () -> Unit,
     onContact: (String) -> Unit,
     onEdit: () -> Unit = {},
+    /** Opens the editor of one section, by its id. */
+    onEditSection: (String) -> Unit = {},
     /** Opens the whole timeline, given the name the contact is shown under. */
     onTimeline: (String) -> Unit = {},
     /** The contact was changed from their edit screen: read again, then [onEditedSeen]. */
@@ -185,6 +187,7 @@ fun ContactRoute(
                 onOpenFile = viewModel::openFile,
                 onOpenPicture = viewModel::openPicture,
                 onClosePicture = viewModel::closePicture,
+                onEditSection = onEditSection,
             ),
     )
     // A downloaded file goes to the phone's own app for it, read only, through the FileProvider.
@@ -248,6 +251,8 @@ data class ContactActions(
     /** Shows a field's picture full screen, by its content address. */
     val onOpenPicture: (String) -> Unit = {},
     val onClosePicture: () -> Unit = {},
+    /** Opens the editor of one section of a template tab, by its id (specs/016-contact-section-edit). */
+    val onEditSection: (String) -> Unit = {},
 )
 
 /**
@@ -407,7 +412,7 @@ private fun ContactContent(
                         TemplatePageView(
                             selected.page,
                             header.name,
-                            FieldContext(uiState.pictures, uiState.openingFile, actions, pictureFocus),
+                            FieldContext(uiState.pictures, uiState.openingFile, actions, pictureFocus, uiState.canEditSections),
                         )
                     }
 

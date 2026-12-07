@@ -2,7 +2,10 @@ package com.monicahq.android.search
 
 import com.monicahq.android.auth.AuthError
 import com.monicahq.android.auth.SessionManager
+import com.monicahq.android.contact.LinkedRecord
 import com.monicahq.android.contact.PeopleFilter
+import com.monicahq.android.contact.RecordKind
+import com.monicahq.android.contact.RelationTarget
 import com.monicahq.android.network.ApiResult
 import com.monicahq.android.offline.OfflineCopy
 import com.monicahq.android.vault.Vault
@@ -84,6 +87,37 @@ class SearchRepository(
         }
     }
 
+    /**
+     * What a relation field may name, found by [text] in the vault (specs/016-contact-section-edit,
+     * research R7): contacts with [target] of kind contact, records of one kind with its id, or of any
+     * kind without. Online only, nothing kept (server search). A text too short finds nothing.
+     */
+    suspend fun findForField(
+        vaultId: String,
+        text: String,
+        target: RelationTarget,
+    ): ApiResult<List<LinkedRecord>> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val query = text.trim().take(SEARCH_MAX_LENGTH)
+        val group =
+            when {
+                target.kind == RecordKind.Contact -> "&group=$PEOPLE"
+                target.entityTypeId != null -> "&group=$ENTITY_GROUP${target.entityTypeId}"
+                else -> ""
+            }
+        val path = "/api/v1/vaults/$vaultId/search?query=${URLEncoder.encode(query, "UTF-8")}&per_page=$PAGE_SIZE$group"
+        val result =
+            client.get(path) { body ->
+                json.decodeFromString(SearchAnswer.serializer(), body).data.flatMap { found ->
+                    val key = found.group.orEmpty()
+                    val wanted = if (target.kind == RecordKind.Contact) key == PEOPLE else key.startsWith(ENTITY_GROUP)
+                    if (!wanted) return@flatMap emptyList()
+                    found.results.mapNotNull { it.toRecord(found.label) }
+                }
+            }
+        return if (result is ApiResult.Invalid) ApiResult.Success(emptyList()) else result
+    }
+
     private suspend fun failed(
         error: AuthError,
         vaultId: String,
@@ -136,6 +170,7 @@ class SearchRepository(
         /** The instance's default page size (research R9). */
         const val PAGE_SIZE = 25
         private const val PEOPLE = "people"
+        private const val ENTITY_GROUP = "entity-type-"
         private val json = Json { ignoreUnknownKeys = true }
     }
 }
@@ -148,6 +183,7 @@ private data class SearchAnswer(
 @Serializable
 private data class SearchGroup(
     val group: String? = null,
+    val label: String? = null,
     val total: Int = 0,
     @SerialName("next_page") val nextPage: Int? = null,
     val results: List<SearchRecord> = emptyList(),
@@ -186,4 +222,15 @@ private fun SearchRecord.toPerson(): PersonFound? {
         archived = archived,
         matched = matched?.label?.let { Matched(it, matched.excerpt) },
     )
+}
+
+/** A record a relation can name; a contact or an entity, [kind] the name of the group it was found in. */
+private fun SearchRecord.toRecord(kind: String?): LinkedRecord? {
+    val id = id ?: return null
+    val name = name ?: return null
+    return when (type) {
+        "contact" -> LinkedRecord(RecordKind.Contact, id, name)
+        "entity" -> LinkedRecord(RecordKind.Entity, id, name, entityType = kind)
+        else -> null
+    }
 }
