@@ -160,6 +160,23 @@ class ApiClient internal constructor(
         return request((instanceUrl + path).toHttpUrl(), "POST", body, JSON_ACCEPT) { parse(it.decodeToString()) }
     }
 
+    /**
+     * `POST` a `multipart/form-data` form to [path]: [fields] as text parts, in order, and [files] by
+     * their form key (a section of a contact holding a file, specs/016). The bytes are held in memory,
+     * so the body can be sent again after a renewal.
+     */
+    internal suspend fun <T> postForm(
+        path: String,
+        fields: List<Pair<String, String>>,
+        files: Map<String, SentFile>,
+        parse: (String) -> T,
+    ): ApiResult<T> {
+        val builder = MultipartBody.Builder().setType(MultipartBody.FORM)
+        fields.forEach { (key, value) -> builder.addFormDataPart(key, value) }
+        files.forEach { (key, file) -> builder.addFormDataPart(key, file.name, file.bytes.toRequestBody(file.mediaType.toMediaType())) }
+        return request((instanceUrl + path).toHttpUrl(), "POST", builder.build(), JSON_ACCEPT) { parse(it.decodeToString()) }
+    }
+
     private suspend fun <T> request(
         url: okhttp3.HttpUrl,
         method: String,

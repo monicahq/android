@@ -745,6 +745,13 @@ class FakePhotoSource : PhotoSource {
 
     override suspend fun read(uri: String): PickedPhoto? = photos[uri]
 
+    val files = mutableMapOf<String, ReadFile>()
+
+    override suspend fun readFile(
+        uri: String,
+        limit: Long,
+    ): ReadFile? = files[uri]?.let { if (it.size > limit) ReadFile(it.name, it.mediaType, it.size, null) else it }
+
     override fun cameraUri(): String = "content://camera.jpg"
 
     override fun deleteCamera() {

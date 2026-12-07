@@ -23,6 +23,7 @@ import mockwebserver3.MockResponse
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -859,4 +860,15 @@ class ContactViewModelTest {
             assertEquals("Chandler Bingg", state.headerShown?.name)
             viewModel.awaitState { monica.requestsTo("/api/v1/vaults/vault-1/contacts/c1/pages").isNotEmpty() }
         }
+
+    // Editing a section (specs/016-contact-section-edit)
+
+    @Test
+    fun `sections can be edited only once the pages are read from the instance this visit`() {
+        val pages = ContactPages(emptyList())
+
+        assertFalse(ContactUiState().canEditSections)
+        assertTrue(ContactUiState(parts = mapOf(ContactPart.Pages to PartState.Loaded(pages))).canEditSections)
+        assertFalse(ContactUiState(parts = mapOf(ContactPart.Pages to PartState.Loaded(pages, staleSince = 1L))).canEditSections)
+    }
 }

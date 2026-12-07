@@ -2,6 +2,7 @@ package com.monicahq.android
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -9,6 +10,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.monicahq.android.account.AccountSheet
@@ -18,6 +20,7 @@ import com.monicahq.android.contact.ContactEditRoute
 import com.monicahq.android.contact.ContactRoute
 import com.monicahq.android.contact.ContactTimelineRoute
 import com.monicahq.android.contact.PeopleRoute
+import com.monicahq.android.contact.SectionEditRoute
 import com.monicahq.android.search.SearchRoute
 import com.monicahq.android.vault.NewVaultRoute
 import com.monicahq.android.vault.VaultRoute
@@ -64,6 +67,17 @@ data class ContactDestination(
 data class ContactEditDestination(
     val vaultId: String,
     val contactId: String,
+)
+
+/**
+ * The editor of one section of a contact's page, a full-screen dialog above it; their page reads them
+ * again after a save (specs/016-contact-section-edit, research R3).
+ */
+@Serializable
+data class ContactSectionEditDestination(
+    val vaultId: String,
+    val contactId: String,
+    val sectionId: String,
 )
 
 /** The whole timeline of a contact, above their page; titled with the name their page shows. */
@@ -178,6 +192,9 @@ fun SignedInApp(
                 // Another person of the vault, above this one: back walks back through them.
                 onContact = { contactId -> entry.ifOnTop { navController.navigate(ContactDestination(route.vaultId, contactId)) } },
                 onEdit = { entry.ifOnTop { navController.navigate(ContactEditDestination(route.vaultId, route.contactId)) } },
+                onEditSection = { sectionId ->
+                    entry.ifOnTop { navController.navigate(ContactSectionEditDestination(route.vaultId, route.contactId, sectionId)) }
+                },
                 onTimeline = { name ->
                     entry.ifOnTop { navController.navigate(ContactTimelineDestination(route.vaultId, route.contactId, name)) }
                 },
@@ -208,6 +225,18 @@ fun SignedInApp(
                         navController.navigate(PeopleDestination(route.vaultId, deletedName = name))
                     }
                 },
+            )
+        }
+        dialog<ContactSectionEditDestination>(
+            dialogProperties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) { entry ->
+            val route = entry.toRoute<ContactSectionEditDestination>()
+            SectionEditRoute(
+                vaultId = route.vaultId,
+                contactId = route.contactId,
+                sectionId = route.sectionId,
+                onEdited = { navController.previousBackStackEntry?.savedStateHandle?.set(CONTACT_EDITED, true) },
+                onClosed = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
             )
         }
         composable<NewVaultDestination> { entry ->

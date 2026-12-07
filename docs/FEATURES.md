@@ -82,3 +82,6 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Contact: "See the whole timeline" opens every life event of the contact, upcoming ones first then each year with its count, loading more while scrolling.
 * Contact: The whole timeline can be narrowed to a period (upcoming, past or a year) and to an event type, with "Clear filters" to see everything again.
 * Contact: The whole timeline stays readable without a connection, from the last copy kept on the phone, saying it is not up to date.
+* Contact: Each section of a contact's tabs has a pencil in its header that opens its fields for editing, each with the input suited to its kind: text, email and phone with their label, number, duration, yes or no, choices, address and country, date with its reminder, a link to another contact or record, a file or a photo, and repeating rows.
+* Contact: Saving sends only what changed; what the app or the instance refuses shows under its field, and leaving with unsaved changes asks first.
+* Contact: Editing needs a connection; without one the pencils are disabled and the section is still readable from the copy kept on the phone.

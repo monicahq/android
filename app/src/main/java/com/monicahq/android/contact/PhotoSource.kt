@@ -2,6 +2,7 @@ package com.monicahq.android.contact
 
 import android.content.ContentResolver
 import android.content.Context
+import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineDispatcher
@@ -42,10 +43,26 @@ fun checkPhoto(picked: PickedPhoto): PhotoCheck {
     return PhotoCheck.Ok(bytes, type)
 }
 
-/** Reads photos the person picked or took. A fake stands for it in tests. */
+/** A file picked for a field (specs/016): its name and type as the phone gives them, and its bytes. */
+class ReadFile(
+    val name: String,
+    val mediaType: String,
+    /** Its size in bytes, counted up to one past the limit asked for. */
+    val size: Long,
+    /** Its content, or null when it is over the limit asked for. */
+    val bytes: ByteArray?,
+)
+
+/** Reads photos and files the person picked or took. A fake stands for it in tests. */
 interface PhotoSource {
     /** The photo at [uri], or null when it cannot be read. */
     suspend fun read(uri: String): PickedPhoto?
+
+    /** The file at [uri], its bytes when it holds at most [limit] of them; null when it cannot be read. */
+    suspend fun readFile(
+        uri: String,
+        limit: Long,
+    ): ReadFile?
 
     /** Where the camera app writes the photo it takes. */
     fun cameraUri(): String
@@ -77,6 +94,29 @@ class ContentPhotoSource(
                 val read = input.use { readAtMost(it, MAX_PHOTO_BYTES + 1) }
                 val bytes = read.takeIf { it.size <= MAX_PHOTO_BYTES }
                 PickedPhoto(type, bytes)
+            } catch (_: IOException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            }
+        }
+
+    override suspend fun readFile(
+        uri: String,
+        limit: Long,
+    ): ReadFile? =
+        withContext(dispatcher) {
+            val parsed = uri.toUri()
+            try {
+                val type = resolver.getType(parsed) ?: "application/octet-stream"
+                val name =
+                    resolver.query(parsed, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) cursor.getString(0) else null
+                    } ?: parsed.lastPathSegment ?: "file"
+                val input = resolver.openInputStream(parsed) ?: return@withContext null
+                val capped = minOf(limit, Int.MAX_VALUE.toLong() - 1).toInt()
+                val read = input.use { readAtMost(it, capped + 1) }
+                ReadFile(name, type, read.size.toLong(), read.takeIf { it.size <= capped })
             } catch (_: IOException) {
                 null
             } catch (_: SecurityException) {

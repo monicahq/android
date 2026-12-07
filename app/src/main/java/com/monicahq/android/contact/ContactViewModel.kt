@@ -53,6 +53,13 @@ data class ContactUiState(
 
     val pages: ContactPages? get() = loaded(ContactPart.Pages)
 
+    /**
+     * The sections of the template tabs can be edited: their pages were read from the instance during
+     * this visit, not shown from the copy (specs/016-contact-section-edit, research R10).
+     */
+    val canEditSections: Boolean
+        get() = (parts[ContactPart.Pages] as? PartState.Loaded)?.let { it.staleSince == null } == true
+
     val relationships: ContactRelationships? get() = loaded(ContactPart.Relationships)
 
     val reminders: ContactReminders? get() = loaded(ContactPart.Reminders)

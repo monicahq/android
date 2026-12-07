@@ -4,6 +4,7 @@ import com.monicahq.android.vault.AttentionCategory
 import com.monicahq.android.vault.DatePrecision
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 // What a contact's page holds, as six parts (plus the whole timeline's list) read and kept one by one
 // (specs/009-contact-page/data-model.md). Serializable: the offline copy keeps each part as JSON,
@@ -144,6 +145,75 @@ data class FieldShown(
     val record: LinkedRecord? = null,
     /** The file a file, image or avatar field holds. */
     val file: FieldFile? = null,
+    /** The field has to hold a value (what editing needs: specs/016-contact-section-edit/data-model.md). */
+    val isRequired: Boolean = false,
+    /** The stored value in the shape the section's save takes back; null when empty. */
+    val input: FieldInput? = null,
+    /** What the field can take; null on an instance that does not say it yet. */
+    val offer: FieldOffer? = null,
+    /** The active reminder following a date, as the save takes it back. */
+    val reminderInput: ReminderInput? = null,
+)
+
+/** A stored value as `Save a section of a contact` takes it back (the pages answer's `input`). */
+@Serializable
+data class FieldInput(
+    /** A string, a number, a boolean, an array of ids, an address object or a record id. */
+    val value: JsonElement? = null,
+    val labelId: Long? = null,
+    val labelWording: String? = null,
+    val yearIsUnknown: Boolean = false,
+    val monthIsUnknown: Boolean = false,
+)
+
+/** What a field can take, so its input can be built (the pages answer's `offer`, contracts/monica-api.md). */
+@Serializable
+data class FieldOffer(
+    /** The choices of a select, radio or multiple choice, or the labels of an email, phone or address. */
+    val items: List<OfferedItem> = emptyList(),
+    val takesNewChoices: Boolean = false,
+    val min: Double? = null,
+    val max: Double? = null,
+    /** Empty takes any kind; a type ending in a star takes the whole family (any picture). */
+    val acceptedTypes: List<String> = emptyList(),
+    /** Bytes. */
+    val maxFileSize: Long? = null,
+    val uploadsAvailable: Boolean = true,
+    val relation: RelationTarget? = null,
+    val minRows: Int? = null,
+    val maxRows: Int? = null,
+    /** The fields of a new row of a repeating field. */
+    val fields: List<FieldShown> = emptyList(),
+    val takesReminder: Boolean = false,
+    val yearMayBeUnknown: Boolean = false,
+)
+
+@Serializable
+data class OfferedItem(
+    val id: Long,
+    val label: String,
+    /** False for an item switched off that the contact still holds. */
+    val isActive: Boolean = true,
+    /** The open label, which takes a wording typed beside it. */
+    val takesWording: Boolean = false,
+)
+
+/** What a relation may name: contacts, or records of one kind ([entityTypeId]) or of any kind. */
+@Serializable
+data class RelationTarget(
+    val kind: RecordKind,
+    val entityTypeId: String? = null,
+    val entityTypeName: String? = null,
+)
+
+/** A reminder following a date: `cadence` is once, weekly, monthly or yearly; [time] is `HH:mm`. */
+@Serializable
+data class ReminderInput(
+    val cadence: String,
+    val interval: Int = 1,
+    val time: String = "09:00",
+    val timezone: String? = null,
+    val name: String? = null,
 )
 
 /** What a relation field points to: a contact of the vault, or another kind of record. */
