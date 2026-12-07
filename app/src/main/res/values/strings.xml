@@ -487,4 +487,28 @@
     <string name="edit_dialog_cancel">Cancel</string>
     <string name="people_deleted">%1$s is deleted.</string>
     <string name="people_deleted_description">Nothing they took part in went with them.</string>
+    <!-- A contact's whole timeline (specs/015-contact-timeline) -->
+    <string name="timeline_title">Timeline</string>
+    <string name="timeline_period">Period</string>
+    <string name="timeline_event_type">Event type</string>
+    <string name="timeline_all">All</string>
+    <string name="timeline_all_event_types">All event types</string>
+    <string name="timeline_upcoming">Upcoming</string>
+    <string name="timeline_past">Past</string>
+    <string name="timeline_years">Years</string>
+    <string name="timeline_other_types">Other</string>
+    <string name="timeline_clear_filters">Clear filters</string>
+    <string name="timeline_chip">%1$s: %2$s</string>
+    <string name="timeline_choice">%1$s · %2$s</string>
+    <string name="timeline_empty_title">Nothing on %1$s’s timeline yet</string>
+    <string name="timeline_empty_body">Life events, things you did together and changes to %1$s’s relationships land here, newest first.</string>
+    <string name="timeline_nothing_matches">Nothing matches</string>
+    <string name="timeline_nothing_matches_body">No life event in this period fits the filters. Choose another period: the counts beside each one show where they are.</string>
+    <string name="timeline_loading">Loading the timeline</string>
+    <string name="timeline_filtered">Filtered</string>
+    <string name="timeline_loading_more">Loading more life events</string>
+    <string name="timeline_load_more_failed">These life events could not be loaded.</string>
+    <string name="timeline_refresh_failed">The timeline could not be updated.</string>
+    <string name="timeline_filter_needs_connection">Filtering the timeline needs a connection.</string>
+    <string name="timeline_more_needs_connection">The rest of the timeline needs a connection.</string>
 </resources>

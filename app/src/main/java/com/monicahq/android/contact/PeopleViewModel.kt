@@ -176,7 +176,7 @@ class PeopleViewModel(
     fun visibleUntil(index: Int) {
         val current = state.value
         val list = (current.list as? ListState.Loaded)?.list ?: return
-        if (current.loadMoreError == null && shouldLoadMore(index, list, current.loadingMore)) loadMore()
+        if (current.loadMoreError == null && shouldLoadMore(index, list.rows.size, list.nextPage != null, current.loadingMore)) loadMore()
     }
 
     fun tryAgainLoadMore() {

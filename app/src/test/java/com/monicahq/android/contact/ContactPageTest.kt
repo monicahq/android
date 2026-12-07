@@ -83,6 +83,13 @@ class ContactPageTest {
                 listOf(LifeEventShown("e1", "Wedding", "2001-05-17", DatePrecision.Month, "New York", "Small.", listOf("Monica"))),
                 total = 9,
             ),
+            WholeTimeline(
+                listOf(LifeEventShown("e1", "Wedding", "2001-05-17", DatePrecision.Month, "New York", "Small.", listOf("Monica"))),
+                nextPage = 2,
+                total = 40,
+                slices = listOf(TimelineSlice("upcoming", 1), TimelineSlice("past", 39), TimelineSlice("2001", 3)),
+                today = "2026-12-07",
+            ),
         )
 
     private val note = FieldShown("f1", "Note", "text")
@@ -95,6 +102,7 @@ class ContactPageTest {
             ContactRelationships("c1", listOf(Link("l1", "Friend", Behaviour.Other, true, false, LinkedPerson("p1", "Joey"))), total = 1),
             ContactGroups(listOf(Membership("m1", "Central Perk regulars"))),
             ContactTimeline(listOf(LifeEventShown("e1", "Walk", "2010-05-15", DatePrecision.Day)), total = 1),
+            WholeTimeline(emptyList(), nextPage = null, total = 0, slices = emptyList(), today = "2026-12-07"),
         )
 
     @Test

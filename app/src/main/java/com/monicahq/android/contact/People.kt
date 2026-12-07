@@ -95,12 +95,13 @@ fun lastSpoke(
 /** How many rows from the end the next page starts loading (research R2). */
 const val LOAD_MORE_THRESHOLD = 10
 
-/** Whether showing row [lastVisibleIndex] should load the next page of [list]. */
+/** Whether showing row [lastVisibleIndex] of the [loaded] rows should load the next page, when there is one. */
 fun shouldLoadMore(
     lastVisibleIndex: Int,
-    list: PeopleList,
+    loaded: Int,
+    hasNext: Boolean,
     loading: Boolean,
-): Boolean = !loading && list.nextPage != null && lastVisibleIndex >= list.rows.size - LOAD_MORE_THRESHOLD
+): Boolean = !loading && hasNext && lastVisibleIndex >= loaded - LOAD_MORE_THRESHOLD
 
 /** Why a search could not be answered. */
 sealed interface SearchFailure {

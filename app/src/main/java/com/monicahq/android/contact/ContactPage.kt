@@ -5,7 +5,7 @@ import com.monicahq.android.vault.DatePrecision
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-// What a contact's page holds, as six parts read and kept one by one
+// What a contact's page holds, as six parts (plus the whole timeline's list) read and kept one by one
 // (specs/009-contact-page/data-model.md). Serializable: the offline copy keeps each part as JSON,
 // without photo addresses.
 
@@ -20,6 +20,9 @@ enum class ContactPart(
     Relationships("relationships"),
     Groups("groups"),
     Timeline("timeline"),
+
+    /** The whole timeline screen's unfiltered list (specs/015-contact-timeline), not on the contact's page. */
+    WholeTimeline("whole_timeline"),
 }
 
 /** One part of a contact's page, as the instance answered it. */
@@ -286,3 +289,33 @@ data class LifeEventShown(
     /** Who else took part, in order, without the contact. */
     val participants: List<String> = emptyList(),
 )
+
+/**
+ * A contact's whole timeline as loaded so far, unfiltered when kept offline
+ * (specs/015-contact-timeline/data-model.md).
+ */
+@Serializable
+@SerialName("whole_timeline")
+data class WholeTimeline(
+    /** Every row loaded so far, in the instance's order, each once. */
+    val events: List<LifeEventShown>,
+    /** The page to ask next; null when the list is complete. */
+    val nextPage: Int?,
+    /** How many life events the list holds in all. */
+    val total: Int,
+    /** The periods and their counts, in the instance's order. */
+    val slices: List<TimelineSlice>,
+    /** The instance's today, ISO date: a life event dated on or after it is upcoming. */
+    val today: String,
+) : ContactPartContent {
+    override val part: ContactPart get() = ContactPart.WholeTimeline
+}
+
+/** One period of the timeline: `upcoming`, `past` or a four-digit year, and how many it holds. */
+@Serializable
+data class TimelineSlice(
+    val slice: String,
+    val count: Int,
+) {
+    val isYear: Boolean get() = slice.length == 4 && slice.all { it.isDigit() }
+}

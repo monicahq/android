@@ -12,6 +12,7 @@ import com.monicahq.android.auth.TokenEndpointClient
 import com.monicahq.android.contact.AvatarRepository
 import com.monicahq.android.contact.ContactChanges
 import com.monicahq.android.contact.ContactRepository
+import com.monicahq.android.contact.ContactTimelineRepository
 import com.monicahq.android.contact.PeopleRepository
 import com.monicahq.android.contact.TemplateRepository
 import com.monicahq.android.instance.FakePreferencesDataStore
@@ -48,6 +49,7 @@ class TestGraph {
     val contactRepository =
         ContactRepository(sessionManager, offlineCopy, clock = { now }, changes = contactChanges, avatars = avatarRepository)
     val templateRepository = TemplateRepository(sessionManager)
+    val contactTimelineRepository = ContactTimelineRepository(sessionManager, offlineCopy, clock = { now })
 
     /** Starts a sign-in on [monica] and returns the authorization address the browser would open. */
     suspend fun startSignIn(

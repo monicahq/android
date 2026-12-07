@@ -432,8 +432,8 @@ private fun TimelineBlock(
             }
             if (timeline.total > timeline.events.size) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                // Leads to a screen that does not exist yet: shown, inactive.
-                TextButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                // The whole timeline has its own screen (specs/015-contact-timeline).
+                TextButton(onClick = actions.onWholeTimeline, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.contact_see_whole_timeline))
                     Icon(
                         painterResource(R.drawable.ic_chevron_right),
@@ -447,8 +447,15 @@ private fun TimelineBlock(
 }
 
 @Composable
-private fun YearHeader(year: TimelineYear) {
-    val entries = pluralStringResource(R.plurals.contact_timeline_entries, year.events.size, year.events.size)
+private fun YearHeader(year: TimelineYear) = TimelineHeading(year.year.toString(), year.events.size)
+
+/** A run of the timeline: its label (a year, "Upcoming") and how many life events it holds. A heading. */
+@Composable
+internal fun TimelineHeading(
+    label: String,
+    count: Int,
+) {
+    val entries = pluralStringResource(R.plurals.contact_timeline_entries, count, count)
     Row(
         modifier =
             Modifier
@@ -458,13 +465,13 @@ private fun YearHeader(year: TimelineYear) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(year.year.toString(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
         Text(entries, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun LifeEventRow(event: LifeEventShown) {
+internal fun LifeEventRow(event: LifeEventShown) {
     val with =
         event.participants
             .takeIf { it.isNotEmpty() }

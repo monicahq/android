@@ -292,6 +292,7 @@ object ContactJson {
         location: String? = null,
         narrative: String? = null,
         precision: String = "day",
+        typeId: String? = null,
     ): String =
         buildJsonObject {
             put("type", "life_event")
@@ -300,6 +301,15 @@ object ContactJson {
                 "attributes",
                 buildJsonObject {
                     put("name", name)
+                    if (typeId != null) {
+                        put(
+                            "life_event_type",
+                            buildJsonObject {
+                                put("id", typeId)
+                                put("name", typeId)
+                            },
+                        )
+                    }
                     put("happened_on", happenedOn)
                     put("date_precision", precision)
                     put("location", location)
@@ -318,6 +328,46 @@ object ContactJson {
                             }
                         },
                     )
+                },
+            )
+        }.toString()
+
+    /** A life event category (`GET /life-event-categories`). */
+    fun lifeEventCategory(
+        id: String,
+        name: String,
+        position: Int,
+    ): String =
+        buildJsonObject {
+            put("type", "life_event_category")
+            put("id", id)
+            put(
+                "attributes",
+                buildJsonObject {
+                    put("name", name)
+                    put("position", position)
+                    put("is_active", true)
+                },
+            )
+        }.toString()
+
+    /** A life event type (`GET /life-event-types`), filed under [categoryId]. */
+    fun lifeEventType(
+        id: String,
+        name: String,
+        categoryId: String,
+        position: Int,
+    ): String =
+        buildJsonObject {
+            put("type", "life_event_type")
+            put("id", id)
+            put(
+                "attributes",
+                buildJsonObject {
+                    put("life_event_category_id", categoryId)
+                    put("name", name)
+                    put("position", position)
+                    put("is_active", true)
                 },
             )
         }.toString()

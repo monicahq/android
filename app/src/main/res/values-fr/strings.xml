@@ -476,4 +476,28 @@
     <string name="edit_dialog_cancel">Annuler</string>
     <string name="people_deleted">%1$s est supprimé.</string>
     <string name="people_deleted_description">Rien de ce à quoi ils ont participé n’est parti avec eux.</string>
+    <!-- La chronologie complète d’un contact (specs/015-contact-timeline) -->
+    <string name="timeline_title">Chronologie</string>
+    <string name="timeline_period">Période</string>
+    <string name="timeline_event_type">Type d’événement</string>
+    <string name="timeline_all">Tous</string>
+    <string name="timeline_all_event_types">Tous les types d’événement</string>
+    <string name="timeline_upcoming">À venir</string>
+    <string name="timeline_past">Passés</string>
+    <string name="timeline_years">Années</string>
+    <string name="timeline_other_types">Autres</string>
+    <string name="timeline_clear_filters">Effacer les filtres</string>
+    <string name="timeline_chip">%1$s&#160;: %2$s</string>
+    <string name="timeline_choice">%1$s · %2$s</string>
+    <string name="timeline_empty_title">Rien dans la chronologie de %1$s pour l’instant</string>
+    <string name="timeline_empty_body">Les événements de vie, ce que vous avez fait ensemble et les changements dans les relations de %1$s apparaissent ici, du plus récent au plus ancien.</string>
+    <string name="timeline_nothing_matches">Aucun résultat</string>
+    <string name="timeline_nothing_matches_body">Aucun événement de vie de cette période ne correspond aux filtres. Choisissez une autre période&#160;: les nombres à côté de chacune indiquent où ils se trouvent.</string>
+    <string name="timeline_loading">Chargement de la chronologie</string>
+    <string name="timeline_filtered">Filtré</string>
+    <string name="timeline_loading_more">Chargement d’autres événements de vie</string>
+    <string name="timeline_load_more_failed">Ces événements de vie n’ont pas pu être chargés.</string>
+    <string name="timeline_refresh_failed">La chronologie n’a pas pu être mise à jour.</string>
+    <string name="timeline_filter_needs_connection">Filtrer la chronologie nécessite une connexion.</string>
+    <string name="timeline_more_needs_connection">La suite de la chronologie nécessite une connexion.</string>
 </resources>

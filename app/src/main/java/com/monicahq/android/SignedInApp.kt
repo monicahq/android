@@ -16,6 +16,7 @@ import com.monicahq.android.account.AccountViewModel
 import com.monicahq.android.account.SignOutDialog
 import com.monicahq.android.contact.ContactEditRoute
 import com.monicahq.android.contact.ContactRoute
+import com.monicahq.android.contact.ContactTimelineRoute
 import com.monicahq.android.contact.PeopleRoute
 import com.monicahq.android.search.SearchRoute
 import com.monicahq.android.vault.NewVaultRoute
@@ -63,6 +64,14 @@ data class ContactDestination(
 data class ContactEditDestination(
     val vaultId: String,
     val contactId: String,
+)
+
+/** The whole timeline of a contact, above their page; titled with the name their page shows. */
+@Serializable
+data class ContactTimelineDestination(
+    val vaultId: String,
+    val contactId: String,
+    val contactName: String,
 )
 
 /** Set on the contact's entry when their edit screen changed them (research R8). */
@@ -169,8 +178,20 @@ fun SignedInApp(
                 // Another person of the vault, above this one: back walks back through them.
                 onContact = { contactId -> entry.ifOnTop { navController.navigate(ContactDestination(route.vaultId, contactId)) } },
                 onEdit = { entry.ifOnTop { navController.navigate(ContactEditDestination(route.vaultId, route.contactId)) } },
+                onTimeline = { name ->
+                    entry.ifOnTop { navController.navigate(ContactTimelineDestination(route.vaultId, route.contactId, name)) }
+                },
                 edited = edited,
                 onEditedSeen = { entry.savedStateHandle[CONTACT_EDITED] = false },
+            )
+        }
+        composable<ContactTimelineDestination> { entry ->
+            val route = entry.toRoute<ContactTimelineDestination>()
+            ContactTimelineRoute(
+                vaultId = route.vaultId,
+                contactId = route.contactId,
+                contactName = route.contactName,
+                onBack = { entry.ifOnTop { navController.popBackStack() } },
             )
         }
         composable<ContactEditDestination> { entry ->
