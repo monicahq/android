@@ -108,6 +108,7 @@ fun VaultRoute(
     onAllVaults: () -> Unit,
     onPeople: () -> Unit,
     onSearch: () -> Unit,
+    onContact: (String) -> Unit,
     onBack: () -> Unit,
     viewModel: VaultViewModel = viewModel(key = vaultId, factory = VaultViewModel.factory(vaultId)),
 ) {
@@ -135,6 +136,7 @@ fun VaultRoute(
                 onTryAgainSection = viewModel::tryAgainSection,
                 onPeople = onPeople,
                 onSearch = onSearch,
+                onContact = onContact,
                 onBack = onBack,
             ),
     )
@@ -154,14 +156,18 @@ data class VaultActions(
     val onTryAgainSection: (SectionKind) -> Unit = {},
     val onPeople: () -> Unit = {},
     val onSearch: () -> Unit = {},
+    /** A contact of Favourite people or Recently viewed, by its id. */
+    val onContact: (String) -> Unit = {},
     val onBack: () -> Unit = {},
 )
 
 /**
  * A vault's dashboard, as in the design "Android · Vault sections (v2)": the account and the vault
  * switcher on top, the four sections of the web as cards that fold, and the vault's navigation at
- * the bottom. "See all", the rows and the tabs other than People lead to screens that do not
- * exist yet: they are shown disabled (specs/006-vault-detail/research.md, R9). Stateless.
+ * the bottom. Favourite people and Recently viewed rows open the contact
+ * (specs/013-vault-home-contact-links). "See all", the other rows and the tabs other than People lead
+ * to screens that do not exist yet: they are shown disabled (specs/006-vault-detail/research.md, R9).
+ * Stateless.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -265,8 +271,7 @@ private fun Sections(
                         folded = kind in uiState.folded,
                         avatars = uiState.avatars,
                         now = now,
-                        onToggle = { actions.onToggle(kind) },
-                        onTryAgain = { actions.onTryAgainSection(kind) },
+                        actions = actions,
                         refresh = refresh,
                     )
                 }
@@ -301,8 +306,7 @@ private fun SectionCardView(
     folded: Boolean,
     avatars: Map<String, Avatar>,
     now: Long,
-    onToggle: () -> Unit,
-    onTryAgain: () -> Unit,
+    actions: VaultActions,
     refresh: CustomAccessibilityAction,
 ) {
     val card = (state as? SectionState.Loaded)?.let { sectionCard(it.content) }
@@ -315,14 +319,14 @@ private fun SectionCardView(
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column {
-            SectionHeader(kind, title, card?.total, folded, onToggle, refresh)
+            SectionHeader(kind, title, card?.total, folded, { actions.onToggle(kind) }, refresh)
             AnimatedVisibility(visible = !folded) {
                 Column {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     when (state) {
                         SectionState.Loading -> SectionLoading(title)
-                        is SectionState.Failed -> SectionFailed(state.error, onTryAgain)
-                        is SectionState.Loaded -> SectionRows(card ?: sectionCard(state.content), avatars, now)
+                        is SectionState.Failed -> SectionFailed(state.error) { actions.onTryAgainSection(kind) }
+                        is SectionState.Loaded -> SectionRows(card ?: sectionCard(state.content), avatars, now, actions.onContact)
                         SectionState.Unavailable -> Unit
                     }
                 }
@@ -431,6 +435,7 @@ private fun SectionRows(
     card: SectionCard,
     avatars: Map<String, Avatar>,
     now: Long,
+    onContact: (String) -> Unit,
 ) {
     if (card.rows.isEmpty()) {
         Text(
@@ -445,7 +450,7 @@ private fun SectionRows(
         when (row) {
             is TimelineEntry -> TimelineRow(row, now)
             is AttentionDate -> AttentionRow(row, now)
-            is PersonRow -> PersonRowView(row, avatars, now)
+            is PersonRow -> PersonRowView(row, avatars, now, onClick = { onContact(row.id) })
         }
     }
     card.seeAll?.let { seeAll ->
@@ -462,7 +467,10 @@ private fun SectionRows(
     }
 }
 
-/** One row: what leads, a title, a line under it and what trails. Read as one item, with no action yet. */
+/**
+ * One row: what leads, a title, a line under it and what trails. Read as one item, and as a button
+ * when [onClick] opens something: the whole row is the target.
+ */
 @Composable
 private fun Row(
     leading: @Composable () -> Unit,
@@ -470,12 +478,14 @@ private fun Row(
     subtitle: String?,
     trailing: String?,
     trailingStrong: Boolean = false,
+    onClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
+                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
                 .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
@@ -555,6 +565,7 @@ private fun PersonRowView(
     person: PersonRow,
     avatars: Map<String, Avatar>,
     now: Long,
+    onClick: () -> Unit,
 ) {
     val viewed = person.viewedAt?.let { viewedText(viewedWhen(it, now, ZoneId.systemDefault())) }
     Row(
@@ -562,6 +573,7 @@ private fun PersonRowView(
         title = person.name,
         subtitle = null,
         trailing = viewed,
+        onClick = onClick,
     )
 }
 
