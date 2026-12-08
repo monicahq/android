@@ -45,7 +45,21 @@ class SessionManagerTest {
             restarted.load()
 
             val state = restarted.state.value
-            assertEquals(SessionState.SignedIn(SignedInUser("7", "Jane Doe", "jane@example.com", "Europe/Paris"), monica.url), state)
+            assertEquals(
+                SessionState.SignedIn(
+                    SignedInUser(
+                        "7",
+                        "Jane Doe",
+                        "jane@example.com",
+                        "Europe/Paris",
+                        firstName = "Jane",
+                        lastName = "Doe",
+                        syncedAt = graph.now,
+                    ),
+                    monica.url,
+                ),
+                state,
+            )
             assertFalse(state.toString().contains("access-"))
             assertEquals(monica.url, restarted.apiClient()?.instanceUrl)
         }
@@ -170,6 +184,56 @@ class SessionManagerTest {
             assertEquals("refresh-1", form["token"])
             assertEquals("refresh_token", form["token_type_hint"])
             assertEquals(FakeMonica.CLIENT_ID, form["client_id"])
+            assertNull(graph.store.pendingRevocation())
+        }
+
+    @Test
+    fun `the person kept with the session is replaced by the instance's latest description`() =
+        runTest {
+            graph.signIn(monica)
+            val renamed = SignedInUser("7", "Janet Doe", "jane@example.com", firstName = "Janet", lastName = "Doe", syncedAt = 9)
+
+            client().keepUser(renamed)
+
+            assertEquals(SessionState.SignedIn(renamed, monica.url), sessions.state.value)
+            assertEquals(renamed, graph.store.session()?.user)
+        }
+
+    @Test
+    fun `a description of somebody else, or arriving after the session changed, is ignored`() =
+        runTest {
+            graph.signIn(monica)
+            val before = graph.store.session()?.user
+            val stale = client()
+
+            stale.keepUser(SignedInUser("8", "Somebody Else", "else@example.com"))
+            assertEquals(before, graph.store.session()?.user)
+
+            sessions.logOut()
+            graph.signIn(monica)
+            stale.keepUser(SignedInUser("7", "Too Late", "jane@example.com"))
+            assertEquals(
+                "Jane Doe",
+                graph.store
+                    .session()
+                    ?.user
+                    ?.name,
+            )
+        }
+
+    @Test
+    fun `a deleted account ends the session and its copy without telling the instance`() =
+        runTest {
+            graph.signIn(monica)
+            val erasures = graph.offlineCopy.erasures
+
+            client().accountDeleted()
+
+            assertEquals(SessionState.SignedOut(SignOutReason.AccountDeleted), sessions.state.value)
+            assertNull(graph.store.session())
+            assertNull(sessions.apiClient())
+            assertTrue(graph.offlineCopy.erasures > erasures)
+            assertTrue(monica.requestsTo("/oauth/revoke").isEmpty())
             assertNull(graph.store.pendingRevocation())
         }
 

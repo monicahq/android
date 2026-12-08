@@ -103,6 +103,8 @@ import java.time.ZoneId
 fun PeopleRoute(
     vaultId: String,
     accountInitials: String?,
+    /** The person's photo on the account button, once fetched (specs/017). */
+    accountPhoto: Avatar? = null,
     onAccountClick: () -> Unit,
     onOpenVault: (String) -> Unit,
     onAllVaults: () -> Unit,
@@ -115,6 +117,7 @@ fun PeopleRoute(
     PeopleScreen(
         uiState = uiState,
         accountInitials = accountInitials,
+        accountPhoto = accountPhoto,
         actions =
             PeopleActions(
                 onAccountClick = onAccountClick,
@@ -172,6 +175,8 @@ data class PeopleActions(
 fun PeopleScreen(
     uiState: PeopleUiState,
     accountInitials: String?,
+    /** The person's photo on the account button, once fetched (specs/017). */
+    accountPhoto: Avatar? = null,
     actions: PeopleActions,
     modifier: Modifier = Modifier,
     /** The time "last spoke" is counted from; previews fix it. */
@@ -210,6 +215,7 @@ fun PeopleScreen(
                         onAllVaults = actions.onAllVaults,
                     ),
                 accountInitials = accountInitials,
+                accountPhoto = accountPhoto,
                 onAccountClick = actions.onAccountClick,
                 trailing = TopBarButton(R.drawable.ic_statistics, R.string.people_statistics),
             )

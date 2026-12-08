@@ -37,7 +37,10 @@ class ApiClientTest {
         runTest {
             val client = signedInClient()
 
-            assertEquals(ApiResult.Success(SignedInUser("7", "Jane Doe", "jane@example.com", "Europe/Paris")), client.me())
+            assertEquals(
+                ApiResult.Success(SignedInUser("7", "Jane Doe", "jane@example.com", "Europe/Paris", firstName = "Jane", lastName = "Doe")),
+                client.me(),
+            )
             assertEquals("Bearer access-1", monica.requests.single().headers["Authorization"])
         }
 
@@ -84,7 +87,7 @@ class ApiClientTest {
         }
 
     @Test
-    fun `a 503 is unavailable and keeps the session, while 429 stays a server error`() =
+    fun `a 503 is unavailable and a 429 is too many requests, both keeping the session`() =
         runTest {
             val client = signedInClient()
             monica.overrides["/api/v1/me"] = { FakeMonica.json("{}", code = 503) }
@@ -93,7 +96,8 @@ class ApiClientTest {
             assertTrue(graph.sessionManager.state.value is SessionState.SignedIn)
 
             monica.overrides["/api/v1/me"] = { FakeMonica.json("{}", code = 429) }
-            assertEquals(ApiResult.Failed(AuthError.ServerError), client.me())
+            assertEquals(ApiResult.Failed(AuthError.TooManyRequests), client.me())
+            assertTrue(graph.sessionManager.state.value is SessionState.SignedIn)
         }
 
     @Test
@@ -299,6 +303,64 @@ class ApiClientTest {
 
             assertEquals(ApiResult.Success("""{"done":true}"""), client.deleteFor("/api/v1/things/1") { it })
             assertEquals("DELETE", monica.requestsTo("/api/v1/things/1").single().method)
+        }
+
+    @Test
+    fun `a delete with a body sends it as JSON and a 204 is a success`() =
+        runTest {
+            val client = signedInClient()
+            monica.overrides["/api/v1/things/1"] = { MockResponse.Builder().code(204).build() }
+
+            assertEquals(ApiResult.Success(Unit), client.deleteWith("/api/v1/things/1", """{"password":"p"}""") { })
+            val request = monica.requestsTo("/api/v1/things/1").single()
+            assertEquals("DELETE", request.method)
+            assertEquals("""{"password":"p"}""", request.body?.utf8())
+            assertTrue(request.headers["Content-Type"].orEmpty().startsWith("application/json"))
+        }
+
+    @Test
+    fun `the person's names, confirmation, photo and profile features are read`() =
+        runTest {
+            val client = signedInClient()
+            monica.overrides["/api/v1/me"] = {
+                FakeMonica.json(
+                    """{"data":{"id":"7","attributes":{"first_name":"Jane","last_name":"","email":"jane@example.com",""" +
+                        """"email_verified":false,"has_photo":true,"has_password":false,"uploads_available":true,""" +
+                        """"has_subscription":true},"links":{"photo":"${monica.url}/api/v1/me/photo/96"}}}""",
+                )
+            }
+
+            val answer =
+                client.get("/api/v1/me") {
+                    com.monicahq.android.account
+                        .parseUserAnswer(it, syncedAt = 5)
+                }
+            val value = (answer as ApiResult.Success).value
+            assertEquals("Jane", value.user.name)
+            assertEquals("Jane", value.user.firstName)
+            assertEquals(false, value.user.emailVerified)
+            assertEquals(5L, value.user.syncedAt)
+            assertEquals("${monica.url}/api/v1/me/photo/96", value.photoUrl)
+            assertEquals(
+                com.monicahq.android.account
+                    .ProfileFeatures(available = true, uploads = true, hasPassword = false, hasSubscription = true),
+                value.features,
+            )
+        }
+
+    @Test
+    fun `an instance without the profile endpoints offers the name only`() =
+        runTest {
+            val client = signedInClient()
+
+            val answer =
+                client.get("/api/v1/me") {
+                    com.monicahq.android.account
+                        .parseUserAnswer(it)
+                }
+            val value = (answer as ApiResult.Success).value
+            assertEquals(com.monicahq.android.account.ProfileFeatures.none, value.features)
+            assertNull(value.photoUrl)
         }
 
     @Test

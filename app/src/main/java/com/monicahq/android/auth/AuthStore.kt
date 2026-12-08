@@ -18,6 +18,13 @@ data class SignedInUser(
     val email: String,
     /** The zone the person's times are read in (`Europe/Paris`); null for a session saved before it was kept. */
     val timezone: String? = null,
+    /** The two names apart, for the Profile screen; empty in a session saved before they were kept (specs/017). */
+    val firstName: String = "",
+    val lastName: String = "",
+    /** Whether the address has been confirmed; true until the instance says otherwise. */
+    val emailVerified: Boolean = true,
+    /** When the instance last described the person (phone clock, ms); null when only at sign-in. */
+    val syncedAt: Long? = null,
 )
 
 /**

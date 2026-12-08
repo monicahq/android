@@ -86,7 +86,6 @@
     </plurals>
     <string name="vault_not_found">This vault no longer exists.</string>
     <string name="vault_back_to_list">Back to your vaults</string>
-    <string name="account_button">Your account</string>
 
     <string name="new_vault_title">New vault</string>
     <string name="new_vault_name">Name</string>
@@ -621,4 +620,76 @@
         <item quantity="one">%d result</item>
         <item quantity="other">%d results</item>
     </plurals>
+
+    <!-- specs/017-settings-menu-profile -->
+    <string name="settings_menu_title">Settings</string>
+    <string name="settings_open_menu">Open the settings menu</string>
+    <string name="settings_group_you">You</string>
+    <string name="settings_group_contacts">Contacts and types</string>
+    <string name="settings_group_possessions">Possessions</string>
+    <string name="settings_group_account">Account</string>
+    <string name="settings_profile">Profile</string>
+    <string name="settings_security">Security and access</string>
+    <string name="settings_preferences">Preferences</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_logs">Logs</string>
+    <string name="settings_export_import">Export and import</string>
+    <string name="settings_contacts_more">Contacts and more</string>
+    <string name="settings_keep_in_touch">Keep in touch</string>
+    <string name="settings_templates">Templates</string>
+    <string name="settings_value_lists">Value lists</string>
+    <string name="settings_relationship_types">Relationship types</string>
+    <string name="settings_life_event_types">Life event types</string>
+    <string name="settings_locations">Locations</string>
+    <string name="settings_possession_types">Possession types</string>
+    <string name="settings_possession_tags">Possession tags</string>
+    <string name="settings_possession_conditions">Possession conditions</string>
+    <string name="settings_billing">Billing</string>
+    <string name="settings_coming_soon">Coming soon</string>
+    <string name="profile_title">Profile</string>
+    <string name="profile_photo_title">Profile photo</string>
+    <string name="profile_photo_choose">Choose a photo</string>
+    <string name="profile_photo_remove">Remove the photo</string>
+    <string name="profile_photo_remove_title">Remove it for good?</string>
+    <string name="profile_photo_keep">Keep it</string>
+    <string name="profile_photo_help">A square photo reads best. JPEG, PNG or WebP, up to 5 MB. Without one you keep your initials on a coloured background.</string>
+    <string name="profile_photo_too_big">The photo must be under 5 MB.</string>
+    <string name="profile_photo_wrong_type">Choose a JPEG, PNG or WebP photo.</string>
+    <string name="profile_uploads_off">Uploads are unavailable on this account for now.</string>
+    <string name="profile_photo_description">Your profile photo</string>
+    <string name="profile_photo_sending">Sending the photo…</string>
+    <string name="profile_photo_removing">Removing the photo…</string>
+    <string name="profile_photo_saved">Your photo is saved.</string>
+    <string name="profile_photo_removed">Your photo is removed.</string>
+    <string name="profile_photo_unreadable">This photo cannot be read. Choose another one.</string>
+    <string name="profile_details_title">Details</string>
+    <string name="profile_first_name">First name</string>
+    <string name="profile_last_name">Last name</string>
+    <string name="profile_save_changes">Save changes</string>
+    <string name="profile_name_saved">Your name is saved.</string>
+    <string name="profile_email_title">Email address</string>
+    <string name="profile_email_help">Change it and we will ask you to confirm the new one. We ask for a credential first.</string>
+    <string name="profile_email_save">Save this address</string>
+    <string name="profile_email_unverified">Waiting for confirmation: open the message we sent to this address.</string>
+    <string name="profile_email_saved">Your email address is saved. Confirm it from its inbox.</string>
+    <string name="profile_password_title">Confirm it is you</string>
+    <string name="profile_password_email_text">Enter your password to change the address you sign in with.</string>
+    <string name="profile_password_label">Your password</string>
+    <string name="profile_password_help">Enter it to confirm it is you.</string>
+    <string name="profile_password_checking">Checking your password…</string>
+    <string name="profile_password_show">Show the password</string>
+    <string name="profile_no_password">Your account has no password. Do this from Monica on the web, where you can confirm it is you with a passkey.</string>
+    <string name="profile_delete_title">Delete your account</string>
+    <string name="profile_delete_text">Everything you have put in Monica is deleted with it: every vault, every person in them, every note and every photograph. We keep no copy, so nothing can be recovered afterwards.</string>
+    <string name="profile_delete_subscription">Your subscription stops the moment the account is gone. The days already paid for are not refunded, and your invoices stay with Stripe.</string>
+    <string name="profile_delete_dialog_title">Delete your account?</string>
+    <string name="profile_delete_dialog_text">Every vault, every person in them, every note and every photograph is deleted. We keep no copy, so nothing can be recovered afterwards.</string>
+    <string name="profile_delete_confirm">Delete my account</string>
+    <string name="profile_cancel">Cancel</string>
+    <string name="profile_offline">You need a connection to change your profile.</string>
+    <string name="profile_instance_too_old">Update your Monica instance to change this from the app.</string>
+    <string name="profile_loading">Loading your profile</string>
+    <string name="profile_try_again">Try again</string>
+    <string name="account_deleted">Your account is deleted. Everything in it is gone.</string>
+    <string name="auth_error_too_many">Too many attempts. Wait a minute, then try again.</string>
 </resources>

@@ -1,21 +1,32 @@
 package com.monicahq.android
 
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.monicahq.android.account.AccountSheet
 import com.monicahq.android.account.AccountViewModel
+import com.monicahq.android.account.ProfileRoute
+import com.monicahq.android.account.SettingsEntry
+import com.monicahq.android.account.SettingsMenuActions
+import com.monicahq.android.account.SettingsMenuSheet
 import com.monicahq.android.account.SignOutDialog
+import com.monicahq.android.contact.Avatar
 import com.monicahq.android.contact.ContactEditRoute
 import com.monicahq.android.contact.ContactRoute
 import com.monicahq.android.contact.ContactTimelineRoute
@@ -27,6 +38,8 @@ import com.monicahq.android.vault.VaultRoute
 import com.monicahq.android.vault.VaultsRoute
 import com.monicahq.android.welcome.InstanceSheetRoute
 import com.monicahq.android.welcome.InstanceSheetViewModel
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.serialization.Serializable
 
 /** The vault list, where the person lands once signed in. */
@@ -88,6 +101,10 @@ data class ContactTimelineDestination(
     val contactName: String,
 )
 
+/** The person's profile, opened from the settings menu above the screen it was opened from. */
+@Serializable
+data object ProfileDestination
+
 /** Set on the contact's entry when their edit screen changed them (research R8). */
 private const val CONTACT_EDITED = "contact_edited"
 
@@ -99,8 +116,9 @@ data class NewVaultDestination(
 
 /**
  * Everything shown while signed in. It is dropped when the session ends: the next sign-in starts
- * from a new back stack with new screens, and the account's view model forgets its open sheet or
- * dialog (see [AccountViewModel]).
+ * from a new back stack with new screens, and the account's view model forgets its open menu or
+ * dialog (see [AccountViewModel]). The settings menu is a drawer around every screen
+ * (specs/017-settings-menu-profile/contracts/screen.md).
  */
 @Composable
 fun SignedInApp(
@@ -110,11 +128,63 @@ fun SignedInApp(
     val account by accountViewModel.uiState.collectAsStateWithLifecycle()
     val instanceSheet by instanceSheetViewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    // The view model says whether the menu is open; the drawer follows it, and tells it when a swipe,
+    // the scrim or Back closed it.
+    LaunchedEffect(account.menuOpen) { if (account.menuOpen) drawerState.open() else drawerState.close() }
+    LaunchedEffect(drawerState) {
+        snapshotFlow { drawerState.currentValue }
+            .drop(1)
+            .filter { it == DrawerValue.Closed }
+            .collect { accountViewModel.closeMenu() }
+    }
+    val top by navController.currentBackStackEntryAsState()
+    val onProfile = top?.destination?.hasRoute<ProfileDestination>() == true
+    LaunchedEffect(onProfile) { accountViewModel.setCurrent(if (onProfile) SettingsEntry.Profile else null) }
+    ModalNavigationDrawer(
+        drawerContent = {
+            SettingsMenuSheet(
+                uiState = account,
+                drawerState = drawerState,
+                actions =
+                    SettingsMenuActions(
+                        onEntry = { entry ->
+                            accountViewModel.closeMenu()
+                            if (entry == SettingsEntry.Profile) navController.navigate(ProfileDestination) { launchSingleTop = true }
+                        },
+                        onInstanceSettings = {
+                            accountViewModel.openInstanceSettings()
+                            instanceSheetViewModel.open()
+                        },
+                        onSignOut = accountViewModel::askSignOut,
+                    ),
+            )
+        },
+        drawerState = drawerState,
+        // Only while open: an edge swipe never fights the system Back gesture.
+        gesturesEnabled = account.menuOpen,
+    ) {
+        SignedInNavHost(navController, accountViewModel, account.initials, account.photo)
+    }
+    if (account.confirmSignOut) {
+        SignOutDialog(onConfirm = accountViewModel::confirmSignOut, onDismiss = accountViewModel::dismissSignOut)
+    }
+    instanceSheet?.let { InstanceSheetRoute(state = it, viewModel = instanceSheetViewModel) }
+}
+
+@Composable
+private fun SignedInNavHost(
+    navController: NavHostController,
+    accountViewModel: AccountViewModel,
+    accountInitials: String?,
+    accountPhoto: Avatar?,
+) {
     NavHost(navController = navController, startDestination = VaultsDestination) {
         composable<VaultsDestination> { entry ->
             VaultsRoute(
-                accountInitials = account.initials,
-                onAccountClick = accountViewModel::openSheet,
+                accountInitials = accountInitials,
+                accountPhoto = accountPhoto,
+                onAccountClick = accountViewModel::openMenu,
                 onVaultClick = { id -> entry.ifOnTop { navController.navigate(VaultDestination(id)) } },
                 onNewVault = { hasVaults -> entry.ifOnTop { navController.navigate(NewVaultDestination(hasVaults)) } },
             )
@@ -122,8 +192,9 @@ fun SignedInApp(
         composable<VaultDestination> { entry ->
             VaultRoute(
                 vaultId = entry.toRoute<VaultDestination>().id,
-                accountInitials = account.initials,
-                onAccountClick = accountViewModel::openSheet,
+                accountInitials = accountInitials,
+                accountPhoto = accountPhoto,
+                onAccountClick = accountViewModel::openMenu,
                 // Another vault replaces this one: back still leads to the list.
                 onOpenVault = { id ->
                     entry.ifOnTop { navController.navigate(VaultDestination(id)) { popUpTo<VaultsDestination>() } }
@@ -156,8 +227,9 @@ fun SignedInApp(
             PeopleRoute(
                 vaultId = entry.toRoute<PeopleDestination>().vaultId,
                 deletedName = entry.toRoute<PeopleDestination>().deletedName,
-                accountInitials = account.initials,
-                onAccountClick = accountViewModel::openSheet,
+                accountInitials = accountInitials,
+                accountPhoto = accountPhoto,
+                onAccountClick = accountViewModel::openMenu,
                 // Another vault's people, above that vault's dashboard: back leads to it, then to the list.
                 onOpenVault = { id ->
                     entry.ifOnTop {
@@ -239,6 +311,9 @@ fun SignedInApp(
                 onClosed = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
             )
         }
+        composable<ProfileDestination> {
+            ProfileRoute(onOpenMenu = accountViewModel::openMenu)
+        }
         composable<NewVaultDestination> { entry ->
             NewVaultRoute(
                 offerDefault = entry.toRoute<NewVaultDestination>().hasVaults,
@@ -246,21 +321,6 @@ fun SignedInApp(
             )
         }
     }
-    if (account.sheetOpen) {
-        AccountSheet(
-            uiState = account,
-            onInstanceSettings = {
-                accountViewModel.openInstanceSettings()
-                instanceSheetViewModel.open()
-            },
-            onSignOut = accountViewModel::askSignOut,
-            onDismiss = accountViewModel::closeSheet,
-        )
-    }
-    if (account.confirmSignOut) {
-        SignOutDialog(onConfirm = accountViewModel::confirmSignOut, onDismiss = accountViewModel::dismissSignOut)
-    }
-    instanceSheet?.let { InstanceSheetRoute(state = it, viewModel = instanceSheetViewModel) }
 }
 
 /** Back to the dashboard of [vaultId], or to it above the vault list when it is not on the stack. */

@@ -103,6 +103,8 @@ import java.util.Date
 fun VaultRoute(
     vaultId: String,
     accountInitials: String?,
+    /** The person's photo on the account button, once fetched (specs/017). */
+    accountPhoto: Avatar? = null,
     onAccountClick: () -> Unit,
     onOpenVault: (String) -> Unit,
     onAllVaults: () -> Unit,
@@ -116,6 +118,7 @@ fun VaultRoute(
     VaultScreen(
         uiState = uiState,
         accountInitials = accountInitials,
+        accountPhoto = accountPhoto,
         actions =
             VaultActions(
                 onAccountClick = onAccountClick,
@@ -174,6 +177,8 @@ data class VaultActions(
 fun VaultScreen(
     uiState: VaultUiState,
     accountInitials: String?,
+    /** The person's photo on the account button, once fetched (specs/017). */
+    accountPhoto: Avatar? = null,
     actions: VaultActions,
     modifier: Modifier = Modifier,
     /** The time relative times are counted from; previews fix it. */
@@ -206,6 +211,7 @@ fun VaultScreen(
                         onAllVaults = actions.onAllVaults,
                     ),
                 accountInitials = accountInitials,
+                accountPhoto = accountPhoto,
                 onAccountClick = actions.onAccountClick,
                 trailing = TopBarButton(R.drawable.ic_search, R.string.dashboard_search, actions.onSearch),
             )

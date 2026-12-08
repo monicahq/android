@@ -91,7 +91,10 @@ auth/       SignInManager (browser round trip), SessionManager (the session), Au
             TokenEndpointClient (token, revoke), Pkce, AuthorizationRequest, AuthError
 network/    HttpClients (no redirects, timeouts), ApiClient (authenticated calls to one instance)
 welcome/    WelcomeViewModel (log in, sign up), InstanceSheetViewModel (check, switch)
-account/    AccountViewModel, AccountSheet (who is signed in, instance settings, sign out)
+account/    AccountViewModel + SettingsMenuDrawer (the settings menu: a drawer around every signed-in
+            screen, opened from the account button), ProfileRepository + ProfileViewModel +
+            ProfileScreen (photo, names, email address, account deletion; the person is kept with
+            the session as the offline copy)
 ```
 
 - `SessionManager` is the only owner of tokens: it stores, renews and ends the session, and exposes

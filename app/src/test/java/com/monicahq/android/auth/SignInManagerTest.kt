@@ -71,7 +71,18 @@ class SignInManagerTest {
             assertEquals(monica.url, session.issuer)
             assertEquals(graph.now + TimeUnit.MINUTES.toMillis(59), session.accessTokenExpiresAt)
             assertEquals(graph.now, session.refreshTokenObtainedAt)
-            assertEquals(SignedInUser("7", "Jane Doe", "jane@example.com", "Europe/Paris"), session.user)
+            assertEquals(
+                SignedInUser(
+                    "7",
+                    "Jane Doe",
+                    "jane@example.com",
+                    "Europe/Paris",
+                    firstName = "Jane",
+                    lastName = "Doe",
+                    syncedAt = graph.now,
+                ),
+                session.user,
+            )
             assertEquals(SessionState.SignedIn(session.user, monica.url), graph.sessionManager.state.value)
             assertNull(graph.store.pendingSignIn())
         }

@@ -85,6 +85,8 @@ import com.monicahq.android.ui.theme.colours
 @Composable
 fun VaultsRoute(
     accountInitials: String?,
+    /** The person's photo on the account button, once fetched (specs/017). */
+    accountPhoto: Avatar? = null,
     onAccountClick: () -> Unit,
     onVaultClick: (String) -> Unit,
     onNewVault: (hasVaults: Boolean) -> Unit,
@@ -98,6 +100,7 @@ fun VaultsRoute(
     VaultsScreen(
         uiState = uiState,
         accountInitials = accountInitials,
+        accountPhoto = accountPhoto,
         onAccountClick = onAccountClick,
         onVaultClick = onVaultClick,
         onNewVault = { onNewVault((uiState.content as? VaultsContent.Loaded)?.vaults?.isNotEmpty() == true) },
@@ -122,6 +125,8 @@ fun VaultsScreen(
     onRefresh: () -> Unit,
     onTryAgain: () -> Unit,
     onRefreshErrorShown: () -> Unit,
+    /** The person's photo on the account button, once fetched (specs/017). */
+    accountPhoto: Avatar? = null,
     modifier: Modifier = Modifier,
     /** The time the opened lines are counted from; tests fix it. */
     now: () -> Long = System::currentTimeMillis,
@@ -144,6 +149,7 @@ fun VaultsScreen(
         topBar = {
             TopBar(
                 initials = accountInitials,
+                photo = accountPhoto,
                 onAccountClick = onAccountClick,
                 // The line appears once cards pass under the bar, as in the design.
                 showLine = vaults != null && listState.canScrollBackward,
@@ -235,12 +241,13 @@ fun VaultsScreen(
 @Composable
 private fun TopBar(
     initials: String?,
+    photo: Avatar?,
     onAccountClick: () -> Unit,
     showLine: Boolean,
 ) {
     Column(Modifier.background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp)) {
-            AccountButton(initials, onAccountClick, Modifier.align(Alignment.CenterStart))
+            AccountButton(initials, onAccountClick, Modifier.align(Alignment.CenterStart), photo = photo)
             Image(
                 painter = painterResource(R.drawable.ic_logo),
                 // Decorative: the screen's title says where the person is.
@@ -252,14 +259,15 @@ private fun TopBar(
     }
 }
 
-/** The person's initials in a circle, or a person icon when their name has no letters. */
+/** The person's photo, else their initials in a circle, else a person icon when their name has no letters. */
 @Composable
 internal fun AccountButton(
     initials: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    photo: Avatar? = null,
 ) {
-    val label = stringResource(R.string.account_button)
+    val label = stringResource(R.string.settings_open_menu)
     Box(
         modifier =
             modifier
@@ -271,6 +279,11 @@ internal fun AccountButton(
                 .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
+        if (photo != null) {
+            // The button's name says what it is; the face would only repeat it.
+            Box(Modifier.clearAndSetSemantics {}) { FaceCircle(FaceShown.Photo(photo, initials), size = 36.dp, initialsSize = 13.sp) }
+            return@Box
+        }
         Box(
             modifier =
                 Modifier

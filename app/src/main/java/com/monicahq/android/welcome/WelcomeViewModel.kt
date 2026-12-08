@@ -75,6 +75,7 @@ class WelcomeViewModel(
                     when ((state as? SessionState.SignedOut)?.reason) {
                         SignOutReason.Expired -> AuthError.SessionExpired
                         SignOutReason.Revoked -> AuthError.SessionRevoked
+                        SignOutReason.AccountDeleted -> AuthError.AccountDeleted
                         else -> null
                     }
                 if (message != null) progress.update { it.copy(message = message) }

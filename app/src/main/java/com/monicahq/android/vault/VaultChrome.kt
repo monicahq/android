@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.monicahq.android.R
+import com.monicahq.android.contact.Avatar
 
 // The chrome every screen of a vault shares (specs/007-people-list/research.md, R11): the account
 // and the vault switcher on top, the vault's places at the bottom.
@@ -76,6 +77,8 @@ data class TopBarButton(
 fun VaultTopBar(
     switcher: VaultSwitcherState,
     accountInitials: String?,
+    /** The person's photo on the account button, once fetched (specs/017). */
+    accountPhoto: Avatar? = null,
     onAccountClick: () -> Unit,
     trailing: TopBarButton,
 ) {
@@ -85,7 +88,7 @@ fun VaultTopBar(
             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AccountButton(accountInitials, onAccountClick)
+            AccountButton(accountInitials, onAccountClick, photo = accountPhoto)
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 switcher.vault?.let { VaultSwitcher(switcher, it) }
             }
