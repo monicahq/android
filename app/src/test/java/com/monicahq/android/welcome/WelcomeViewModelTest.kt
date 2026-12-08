@@ -241,6 +241,19 @@ class WelcomeViewModelTest {
         }
 
     @Test
+    fun `a deleted account is said once the session is gone`() =
+        runTest {
+            monica.profileEndpoints = true
+            graph.signIn(monica)
+            graph.profileRepository.deleteAccount(FakeMonica.PASSWORD)
+
+            val viewModel = WelcomeViewModel(graph.instanceRepository, graph.signInManager, graph.sessionManager)
+            backgroundScope.launch(mainDispatcherRule.dispatcher) { viewModel.uiState.collect {} }
+
+            assertEquals(AuthError.AccountDeleted, viewModel.uiState.value.message)
+        }
+
+    @Test
     fun `an expired session is explained`() =
         runTest {
             graph.signIn(monica)

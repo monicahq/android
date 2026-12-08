@@ -1,12 +1,12 @@
 package com.monicahq.android.network
 
+import com.monicahq.android.account.parseUserAnswer
 import com.monicahq.android.auth.Access
 import com.monicahq.android.auth.AuthError
 import com.monicahq.android.auth.SessionManager
 import com.monicahq.android.auth.SignedInUser
 import com.monicahq.android.instance.sameOrigin
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.Dispatcher
@@ -66,18 +66,14 @@ class ApiClient internal constructor(
 
     internal fun cancelAll() = client.dispatcher.cancelAll()
 
+    /** Keeps [user] with this client's session, if it is still the current one (specs/017). */
+    internal suspend fun keepUser(user: SignedInUser) = sessions.updateUser(generation, user)
+
+    /** The instance deleted the account: ends this client's session without telling it (specs/017, R8). */
+    internal suspend fun accountDeleted() = sessions.accountDeleted(generation)
+
     /** `GET /api/v1/me`: the person signed in. */
-    suspend fun me(): ApiResult<SignedInUser> =
-        get("/api/v1/me") { body ->
-            val user = json.decodeFromString(MeDocument.serializer(), body).data
-            val name = listOfNotNull(user.attributes.firstName, user.attributes.lastName).joinToString(" ").trim()
-            SignedInUser(
-                id = user.id,
-                name = name.ifEmpty { user.attributes.email },
-                email = user.attributes.email,
-                timezone = user.attributes.timezone,
-            )
-        }
+    suspend fun me(): ApiResult<SignedInUser> = get("/api/v1/me") { body -> parseUserAnswer(body).user }
 
     /** `GET` [path] (from `/api/v1`), giving the body of a 2xx answer to [parse]. */
     internal suspend fun <T> get(
@@ -134,6 +130,17 @@ class ApiClient internal constructor(
      */
     internal suspend fun delete(path: String): ApiResult<Unit> =
         request((instanceUrl + path).toHttpUrl(), "DELETE", body = null, JSON_ACCEPT) { }
+
+    /**
+     * `DELETE` [path] with [jsonBody] (the account, with the password that proves it is the person's,
+     * specs/017), giving the body of a 2xx answer to [parse]. Retried once after a renewal like a `PUT`.
+     */
+    internal suspend fun <T> deleteWith(
+        path: String,
+        jsonBody: String,
+        parse: (String) -> T,
+    ): ApiResult<T> =
+        request((instanceUrl + path).toHttpUrl(), "DELETE", jsonBody.toRequestBody(JSON), JSON_ACCEPT) { parse(it.decodeToString()) }
 
     /** `DELETE` [path], giving the body of a 2xx answer to [parse] (a contact's photo removed). */
     internal suspend fun <T> deleteFor(
@@ -275,6 +282,10 @@ class ApiClient internal constructor(
                         runCatching { invalid(sent.body.decodeToString()) }.getOrElse { ApiResult.Failed(AuthError.ServerError) }
                     }
 
+                    429 -> {
+                        ApiResult.Failed(AuthError.TooManyRequests)
+                    }
+
                     503 -> {
                         ApiResult.Failed(AuthError.Unavailable)
                     }
@@ -317,23 +328,4 @@ class SentFile(
 private data class RefusalDocument(
     val message: String,
     val errors: Map<String, List<String>> = emptyMap(),
-)
-
-@Serializable
-private data class MeDocument(
-    val data: UserDocument,
-)
-
-@Serializable
-private data class UserDocument(
-    val id: String,
-    val attributes: UserAttributes,
-)
-
-@Serializable
-private data class UserAttributes(
-    @SerialName("first_name") val firstName: String? = null,
-    @SerialName("last_name") val lastName: String? = null,
-    val email: String,
-    val timezone: String? = null,
 )

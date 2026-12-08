@@ -1,5 +1,6 @@
 package com.monicahq.android
 
+import com.monicahq.android.account.ProfileRepository
 import com.monicahq.android.auth.AuthStore
 import com.monicahq.android.auth.CompleteResult
 import com.monicahq.android.auth.FakeTokenCipher
@@ -42,6 +43,7 @@ class TestGraph {
     val instanceRepository = InstanceRepository(FakePreferencesDataStore())
     val vaultRepository = VaultRepository(sessionManager, offlineCopy, clock = { now })
     val avatarRepository = AvatarRepository(sessionManager, clock = { now })
+    val profileRepository = ProfileRepository(sessionManager, avatarRepository, clock = { now })
     val dashboardRepository = VaultDashboardRepository(sessionManager, offlineCopy, clock = { now })
     val peopleRepository = PeopleRepository(sessionManager, offlineCopy, clock = { now })
     val searchRepository = SearchRepository(sessionManager, offlineCopy)

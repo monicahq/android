@@ -85,3 +85,11 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Contact: Each section of a contact's tabs has a pencil in its header that opens its fields for editing, each with the input suited to its kind: text, email and phone with their label, number, duration, yes or no, choices, address and country, date with its reminder, a link to another contact or record, a file or a photo, and repeating rows.
 * Contact: Saving sends only what changed; what the app or the instance refuses shows under its field, and leaving with unsaved changes asks first.
 * Contact: Editing needs a connection; without one the pencils are disabled and the section is still readable from the copy kept on the phone.
+* Settings menu: Tapping your account button opens a menu with your photo, name and email, and every settings page of the web grouped as there, those not yet in the app marked "Coming soon".
+* Settings menu: Instance settings and Sign out moved into the menu.
+* Profile: Your names can be changed and saved together.
+* Profile: Your profile photo can be chosen from the phone or removed, and it shows on the account button and in the menu.
+* Profile: Your email address can be changed after confirming your password, and the screen says while the new one waits for confirmation.
+* Profile: Your account can be deleted after confirming your password, and the welcome screen then says it is gone.
+* Profile: Without a connection, your profile is shown from the copy kept on the phone, saying it is not up to date, and changes are disabled.
+* Profile: On an older Monica instance, only the names can be changed, and the other sections say the instance needs updating.

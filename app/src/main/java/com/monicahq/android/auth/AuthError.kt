@@ -36,6 +36,12 @@ enum class AuthError(
 
     /** The instance answered 503: down for maintenance, or a service it needs (search) is. */
     Unavailable(R.string.auth_error_unavailable),
+
+    /** The instance answered 429: too many requests, or too many password checks in a minute (specs/017). */
+    TooManyRequests(R.string.auth_error_too_many),
+
+    /** Not a failure: the person deleted their account, said once on the welcome screen as information (specs/017). */
+    AccountDeleted(R.string.account_deleted),
     ;
 
     companion object {

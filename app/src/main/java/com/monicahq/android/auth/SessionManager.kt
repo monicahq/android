@@ -30,7 +30,14 @@ sealed interface SessionState {
     ) : SessionState
 }
 
-enum class SignOutReason { Expired, Revoked, LoggedOut }
+enum class SignOutReason {
+    Expired,
+    Revoked,
+    LoggedOut,
+
+    /** The person deleted their account from the app (specs/017-settings-menu-profile, research R8). */
+    AccountDeleted,
+}
 
 /** What [SessionManager] hands an [ApiClient] that asks for access. */
 sealed interface Access {
@@ -142,13 +149,14 @@ class SessionManager(
                 val current = session
                 if (draftGeneration != generation || current == null) return ApiResult.Discarded
                 if (result is ApiResult.Success) {
-                    val signedIn = current.copy(user = result.value)
+                    // The instance just described the person: that is the copy's date (specs/017).
+                    val signedIn = current.copy(user = result.value.copy(syncedAt = now))
                     openCopy(Owner(issuer, result.value.id))
                     store.saveSession(signedIn)
                     session = signedIn
                     currentClient = client
                     _state.value = SessionState.SignedIn(signedIn.user, issuer)
-                    return result
+                    return ApiResult.Success(signedIn.user)
                 }
                 session = null
                 generation++
@@ -212,6 +220,42 @@ class SessionManager(
                 }
             }
         }
+
+    /**
+     * Keeps [user], the instance's latest description of the signed-in person, with the session: the
+     * account button, the menu and Profile follow it, and it is the copy read offline (specs/017, R4).
+     * Ignored unless the same person is still signed in and the session has not changed since
+     * [requestGeneration].
+     */
+    internal suspend fun updateUser(
+        requestGeneration: Int,
+        user: SignedInUser,
+    ) {
+        withContext(NonCancellable) {
+            commitLock.withLock {
+                val current = session ?: return@withLock
+                if (requestGeneration != generation || current.user.id != user.id) return@withLock
+                val updated = current.copy(user = user)
+                store.saveSession(updated)
+                session = updated
+                _state.value = SessionState.SignedIn(user, updated.issuer)
+            }
+        }
+    }
+
+    /**
+     * The instance deleted the account and every token with it: the session ends here as a sign-out
+     * does, but nothing is sent to the instance and no revocation is kept for later (research R8).
+     */
+    internal suspend fun accountDeleted(requestGeneration: Int) {
+        withContext(NonCancellable) {
+            commitLock.withLock {
+                if (requestGeneration != generation) return@withLock
+                store.clearPendingSignIn()
+                endLocked(SignOutReason.AccountDeleted)
+            }
+        }
+    }
 
     /** The instance refused even renewed access: the session is over. */
     internal suspend fun rejected(requestGeneration: Int) {

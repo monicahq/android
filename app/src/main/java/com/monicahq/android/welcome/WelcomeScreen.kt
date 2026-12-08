@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.monicahq.android.R
+import com.monicahq.android.auth.AuthError
 import com.monicahq.android.instance.instanceHost
 import com.monicahq.android.ui.theme.MonicaTheme
 import com.monicahq.android.ui.theme.WordmarkStyle
@@ -296,7 +297,15 @@ private fun SignInStatusLine(
                 Text(
                     text = stringResource(message.message),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    // The deleted account is information, not a failure.
+                    color =
+                        if (message ==
+                            AuthError.AccountDeleted
+                        ) {
+                            MaterialTheme.colorScheme.onBackground
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
                     textAlign = TextAlign.Center,
                 )
             }

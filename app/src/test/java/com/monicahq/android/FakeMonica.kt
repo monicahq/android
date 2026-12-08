@@ -72,6 +72,8 @@ class FakeMonica(
                         "/oauth/token" -> token(request)
                         "/oauth/revoke" -> revoke(request)
                         "/api/v1/me" -> me(request)
+                        "/api/v1/me/email" -> changeEmail(request)
+                        "/api/v1/me/photo" -> mePhoto(request, size = null)
                         "/api/v1/vaults" -> if (request.method == "POST") createVault(request) else vaults(request)
                         else -> route(request, path)
                     }
@@ -144,11 +146,162 @@ class FakeMonica(
 
     private fun notFound() = json("""{"message":"Not found."}""", code = 404)
 
+    /** The signed-in person, as `/me` describes them (specs/017-settings-menu-profile). */
+    data class Person(
+        val firstName: String = "Jane",
+        val lastName: String = "Doe",
+        val email: String = "jane@example.com",
+        val emailVerified: Boolean = true,
+        /** Null for an account made through SSO or a passkey. */
+        val password: String? = PASSWORD,
+        val photo: ByteArray? = null,
+        val uploadsAvailable: Boolean = true,
+        val hasSubscription: Boolean = false,
+    )
+
+    @Volatile
+    var person = Person()
+
+    /**
+     * Whether the instance has Monica's profile endpoints (Story 0 of specs/017): the user answer then
+     * carries `has_photo` and its siblings, and `/me/photo`, `/me/email` and `DELETE /me` answer.
+     * False answers as an older instance, the default so earlier tests see the `/me` they always saw.
+     */
+    @Volatile
+    var profileEndpoints = false
+
+    /** Whether `DELETE /me` deleted the account. */
+    @Volatile
+    var accountDeleted = false
+
+    private fun personJson(): String {
+        val p = person
+        val base = """"first_name":${quoted(
+            p.firstName,
+        )},"last_name":${quoted(p.lastName)},"email":${quoted(p.email)},"timezone":"Europe/Paris""""
+        if (!profileEndpoints) return """{"data":{"type":"user","id":"7","attributes":{$base}}}"""
+        val extra =
+            """"email_verified":${p.emailVerified},"has_photo":${p.photo != null},"has_password":${p.password != null},""" +
+                """"uploads_available":${p.uploadsAvailable},"has_subscription":${p.hasSubscription}"""
+        val photo = if (p.photo != null) ""","photo":"$url/api/v1/me/photo/96"""" else ""","photo":null"""
+        return """{"data":{"type":"user","id":"7","attributes":{$base,$extra},"links":{"self":"$url/api/v1/me"$photo}}}"""
+    }
+
+    private fun quoted(text: String) = JsonPrimitive(text).toString()
+
+    private fun bodyOf(request: RecordedRequest): JsonObject =
+        request.body
+            ?.utf8()
+            ?.takeIf { it.isNotBlank() }
+            ?.let { Json.parseToJsonElement(it).jsonObject } ?: JsonObject(emptyMap())
+
+    private fun refused(
+        field: String,
+        message: String,
+    ) = json("""{"message":${quoted(message)},"errors":{"$field":[${quoted(message)}]}}""", code = 422)
+
+    /** The password check of `PUT /me/email` and `DELETE /me`; null when it passes. */
+    private fun passwordRefusal(request: RecordedRequest): MockResponse? {
+        val password = person.password ?: return refused("password", NO_PASSWORD)
+        return if (bodyOf(request)["password"]?.jsonPrimitive?.contentOrNull == password) null else refused("password", WRONG_PASSWORD)
+    }
+
     private fun me(request: RecordedRequest): MockResponse {
         if (!authorized(request)) return unauthenticated()
-        return json(
-            """{"data":{"type":"user","id":"7","attributes":{"first_name":"Jane","last_name":"Doe","email":"jane@example.com","timezone":"Europe/Paris"}}}""",
-        )
+        return when (request.method) {
+            "PUT" -> {
+                val body = bodyOf(request)
+                val first = body["first_name"]?.jsonPrimitive?.contentOrNull ?: person.firstName
+                val last = body["last_name"]?.jsonPrimitive?.contentOrNull ?: person.lastName
+                when {
+                    first.isBlank() -> {
+                        refused("first_name", "The first name field is required.")
+                    }
+
+                    first.length > 255 -> {
+                        refused("first_name", "The first name may not be greater than 255 characters.")
+                    }
+
+                    last.length > 255 -> {
+                        refused("last_name", "The last name may not be greater than 255 characters.")
+                    }
+
+                    else -> {
+                        person = person.copy(firstName = first, lastName = last)
+                        json(personJson())
+                    }
+                }
+            }
+
+            "DELETE" -> {
+                if (!profileEndpoints) return notFound()
+                passwordRefusal(request)?.let { return it }
+                accountDeleted = true
+                validAccessToken = null
+                validRefreshToken = null
+                MockResponse.Builder().code(204).build()
+            }
+
+            else -> {
+                json(personJson())
+            }
+        }
+    }
+
+    /** `PUT /me/email`: the password first, then the address. */
+    private fun changeEmail(request: RecordedRequest): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (!profileEndpoints || request.method != "PUT") return notFound()
+        passwordRefusal(request)?.let { return it }
+        val email = bodyOf(request)["email"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        return when {
+            !email.contains('@') -> {
+                refused("email", "The email field must be a valid email address.")
+            }
+
+            email == TAKEN_EMAIL -> {
+                refused("email", "The email has already been taken.")
+            }
+
+            else -> {
+                person = person.copy(email = email, emailVerified = false)
+                json(personJson())
+            }
+        }
+    }
+
+    /** `POST` and `DELETE /me/photo`, and `GET /me/photo/{size}`. */
+    private fun mePhoto(
+        request: RecordedRequest,
+        size: String?,
+    ): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (!profileEndpoints) return notFound()
+        if (size != null) {
+            val bytes = person.photo?.takeIf { size == "96" || size == "192" } ?: return notFound()
+            return MockResponse
+                .Builder()
+                .code(200)
+                .addHeader("Content-Type", "image/webp")
+                .body(Buffer().write(bytes))
+                .build()
+        }
+        return when (request.method) {
+            "POST" -> {
+                if (!person.uploadsAvailable) return notFound()
+                person = person.copy(photo = request.body?.toByteArray() ?: ByteArray(0))
+                json(personJson())
+            }
+
+            "DELETE" -> {
+                person = person.copy(photo = null)
+                json(personJson())
+            }
+
+            else -> {
+                notFound()
+            }
+        }
     }
 
     /** The account's vaults, in their arranged order. Empty, as every account starts. */
@@ -301,6 +454,10 @@ class FakeMonica(
         val search = SEARCH_PATH.matchEntire(path)
         val versions = TEMPLATE_VERSIONS_PATH.matchEntire(path)
         return when {
+            path.startsWith("/api/v1/me/photo/") -> {
+                mePhoto(request, path.substringAfterLast('/'))
+            }
+
             avatar != null && request.method != "GET" -> {
                 changeAvatar(request, avatar.groupValues[1], avatar.groupValues[2])
             }
@@ -980,6 +1137,15 @@ class FakeMonica(
     override fun close() = server.close()
 
     companion object {
+        /** The password of [Person] (specs/017). */
+        const val PASSWORD = "correct horse"
+        const val WRONG_PASSWORD = "That is not the right password."
+        const val NO_PASSWORD =
+            "Your account has no password. Do this from Monica on the web, where you can confirm it is you with a passkey."
+
+        /** An address another person of the instance already signs in with. */
+        const val TAKEN_EMAIL = "taken@example.com"
+
         const val CLIENT_ID = "0198f6a4-7c2e-7d3b-9a61-5e0b4c8d2f17"
         const val CODE = "the-code"
         private val AVATAR_PATH = Regex("/api/v1/vaults/([^/]+)/contacts/([^/]+)/avatar")

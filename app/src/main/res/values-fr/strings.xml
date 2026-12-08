@@ -79,7 +79,6 @@
     </plurals>
     <string name="vault_not_found">Ce coffre n’existe plus.</string>
     <string name="vault_back_to_list">Retour à vos coffres</string>
-    <string name="account_button">Votre compte</string>
 
     <string name="new_vault_title">Nouveau coffre</string>
     <string name="new_vault_name">Nom</string>
@@ -610,4 +609,76 @@
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>
     </plurals>
+
+    <!-- specs/017-settings-menu-profile -->
+    <string name="settings_menu_title">Paramètres</string>
+    <string name="settings_open_menu">Ouvrir le menu des paramètres</string>
+    <string name="settings_group_you">Vous</string>
+    <string name="settings_group_contacts">Contacts et types</string>
+    <string name="settings_group_possessions">Biens</string>
+    <string name="settings_group_account">Compte</string>
+    <string name="settings_profile">Profil</string>
+    <string name="settings_security">Sécurité et accès</string>
+    <string name="settings_preferences">Préférences</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_logs">Historique</string>
+    <string name="settings_export_import">Export et import</string>
+    <string name="settings_contacts_more">Contacts et plus</string>
+    <string name="settings_keep_in_touch">Garder le contact</string>
+    <string name="settings_templates">Modèles</string>
+    <string name="settings_value_lists">Listes de valeurs</string>
+    <string name="settings_relationship_types">Types de relation</string>
+    <string name="settings_life_event_types">Types d’événement de vie</string>
+    <string name="settings_locations">Emplacements</string>
+    <string name="settings_possession_types">Types de bien</string>
+    <string name="settings_possession_tags">Mots-clés de bien</string>
+    <string name="settings_possession_conditions">États de bien</string>
+    <string name="settings_billing">Facturation</string>
+    <string name="settings_coming_soon">Bientôt disponible</string>
+    <string name="profile_title">Profil</string>
+    <string name="profile_photo_title">Photo de profil</string>
+    <string name="profile_photo_choose">Choisir une photo</string>
+    <string name="profile_photo_remove">Supprimer la photo</string>
+    <string name="profile_photo_remove_title">Supprimer définitivement ?</string>
+    <string name="profile_photo_keep">La garder</string>
+    <string name="profile_photo_help">Une photo carrée s’affiche le mieux. JPEG, PNG ou WebP, jusqu’à 5 Mo. Sans photo, vous gardez vos initiales sur un fond coloré.</string>
+    <string name="profile_photo_too_big">La photo doit faire moins de 5 Mo.</string>
+    <string name="profile_photo_wrong_type">Choisissez une photo JPEG, PNG ou WebP.</string>
+    <string name="profile_uploads_off">Les envois de fichiers sont indisponibles sur ce compte pour le moment.</string>
+    <string name="profile_photo_description">Votre photo de profil</string>
+    <string name="profile_photo_sending">Envoi de la photo…</string>
+    <string name="profile_photo_removing">Suppression de la photo…</string>
+    <string name="profile_photo_saved">Votre photo est enregistrée.</string>
+    <string name="profile_photo_removed">Votre photo est supprimée.</string>
+    <string name="profile_photo_unreadable">Cette photo ne peut pas être lue. Choisissez-en une autre.</string>
+    <string name="profile_details_title">Détails</string>
+    <string name="profile_first_name">Prénom</string>
+    <string name="profile_last_name">Nom</string>
+    <string name="profile_save_changes">Enregistrer les modifications</string>
+    <string name="profile_name_saved">Votre nom est enregistré.</string>
+    <string name="profile_email_title">Adresse e-mail</string>
+    <string name="profile_email_help">Changez-la et nous vous demanderons de confirmer la nouvelle. Nous demandons d’abord un identifiant.</string>
+    <string name="profile_email_save">Enregistrer cette adresse</string>
+    <string name="profile_email_unverified">En attente de confirmation : ouvrez le message envoyé à cette adresse.</string>
+    <string name="profile_email_saved">Votre adresse e-mail est enregistrée. Confirmez-la depuis sa boîte de réception.</string>
+    <string name="profile_password_title">Confirmez que c’est vous</string>
+    <string name="profile_password_email_text">Saisissez votre mot de passe pour changer l’adresse avec laquelle vous vous connectez.</string>
+    <string name="profile_password_label">Votre mot de passe</string>
+    <string name="profile_password_help">Saisissez-le pour confirmer que c’est vous.</string>
+    <string name="profile_password_checking">Vérification de votre mot de passe…</string>
+    <string name="profile_password_show">Afficher le mot de passe</string>
+    <string name="profile_no_password">Votre compte n’a pas de mot de passe. Faites-le depuis Monica sur le web, où vous pouvez confirmer que c’est vous avec une clé d’accès.</string>
+    <string name="profile_delete_title">Supprimer votre compte</string>
+    <string name="profile_delete_text">Tout ce que vous avez mis dans Monica est supprimé avec lui : chaque coffre, chaque personne qui s’y trouve, chaque note et chaque photographie. Nous n’en gardons aucune copie, donc rien ne peut être récupéré ensuite.</string>
+    <string name="profile_delete_subscription">Votre abonnement s’arrête au moment où le compte disparaît. Les jours déjà payés ne sont pas remboursés, et vos factures restent chez Stripe.</string>
+    <string name="profile_delete_dialog_title">Supprimer votre compte ?</string>
+    <string name="profile_delete_dialog_text">Chaque coffre, chaque personne qui s’y trouve, chaque note et chaque photographie est supprimé. Nous n’en gardons aucune copie, donc rien ne peut être récupéré ensuite.</string>
+    <string name="profile_delete_confirm">Supprimer mon compte</string>
+    <string name="profile_cancel">Annuler</string>
+    <string name="profile_offline">Il faut une connexion pour modifier votre profil.</string>
+    <string name="profile_instance_too_old">Mettez à jour votre instance Monica pour modifier ceci depuis l’application.</string>
+    <string name="profile_loading">Chargement de votre profil</string>
+    <string name="profile_try_again">Réessayer</string>
+    <string name="account_deleted">Votre compte est supprimé. Tout ce qu’il contenait a disparu.</string>
+    <string name="auth_error_too_many">Trop de tentatives. Attendez une minute, puis réessayez.</string>
 </resources>

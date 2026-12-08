@@ -120,6 +120,11 @@ class AuthStoreTest {
             val user = older.session()?.user
             assertEquals(SignedInUser("7", "Jane Doe", "jane@example.com"), user)
             assertNull(user?.timezone)
+            // specs/017: the names apart, the confirmation and the date read back with their defaults.
+            assertEquals("", user?.firstName)
+            assertEquals("", user?.lastName)
+            assertEquals(true, user?.emailVerified)
+            assertNull(user?.syncedAt)
         }
 
     @Test
