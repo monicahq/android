@@ -83,3 +83,7 @@ This repo uses [Spec Kit](https://github.com/github/spec-kit):
 4. `/speckit-tasks`, then `/speckit-implement`
 
 Specs live in `specs/`, the constitution in `.specify/memory/constitution.md`.
+
+## License
+
+Copyright © Monica HQ. Licensed under the [GNU Affero General Public License v3.0](LICENSE.md).
