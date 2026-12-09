@@ -21,6 +21,7 @@ import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.monicahq.android.account.AccountViewModel
+import com.monicahq.android.account.PreferencesRoute
 import com.monicahq.android.account.ProfileRoute
 import com.monicahq.android.account.SettingsEntry
 import com.monicahq.android.account.SettingsMenuActions
@@ -105,6 +106,10 @@ data class ContactTimelineDestination(
 @Serializable
 data object ProfileDestination
 
+/** The person's preferences, opened from the settings menu above the screen it was opened from. */
+@Serializable
+data object PreferencesDestination
+
 /** Set on the contact's entry when their edit screen changed them (research R8). */
 private const val CONTACT_EDITED = "contact_edited"
 
@@ -139,8 +144,13 @@ fun SignedInApp(
             .collect { accountViewModel.closeMenu() }
     }
     val top by navController.currentBackStackEntryAsState()
-    val onProfile = top?.destination?.hasRoute<ProfileDestination>() == true
-    LaunchedEffect(onProfile) { accountViewModel.setCurrent(if (onProfile) SettingsEntry.Profile else null) }
+    val current =
+        when {
+            top?.destination?.hasRoute<ProfileDestination>() == true -> SettingsEntry.Profile
+            top?.destination?.hasRoute<PreferencesDestination>() == true -> SettingsEntry.Preferences
+            else -> null
+        }
+    LaunchedEffect(current) { accountViewModel.setCurrent(current) }
     ModalNavigationDrawer(
         drawerContent = {
             SettingsMenuSheet(
@@ -150,7 +160,11 @@ fun SignedInApp(
                     SettingsMenuActions(
                         onEntry = { entry ->
                             accountViewModel.closeMenu()
-                            if (entry == SettingsEntry.Profile) navController.navigate(ProfileDestination) { launchSingleTop = true }
+                            when (entry) {
+                                SettingsEntry.Profile -> navController.navigate(ProfileDestination) { launchSingleTop = true }
+                                SettingsEntry.Preferences -> navController.navigate(PreferencesDestination) { launchSingleTop = true }
+                                else -> Unit
+                            }
                         },
                         onInstanceSettings = {
                             accountViewModel.openInstanceSettings()
@@ -313,6 +327,9 @@ private fun SignedInNavHost(
         }
         composable<ProfileDestination> {
             ProfileRoute(onOpenMenu = accountViewModel::openMenu)
+        }
+        composable<PreferencesDestination> {
+            PreferencesRoute(onOpenMenu = accountViewModel::openMenu)
         }
         composable<NewVaultDestination> { entry ->
             NewVaultRoute(

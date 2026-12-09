@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.monicahq.android.account.AccountPreferences
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -25,6 +26,8 @@ data class SignedInUser(
     val emailVerified: Boolean = true,
     /** When the instance last described the person (phone clock, ms); null when only at sign-in. */
     val syncedAt: Long? = null,
+    /** How Monica reads to the person (specs/018); null in a session saved before it was kept. */
+    val preferences: AccountPreferences? = null,
 )
 
 /**

@@ -2,6 +2,7 @@ package com.monicahq.android.auth
 
 import com.monicahq.android.FakeMonica
 import com.monicahq.android.TestGraph
+import com.monicahq.android.account.AccountPreferences
 import com.monicahq.android.network.ApiResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -55,6 +56,7 @@ class SessionManagerTest {
                         firstName = "Jane",
                         lastName = "Doe",
                         syncedAt = graph.now,
+                        preferences = AccountPreferences(),
                     ),
                     monica.url,
                 ),

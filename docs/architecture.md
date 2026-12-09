@@ -94,7 +94,9 @@ welcome/    WelcomeViewModel (log in, sign up), InstanceSheetViewModel (check, s
 account/    AccountViewModel + SettingsMenuDrawer (the settings menu: a drawer around every signed-in
             screen, opened from the account button), ProfileRepository + ProfileViewModel +
             ProfileScreen (photo, names, email address, account deletion; the person is kept with
-            the session as the offline copy)
+            the session as the offline copy), Preferences + PreferencesViewModel +
+            PreferencesScreen (language, formats, links, vault list, time zone; saved through
+            ProfileRepository, kept with the session person)
 ```
 
 - `SessionManager` is the only owner of tokens: it stores, renews and ends the session, and exposes

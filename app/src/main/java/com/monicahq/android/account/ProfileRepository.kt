@@ -2,6 +2,7 @@ package com.monicahq.android.account
 
 import com.monicahq.android.auth.SessionManager
 import com.monicahq.android.auth.SessionState
+import com.monicahq.android.auth.SignedInUser
 import com.monicahq.android.contact.AvatarRepository
 import com.monicahq.android.network.ApiClient
 import com.monicahq.android.network.ApiResult
@@ -33,6 +34,18 @@ class ProfileRepository(
     )
 
     private val extras = MutableStateFlow<Extras?>(null)
+
+    /** The instance's languages and zones, for the session that asked (specs/018, research R2). */
+    private class Lists(
+        val client: ApiClient,
+        val languages: List<Language>? = null,
+        val zones: List<TimeZoneEntry>? = null,
+    )
+
+    @Volatile
+    private var lists: Lists? = null
+
+    private fun listsOf(client: ApiClient): Lists = lists?.takeIf { it.client === client } ?: Lists(client)
 
     /**
      * The person, or null while nobody is signed in. Until the instance answered in this session,
@@ -133,19 +146,73 @@ class ProfileRepository(
         return result
     }
 
+    /** `PUT /me/preferences`: one choice of the Language and formats section (specs/018). */
+    suspend fun savePreferences(change: PreferencesChange): ApiResult<UserAnswer> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        return keep(client, client.put("/api/v1/me/preferences", change.toJson()) { parseUserAnswer(it, clock()) })
+    }
+
+    /** `PUT /me/timezone`. */
+    suspend fun saveTimezone(timezone: String): ApiResult<UserAnswer> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val body = buildJsonObject { put("timezone", timezone) }
+        return keep(client, client.put("/api/v1/me/timezone", body.toString()) { parseUserAnswer(it, clock()) })
+    }
+
+    /** `PUT /me/vault-list`. */
+    suspend fun saveVaultList(shown: Boolean): ApiResult<UserAnswer> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val body = buildJsonObject { put("shows_vault_list", shown) }
+        return keep(client, client.put("/api/v1/me/vault-list", body.toString()) { parseUserAnswer(it, clock()) })
+    }
+
+    /** `GET /languages`, kept in memory; the person's language is described in the copy. */
+    suspend fun languages(): ApiResult<List<Language>> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val result = client.get("/api/v1/languages", ::parseLanguages)
+        if (result is ApiResult.Success) {
+            lists = Lists(client, languages = result.value, zones = listsOf(client).zones)
+            redescribe(client)
+        }
+        return result
+    }
+
+    /** `GET /timezones`, kept in memory; the person's zone is described in the copy. */
+    suspend fun timezones(): ApiResult<List<TimeZoneEntry>> {
+        val client = sessions.apiClient() ?: return ApiResult.Discarded
+        val result = client.get("/api/v1/timezones", ::parseTimeZones)
+        if (result is ApiResult.Success) {
+            lists = Lists(client, languages = listsOf(client).languages, zones = result.value)
+            redescribe(client)
+        }
+        return result
+    }
+
+    private fun storedUser(): SignedInUser? = (sessions.state.value as? SessionState.SignedIn)?.user
+
+    /** A list arrived: the stored person's language and zone get their descriptions. */
+    private suspend fun redescribe(client: ApiClient) {
+        val user = storedUser() ?: return
+        val described = describe(user, user, listsOf(client).languages, listsOf(client).zones)
+        if (described != user && sessions.apiClient() === client) client.keepUser(described)
+    }
+
     /** Keeps what a successful answer says: the person with the session, the rest in memory. */
     private suspend fun keep(
         client: ApiClient,
         result: ApiResult<UserAnswer>,
         photoChanged: Boolean = false,
     ): ApiResult<UserAnswer> {
-        if (result is ApiResult.Success) {
-            client.keepUser(result.value.user)
-            if (sessions.apiClient() === client) {
-                val version = (extras.value?.takeIf { it.client === client }?.photoVersion ?: 0) + if (photoChanged) 1 else 0
-                extras.value = Extras(client, result.value.photoUrl, result.value.features, isCopy = false, photoVersion = version)
-            }
+        if (result !is ApiResult.Success) return result
+        val known = listsOf(client)
+        val answer = result.value.copy(user = describe(result.value.user, storedUser(), known.languages, known.zones))
+        client.keepUser(answer.user)
+        // A list that arrived meanwhile may have been written over: describe again with what is known now.
+        redescribe(client)
+        if (sessions.apiClient() === client) {
+            val version = (extras.value?.takeIf { it.client === client }?.photoVersion ?: 0) + if (photoChanged) 1 else 0
+            extras.value = Extras(client, answer.photoUrl, answer.features, isCopy = false, photoVersion = version)
         }
-        return result
+        return ApiResult.Success(answer)
     }
 }

@@ -74,6 +74,11 @@ class FakeMonica(
                         "/api/v1/me" -> me(request)
                         "/api/v1/me/email" -> changeEmail(request)
                         "/api/v1/me/photo" -> mePhoto(request, size = null)
+                        "/api/v1/me/preferences" -> mePreferences(request)
+                        "/api/v1/me/timezone" -> meTimezone(request)
+                        "/api/v1/me/vault-list" -> meVaultList(request)
+                        "/api/v1/languages" -> list(request, languages)
+                        "/api/v1/timezones" -> list(request, timezones)
                         "/api/v1/vaults" -> if (request.method == "POST") createVault(request) else vaults(request)
                         else -> route(request, path)
                     }
@@ -157,7 +162,38 @@ class FakeMonica(
         val photo: ByteArray? = null,
         val uploadsAvailable: Boolean = true,
         val hasSubscription: Boolean = false,
+        val timezone: String = "Europe/Paris",
+        val locale: String? = "en",
+        val timeFormat: String = "24",
+        val dateFormat: String? = null,
+        val numberFormat: String? = null,
+        val readableAddresses: Boolean = true,
+        val showsVaultList: Boolean = true,
     )
+
+    /**
+     * Whether the instance has Monica's preferences endpoints (Story 0 of specs/018): the user answer
+     * then carries every preference, and `/me/preferences`, `/languages` and `/timezones` answer.
+     * `/me/timezone` and `/me/vault-list` answer either way: they came before.
+     */
+    @Volatile
+    var preferencesEndpoints = false
+
+    /** The instance's languages, as `GET /languages` lists them. */
+    var languages =
+        listOf(
+            """{"code":"en","label":"English","region":"United States","date_format":"m/d/Y","number_format":"comma_dot","is_default":true}""",
+            """{"code":"fr_FR","label":"Français","region":"France","date_format":"d/m/Y","number_format":"space_comma","is_default":false}""",
+        )
+
+    /** The instance's zones, as `GET /timezones` lists them. */
+    var timezones =
+        listOf(
+            """{"timezone":"Europe/Lisbon","city":"Lisbon","country":"Portugal"}""",
+            """{"timezone":"Atlantic/Madeira","city":"Madeira","country":"Portugal"}""",
+            """{"timezone":"Europe/Paris","city":"Paris","country":"France"}""",
+            """{"timezone":"America/New_York","city":"New York","country":"United States"}""",
+        )
 
     @Volatile
     var person = Person()
@@ -176,9 +212,12 @@ class FakeMonica(
 
     private fun personJson(): String {
         val p = person
-        val base = """"first_name":${quoted(
-            p.firstName,
-        )},"last_name":${quoted(p.lastName)},"email":${quoted(p.email)},"timezone":"Europe/Paris""""
+        val base =
+            """"first_name":${quoted(
+                p.firstName,
+            )},"last_name":${quoted(p.lastName)},"email":${quoted(p.email)},"timezone":${quoted(p.timezone)},""" +
+                """"time_format":${quoted(p.timeFormat)},"shows_vault_list":${p.showsVaultList}""" +
+                (if (preferencesEndpoints) preferencesJson(p) else "")
         if (!profileEndpoints) return """{"data":{"type":"user","id":"7","attributes":{$base}}}"""
         val extra =
             """"email_verified":${p.emailVerified},"has_photo":${p.photo != null},"has_password":${p.password != null},""" +
@@ -187,7 +226,77 @@ class FakeMonica(
         return """{"data":{"type":"user","id":"7","attributes":{$base,$extra},"links":{"self":"$url/api/v1/me"$photo}}}"""
     }
 
+    private fun preferencesJson(p: Person): String =
+        ""","locale":${p.locale?.let(::quoted) ?: "null"},"date_format":${p.dateFormat?.let(::quoted) ?: "null"},""" +
+            """"number_format":${p.numberFormat?.let(::quoted) ?: "null"},"uses_readable_addresses":${p.readableAddresses}"""
+
     private fun quoted(text: String) = JsonPrimitive(text).toString()
+
+    /** `PUT /me/preferences`: each field optional, null formats follow the language. */
+    private fun mePreferences(request: RecordedRequest): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (!preferencesEndpoints || request.method != "PUT") return notFound()
+        val body = bodyOf(request)
+        var next = person
+        body["locale"]?.let { value ->
+            val code = value.jsonPrimitive.contentOrNull
+            if (languages.none { it.contains(""""code":"$code"""") }) return refused("locale", "The selected locale is invalid.")
+            next = next.copy(locale = code)
+        }
+        body["time_format"]?.let { value ->
+            val format = value.jsonPrimitive.contentOrNull
+            if (format != "24" && format != "12") return refused("time_format", "The selected time format is invalid.")
+            next = next.copy(timeFormat = format)
+        }
+        if ("date_format" in body) {
+            val format = body["date_format"]?.jsonPrimitive?.contentOrNull
+            if (format != null && format !in listOf("d/m/Y", "m/d/Y", "Y-m-d", "j F Y")) {
+                return refused("date_format", "The selected date format is invalid.")
+            }
+            next = next.copy(dateFormat = format)
+        }
+        if ("number_format" in body) {
+            val format = body["number_format"]?.jsonPrimitive?.contentOrNull
+            if (format != null && format !in listOf("comma_dot", "dot_comma", "space_comma", "no_separator")) {
+                return refused("number_format", "The selected number format is invalid.")
+            }
+            next = next.copy(numberFormat = format)
+        }
+        body["uses_readable_addresses"]?.let { next = next.copy(readableAddresses = it.jsonPrimitive.boolean) }
+        person = next
+        return json(personJson())
+    }
+
+    /** `PUT /me/timezone`: the bare offsets under Etc are refused, as Monica does. */
+    private fun meTimezone(request: RecordedRequest): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (request.method != "PUT") return notFound()
+        val zone = bodyOf(request)["timezone"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        if (zone.isBlank() || zone.startsWith("Etc/")) return refused("timezone", UNKNOWN_ZONE)
+        person = person.copy(timezone = zone)
+        return json(personJson())
+    }
+
+    /** `PUT /me/vault-list`. */
+    private fun meVaultList(request: RecordedRequest): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (request.method != "PUT") return notFound()
+        val shown =
+            bodyOf(request)["shows_vault_list"]?.jsonPrimitive?.booleanOrNull
+                ?: return refused("shows_vault_list", "The shows vault list field must be true or false.")
+        person = person.copy(showsVaultList = shown)
+        return json(personJson())
+    }
+
+    /** `GET /languages` and `GET /timezones`. */
+    private fun list(
+        request: RecordedRequest,
+        entries: List<String>,
+    ): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (!preferencesEndpoints) return notFound()
+        return json("""{"data":[${entries.joinToString(",")}]}""")
+    }
 
     private fun bodyOf(request: RecordedRequest): JsonObject =
         request.body
@@ -1145,6 +1254,7 @@ class FakeMonica(
 
         /** An address another person of the instance already signs in with. */
         const val TAKEN_EMAIL = "taken@example.com"
+        const val UNKNOWN_ZONE = "That is not a time zone the application knows. Search for the nearest city instead."
 
         const val CLIENT_ID = "0198f6a4-7c2e-7d3b-9a61-5e0b4c8d2f17"
         const val CODE = "the-code"
