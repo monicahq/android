@@ -12,7 +12,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.monicahq.android.MonicaApplication
 import com.monicahq.android.auth.AuthError
-import com.monicahq.android.contact.shouldLoadMore
 import com.monicahq.android.network.ApiResult
 import com.monicahq.android.offline.Cached
 import kotlinx.coroutines.Job
@@ -67,10 +66,7 @@ class LogsViewModel(
     /** Activity row [index] is on screen: the next page loads when it is one of the last ones. */
     fun visibleUntil(index: Int) {
         val current = state.value
-        val shown = current.activity as? ListState.Loaded ?: return
-        // From the copy, the rest needs the instance: nothing is asked.
-        if (shown.staleSince != null || current.loadMoreError != null) return
-        if (shouldLoadMore(index, shown.page.items.size, shown.page.nextPage != null, current.loadingMore)) loadMore()
+        if (current.activity.wantsMoreAt(index, current.loadingMore, current.loadMoreError)) loadMore()
     }
 
     fun tryAgainLoadMore() {
@@ -136,23 +132,8 @@ class LogsViewModel(
         state.update { it.copy(loadingMore = true) }
         moreJob =
             viewModelScope.launch {
-                when (val result = logs.moreActivity(shown.page)) {
-                    is ApiResult.Success -> {
-                        state.update { it.copy(activity = shown.copy(page = result.value), loadingMore = false) }
-                    }
-
-                    is ApiResult.Failed -> {
-                        state.update { it.copy(loadingMore = false, loadMoreError = result.error) }
-                    }
-
-                    is ApiResult.Invalid, ApiResult.NotFound -> {
-                        state.update { it.copy(loadingMore = false, loadMoreError = AuthError.ServerError) }
-                    }
-
-                    ApiResult.SessionEnded, ApiResult.Discarded -> {
-                        state.update { it.copy(loadingMore = false) }
-                    }
-                }
+                val (grown, error) = moreAfter(logs.moreActivity(shown.page), shown)
+                state.update { it.copy(activity = grown ?: it.activity, loadingMore = false, loadMoreError = error) }
             }
     }
 

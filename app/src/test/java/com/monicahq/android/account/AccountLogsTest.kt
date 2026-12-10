@@ -5,6 +5,7 @@
 package com.monicahq.android.account
 
 import com.monicahq.android.auth.AuthError
+import com.monicahq.android.network.ApiResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -146,6 +147,31 @@ class AccountLogsTest {
         val page = Answer(listOf("a", "a", "b"), total = 3, received = 3).firstPage { it }
 
         assertEquals(listOf("a", "b"), page.items)
+    }
+
+    @Test
+    fun `the next page is asked near the end of a list from the instance, never from the copy or after a failure`() {
+        val online = ListState.Loaded(Page(List(25) { "$it" }, total = 60, nextPage = 2))
+
+        assertTrue(online.wantsMoreAt(24, loadingMore = false, loadMoreError = null))
+        assertFalse(online.wantsMoreAt(0, loadingMore = false, loadMoreError = null))
+        assertFalse(online.wantsMoreAt(24, loadingMore = true, loadMoreError = null))
+        assertFalse(online.wantsMoreAt(24, loadingMore = false, loadMoreError = AuthError.Unreachable))
+        assertFalse(online.copy(staleSince = 1).wantsMoreAt(24, loadingMore = false, loadMoreError = null))
+        assertFalse(online.copy(page = online.page.copy(nextPage = null)).wantsMoreAt(24, loadingMore = false, loadMoreError = null))
+        assertFalse(ListState.Loading.wantsMoreAt(24, loadingMore = false, loadMoreError = null))
+    }
+
+    @Test
+    fun `the next page grows the list, or leaves it and says why it stopped`() {
+        val shown = ListState.Loaded(Page(listOf("a"), total = 2, nextPage = 2))
+        val grown = Page(listOf("a", "b"), total = 2, nextPage = null)
+
+        assertEquals(ListState.Loaded(grown) to null, moreAfter(ApiResult.Success(grown), shown))
+        assertEquals(null to AuthError.Unreachable, moreAfter(ApiResult.Failed(AuthError.Unreachable), shown))
+        assertEquals(null to AuthError.ServerError, moreAfter(ApiResult.NotFound, shown))
+        assertEquals(null to null, moreAfter(ApiResult.SessionEnded, shown))
+        assertEquals(null to null, moreAfter(ApiResult.Discarded, shown))
     }
 
     // Opening an email (research R8)

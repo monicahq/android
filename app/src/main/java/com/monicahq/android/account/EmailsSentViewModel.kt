@@ -11,8 +11,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.monicahq.android.MonicaApplication
-import com.monicahq.android.auth.AuthError
-import com.monicahq.android.contact.shouldLoadMore
 import com.monicahq.android.network.ApiResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,9 +53,7 @@ class EmailsSentViewModel(
     /** Row [index] is on screen: the next page loads when it is one of the last ones. */
     fun visibleUntil(index: Int) {
         val current = state.value
-        val shown = current.list as? ListState.Loaded ?: return
-        if (shown.staleSince != null || current.loadMoreError != null) return
-        if (shouldLoadMore(index, shown.page.items.size, shown.page.nextPage != null, current.loadingMore)) loadMore()
+        if (current.list.wantsMoreAt(index, current.loadingMore, current.loadMoreError)) loadMore()
     }
 
     fun tryAgainLoadMore() {
@@ -97,23 +93,8 @@ class EmailsSentViewModel(
         state.update { it.copy(loadingMore = true) }
         moreJob =
             viewModelScope.launch {
-                when (val result = logs.moreEmails(shown.page)) {
-                    is ApiResult.Success -> {
-                        state.update { it.copy(list = shown.copy(page = result.value), loadingMore = false) }
-                    }
-
-                    is ApiResult.Failed -> {
-                        state.update { it.copy(loadingMore = false, loadMoreError = result.error) }
-                    }
-
-                    is ApiResult.Invalid, ApiResult.NotFound -> {
-                        state.update { it.copy(loadingMore = false, loadMoreError = AuthError.ServerError) }
-                    }
-
-                    ApiResult.SessionEnded, ApiResult.Discarded -> {
-                        state.update { it.copy(loadingMore = false) }
-                    }
-                }
+                val (grown, error) = moreAfter(logs.moreEmails(shown.page), shown)
+                state.update { it.copy(list = grown ?: it.list, loadingMore = false, loadMoreError = error) }
             }
     }
 

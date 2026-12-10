@@ -7,6 +7,7 @@ package com.monicahq.android.account
 import com.monicahq.android.auth.AuthError
 import com.monicahq.android.contact.SearchFailure
 import com.monicahq.android.contact.searchFailure
+import com.monicahq.android.contact.shouldLoadMore
 import com.monicahq.android.network.ApiResult
 import com.monicahq.android.offline.Cached
 import kotlinx.serialization.SerialName
@@ -131,7 +132,13 @@ sealed interface AccountPart {
 
 // The instance's answers. A row missing what the screen needs is left out.
 
-private val json = Json { ignoreUnknownKeys = true }
+// A key the instance leaves out reads as null, without a default on every field: the row is then
+// dropped by toEntry or toEmail, as the contract asks.
+private val json =
+    Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+    }
 
 fun parseLogAnswer(body: String): Answer<LogEntry> {
     val list = json.decodeFromString(LogList.serializer(), body)
@@ -150,28 +157,28 @@ fun parseEmailCopy(body: String): EmailCopy? {
 
 @Serializable
 private data class PageMeta(
-    val total: Int = 0,
+    val total: Int,
 )
 
 @Serializable
 private data class LogList(
-    val data: List<LogObject> = emptyList(),
-    val meta: PageMeta = PageMeta(),
+    val data: List<LogObject>,
+    val meta: PageMeta,
 )
 
 @Serializable
 private data class LogObject(
-    val id: String? = null,
-    val attributes: LogAttributes? = null,
+    val id: String?,
+    val attributes: LogAttributes?,
 )
 
 @Serializable
 private data class LogAttributes(
-    val author: String? = null,
-    val action: String? = null,
-    val description: String? = null,
-    @SerialName("ip_address") val ipAddress: String? = null,
-    @SerialName("created_at") val createdAt: Long? = null,
+    val author: String?,
+    val action: String?,
+    val description: String?,
+    @SerialName("ip_address") val ipAddress: String?,
+    @SerialName("created_at") val createdAt: Long?,
 )
 
 private fun LogObject.toEntry(): LogEntry? {
@@ -188,28 +195,28 @@ private fun LogObject.toEntry(): LogEntry? {
 
 @Serializable
 private data class EmailList(
-    val data: List<EmailObject> = emptyList(),
-    val meta: PageMeta = PageMeta(),
+    val data: List<EmailObject>,
+    val meta: PageMeta,
 )
 
 @Serializable
 private data class OneEmail(
-    val data: EmailObject? = null,
+    val data: EmailObject?,
 )
 
 @Serializable
 private data class EmailObject(
-    val id: String? = null,
-    val attributes: EmailAttributes? = null,
+    val id: String?,
+    val attributes: EmailAttributes?,
 )
 
 @Serializable
 private data class EmailAttributes(
-    val subject: String? = null,
-    @SerialName("email_address") val emailAddress: String? = null,
-    val body: String? = null,
-    @SerialName("delivery_status") val deliveryStatus: String? = null,
-    @SerialName("sent_at") val sentAt: Long? = null,
+    val subject: String?,
+    @SerialName("email_address") val emailAddress: String?,
+    val body: String?,
+    @SerialName("delivery_status") val deliveryStatus: String?,
+    @SerialName("sent_at") val sentAt: Long?,
 )
 
 private fun EmailObject.toEmail(): EmailSent? {
@@ -264,6 +271,33 @@ fun <T> listAfter(
     val next = copy?.let { ListState.Loaded(it.value, staleSince = it.syncedAt) } ?: (shown as? ListState.Loaded) ?: ListState.Failed(error)
     return next to error
 }
+
+/** Row [index] of this list is on screen, with [loadingMore] and [loadMoreError]: is the next page asked? */
+fun ListState<*>.wantsMoreAt(
+    index: Int,
+    loadingMore: Boolean,
+    loadMoreError: AuthError?,
+): Boolean {
+    val shown = this as? ListState.Loaded ?: return false
+    // From the copy, the rest needs the instance: nothing is asked. A failure waits for "Try again".
+    if (shown.staleSince != null || loadMoreError != null) return false
+    return shouldLoadMore(index, shown.page.items.size, shown.page.nextPage != null, loadingMore)
+}
+
+/**
+ * What the answer for the next page of [shown] changes: the list grown (null: unchanged), and the
+ * error that ends it (null: nothing to say).
+ */
+fun <T> moreAfter(
+    result: ApiResult<Page<T>>,
+    shown: ListState.Loaded<T>,
+): Pair<ListState.Loaded<T>?, AuthError?> =
+    when (result) {
+        is ApiResult.Success -> shown.copy(page = result.value) to null
+        is ApiResult.Failed -> null to result.error
+        is ApiResult.Invalid, ApiResult.NotFound -> null to AuthError.ServerError
+        ApiResult.SessionEnded, ApiResult.Discarded -> null to null
+    }
 
 /** What an opened email shows once the instance (or the copy) answered; null when the app is leaving the signed-in screens. */
 fun emailAfter(result: ApiResult<Cached<EmailCopy>>): EmailCopyState? =
