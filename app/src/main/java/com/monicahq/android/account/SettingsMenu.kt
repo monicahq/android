@@ -33,7 +33,7 @@ enum class SettingsEntry(
     SecurityAndAccess(SettingsGroup.You, R.string.settings_security, R.drawable.ic_lock),
     Preferences(SettingsGroup.You, R.string.settings_preferences, R.drawable.ic_settings, built = true),
     Notifications(SettingsGroup.You, R.string.settings_notifications, R.drawable.ic_reminder),
-    Logs(SettingsGroup.You, R.string.settings_logs, R.drawable.ic_timeline),
+    Logs(SettingsGroup.You, R.string.settings_logs, R.drawable.ic_timeline, built = true),
     ExportAndImport(SettingsGroup.You, R.string.settings_export_import, R.drawable.ic_file),
     ContactsAndMore(SettingsGroup.ContactsAndTypes, R.string.settings_contacts_more, R.drawable.ic_organization),
     KeepInTouch(SettingsGroup.ContactsAndTypes, R.string.settings_keep_in_touch, R.drawable.ic_calendar_repeat),

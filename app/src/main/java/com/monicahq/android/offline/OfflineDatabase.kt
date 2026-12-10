@@ -23,7 +23,8 @@ import androidx.room.Upsert
  * Version 2 adds the vault card's details (specs/005-vaults-list-details/data-model.md); version 3
  * the sections of the vault dashboards (specs/006-vault-detail/data-model.md); version 4 the People
  * lists (specs/007-people-list/data-model.md); version 5 the parts of contact pages
- * (specs/009-contact-page/data-model.md).
+ * (specs/009-contact-page/data-model.md); version 6 the account's logs and emails sent
+ * (specs/019-account-logs/data-model.md).
  */
 @Database(
     entities = [
@@ -31,16 +32,18 @@ import androidx.room.Upsert
         VaultSectionEntity::class,
         PeopleListEntity::class,
         ContactPartEntity::class,
+        AccountPartEntity::class,
         SyncMetaEntity::class,
         SessionMetaEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class OfflineDatabase : RoomDatabase() {
@@ -51,6 +54,8 @@ abstract class OfflineDatabase : RoomDatabase() {
     abstract fun people(): PeopleListDao
 
     abstract fun contactParts(): ContactPartDao
+
+    abstract fun accountParts(): AccountPartDao
 
     abstract fun syncMeta(): SyncMetaDao
 
@@ -203,6 +208,31 @@ interface ContactPartDao {
 
     @Query("DELETE FROM contact_parts WHERE vault_id NOT IN (:vaultIds) AND sync_state = 'synced'")
     suspend fun deleteForVaultsOtherThan(vaultIds: List<String>)
+}
+
+/**
+ * One part of the account's logs, as JSON: always read and written whole, like [ContactPartEntity]
+ * (specs/019-account-logs, research R4). The database is already the account's, so the part is the key.
+ */
+@Entity(tableName = "account_parts", indices = [Index(value = ["server_id"], unique = true)])
+data class AccountPartEntity(
+    /** One of `AccountPart.stored`: a part has no id of its own on the instance. */
+    @PrimaryKey @ColumnInfo(name = "local_id") override val localId: String,
+    @ColumnInfo(name = "server_id") override val serverId: String?,
+    @ColumnInfo(name = "sync_state", defaultValue = "synced") override val syncState: String,
+    /** Always null: the endpoints give no version. */
+    @ColumnInfo(name = "server_updated_at") val serverUpdatedAt: Long?,
+    @ColumnInfo(name = "synced_at") val syncedAt: Long,
+    val content: String,
+) : SyncedRow
+
+@Dao
+interface AccountPartDao {
+    @Query("SELECT * FROM account_parts WHERE local_id = :localId")
+    suspend fun byLocalId(localId: String): AccountPartEntity?
+
+    @Upsert
+    suspend fun upsert(rows: List<AccountPartEntity>)
 }
 
 /** When a collection (`vaults`) or a record (`vault:<id>`) was last answered by the instance. */

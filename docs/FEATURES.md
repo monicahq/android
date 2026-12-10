@@ -104,3 +104,6 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Preferences: The list of vaults can be shown or skipped, with the web's explanations.
 * Preferences: Without a connection, the preferences are shown from the copy kept on the phone, saying it is not up to date, and changes are disabled.
 * Preferences: On an older Monica instance, only the list of vaults and Use my device work, and the other rows say the instance needs updating.
+* Logs: Added the Logs screen to the settings menu, listing every action that touched the account, newest first, with who did it, when, and from which address, older entries loading while scrolling.
+* Logs: The latest five emails sent on behalf of the account show with whether they arrived; tapping one shows the copy that was sent, and Browse all emails lists every one of them.
+* Logs: Without a connection, the logs, the emails and the copies already opened are shown from the copy kept on the phone, saying they are not up to date.

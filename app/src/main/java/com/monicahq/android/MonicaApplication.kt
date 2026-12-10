@@ -9,6 +9,7 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import androidx.datastore.preferences.preferencesDataStore
+import com.monicahq.android.account.AccountLogsRepository
 import com.monicahq.android.account.ProfileRepository
 import com.monicahq.android.auth.AuthStore
 import com.monicahq.android.auth.KeystoreTokenCipher
@@ -97,6 +98,7 @@ class MonicaApplication : Application() {
     }
     val templateRepository: TemplateRepository by lazy { TemplateRepository(sessionManager) }
     val contactTimelineRepository: ContactTimelineRepository by lazy { ContactTimelineRepository(sessionManager, offlineCopy) }
+    val accountLogsRepository: AccountLogsRepository by lazy { AccountLogsRepository(sessionManager, offlineCopy) }
 
     /** Photos picked or taken for a contact; the camera's lands with the opened files (specs/014). */
     val photoSource: PhotoSource by lazy { ContentPhotoSource(this, openedFilesDirectory, Dispatchers.IO) }

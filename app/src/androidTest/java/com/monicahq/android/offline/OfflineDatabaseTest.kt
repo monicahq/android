@@ -9,6 +9,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.monicahq.android.account.AccountPart
 import com.monicahq.android.auth.KeystoreTokenCipher
 import com.monicahq.android.contact.ContactHeader
 import com.monicahq.android.contact.ContactPart
@@ -598,6 +599,64 @@ class OfflineDatabaseTest {
                 assertEquals(1, row.getInt(0))
             }
             db.query("SELECT COUNT(*) FROM contact_parts").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals(0, row.getInt(0))
+            }
+        }
+        context.deleteDatabase(name)
+    }
+
+    // The account's logs (spec 019, research R4)
+
+    @Test
+    fun anAccountPartReadsBackAndIsReplaced() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+
+            copy.account.replace(jane, AccountPart.Activity, """{"items":[]}""", now)
+            copy.account.replace(jane, AccountPart.Email("42"), """{"id":"42"}""", now)
+            copy.account.replace(jane, AccountPart.Activity, """{"items":[1]}""", now + 1)
+
+            assertEquals(Cached("""{"items":[1]}""", now + 1), copy.account.one(AccountPart.Activity))
+            assertEquals(Cached("""{"id":"42"}""", now), copy.account.one(AccountPart.Email("42")))
+            assertNull(copy.account.one(AccountPart.Emails))
+        }
+
+    @Test
+    fun anAccountPartForAnotherOwnerIsDroppedAndErasureTakesTheRest() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+            copy.account.replace(jane, AccountPart.LatestEmails, "{}", now)
+
+            copy.account.replace(Owner("https://elsewhere.test", "7"), AccountPart.Activity, "{}", now)
+            assertNull(copy.account.one(AccountPart.Activity))
+
+            copy.erase()
+            copy.openOrErase(jane, now)
+            assertNull(copy.account.one(AccountPart.LatestEmails))
+        }
+
+    @Test
+    fun aVersionFiveCopyMigratesWithAnEmptyAccountTable() {
+        val name = "migration-test-${UUID.randomUUID()}"
+        val helper =
+            MigrationTestHelper(
+                InstrumentationRegistry.getInstrumentation(),
+                OfflineDatabase::class.java,
+            )
+        helper.createDatabase(name, 5).use { db ->
+            db.execSQL(
+                "INSERT INTO vaults (local_id, server_id, sync_state, server_updated_at, synced_at, name, description, colour, " +
+                    "is_default, contact_count, position) VALUES ('v1', 'v1', 'synced', NULL, 1, 'Personal', NULL, '#3f5fd0', 1, 3, 0)",
+            )
+        }
+
+        helper.runMigrationsAndValidate(name, 6, true).use { db ->
+            db.query("SELECT name FROM vaults").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals("Personal", row.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM account_parts").use { row ->
                 assertTrue(row.moveToFirst())
                 assertEquals(0, row.getInt(0))
             }

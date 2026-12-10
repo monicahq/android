@@ -56,7 +56,10 @@ class SettingsMenuTest {
     }
 
     @Test
-    fun `only Profile and Preferences are built so far`() {
-        assertEquals(listOf(SettingsEntry.Profile, SettingsEntry.Preferences), SettingsEntry.entries.filter { it.built })
+    fun `only Profile, Preferences and Logs are built so far`() {
+        assertEquals(
+            listOf(SettingsEntry.Profile, SettingsEntry.Preferences, SettingsEntry.Logs),
+            SettingsEntry.entries.filter { it.built },
+        )
     }
 }

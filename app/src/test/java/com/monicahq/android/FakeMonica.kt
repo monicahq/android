@@ -557,6 +557,15 @@ class FakeMonica(
     /** The account's relationship types (`GET /relationship-types`), as `data` objects. */
     val relationshipTypes = CopyOnWriteArrayList<String>()
 
+    /** The account log (`GET /logs`), newest first, as `data` objects (specs/019). */
+    val logs = CopyOnWriteArrayList<String>()
+
+    /** The emails sent (`GET /emails-sent`), most recently sent first, as `data` objects. */
+    val emailsSent = CopyOnWriteArrayList<String>()
+
+    /** The answers of `GET /emails-sent/{id}`, with their copy, by id. */
+    val emailCopies = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private fun route(
         request: RecordedRequest,
         path: String,
@@ -602,6 +611,18 @@ class FakeMonica(
 
             path == "/api/v1/life-event-types" -> {
                 if (authorized(request)) paged(request, lifeEventTypes) else unauthenticated()
+            }
+
+            path == "/api/v1/logs" -> {
+                if (authorized(request)) paged(request, logs) else unauthenticated()
+            }
+
+            path == "/api/v1/emails-sent" -> {
+                if (authorized(request)) paged(request, emailsSent) else unauthenticated()
+            }
+
+            path.startsWith("/api/v1/emails-sent/") -> {
+                if (authorized(request)) emailCopies[path.substringAfterLast('/')]?.let { json(it) } ?: notFound() else unauthenticated()
             }
 
             path == "/api/v1/relationship-types" -> {
