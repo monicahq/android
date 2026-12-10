@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Monica Team and contributors <https://github.com/monicahq/android/graphs/contributors>
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
 # Accessibility
 
 Accessibility is **mandatory** (constitution, principle VII). A screen that does not pass this page

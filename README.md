@@ -83,3 +83,12 @@ This repo uses [Spec Kit](https://github.com/github/spec-kit):
 4. `/speckit-tasks`, then `/speckit-implement`
 
 Specs live in `specs/`, the constitution in `.specify/memory/constitution.md`.
+
+## License
+
+Copyright © 2026 Monica Team and contributors. Licensed under the
+[GNU Affero General Public License, version 3 or later](LICENSE.md).
+
+Every file says so, following [REUSE](https://reuse.software): in its first lines, or in
+`REUSE.toml` when it cannot carry a comment. `./gradlew spotlessApply` writes the notice into Kotlin
+files; other new files (XML, docs) copy it from a neighbour. CI checks it with `reuse lint`.
