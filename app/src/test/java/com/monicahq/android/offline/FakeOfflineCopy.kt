@@ -54,6 +54,12 @@ class FakeOfflineCopy : OfflineCopy {
     /** The parts of the account's logs, by stored id, as the real copy keeps them. */
     private val accountRows = ConcurrentHashMap<String, Cached<String>>()
 
+    /** The vaults' Knowledge, by vault id and note id (null for the Contents), as the real copy keeps it. */
+    private val knowledgeRows = ConcurrentHashMap<Pair<String, String>, Cached<String>>()
+
+    /** How many notes are kept, for every vault. */
+    val knowledgeNoteCount: Int get() = knowledgeRows.keys.count { it.second != CONTENTS }
+
     /** How many parts of the logs are kept. */
     val accountPartCount: Int get() = accountRows.size
 
@@ -64,7 +70,7 @@ class FakeOfflineCopy : OfflineCopy {
     val hasData: Boolean
         get() =
             storedOwner != null || rows.isNotEmpty() || syncedAt.isNotEmpty() || sectionRows.isNotEmpty() || peopleRows.isNotEmpty() ||
-                contactRows.isNotEmpty() || accountRows.isNotEmpty()
+                contactRows.isNotEmpty() || accountRows.isNotEmpty() || knowledgeRows.isNotEmpty()
 
     /** How many People lists are kept, for every vault. */
     val peopleListCount: Int get() = peopleRows.size
@@ -117,6 +123,7 @@ class FakeOfflineCopy : OfflineCopy {
         peopleRows.clear()
         contactRows.clear()
         accountRows.clear()
+        knowledgeRows.clear()
     }
 
     override suspend fun contacted(now: Long) {
@@ -152,6 +159,7 @@ class FakeOfflineCopy : OfflineCopy {
                 sectionRows.keys.removeAll { it.first !in listed }
                 peopleRows.keys.removeAll { it.first !in listed }
                 contactRows.keys.removeAll { it.first !in listed }
+                knowledgeRows.keys.removeAll { it.first !in listed }
                 syncedAt["vaults"] = now
             }
 
@@ -178,6 +186,7 @@ class FakeOfflineCopy : OfflineCopy {
                 sectionRows.keys.removeAll { it.first == id }
                 peopleRows.keys.removeAll { it.first == id }
                 contactRows.keys.removeAll { it.first == id }
+                knowledgeRows.keys.removeAll { it.first == id }
                 syncedAt.remove("vault:$id")
             }
         }
@@ -262,6 +271,55 @@ class FakeOfflineCopy : OfflineCopy {
             }
         }
 
+    override val knowledge: KnowledgeCopy =
+        object : KnowledgeCopy {
+            override suspend fun contents(vaultId: String): Cached<String>? =
+                if (owner ==
+                    null
+                ) {
+                    null
+                } else {
+                    knowledgeRows[vaultId to CONTENTS]
+                }
+
+            override suspend fun replaceContents(
+                owner: Owner,
+                vaultId: String,
+                content: String,
+                noteIds: Set<String>,
+                syncedAt: Long,
+            ) {
+                if (owner != this@FakeOfflineCopy.owner) return
+                knowledgeRows[vaultId to CONTENTS] = Cached(content, syncedAt)
+                knowledgeRows.keys.removeAll { it.first == vaultId && it.second != CONTENTS && it.second !in noteIds }
+            }
+
+            override suspend fun note(
+                vaultId: String,
+                noteId: String,
+            ): Cached<String>? = if (owner == null) null else knowledgeRows[vaultId to noteId]
+
+            override suspend fun replaceNote(
+                owner: Owner,
+                vaultId: String,
+                noteId: String,
+                content: String,
+                now: Long,
+            ) {
+                if (owner != this@FakeOfflineCopy.owner) return
+                knowledgeRows[vaultId to noteId] = Cached(content, now)
+            }
+
+            override suspend fun removeNote(
+                owner: Owner,
+                vaultId: String,
+                noteId: String,
+            ) {
+                if (owner != this@FakeOfflineCopy.owner) return
+                knowledgeRows.remove(vaultId to noteId)
+            }
+        }
+
     /** What the real copy keeps of a vault: everything but the photo addresses (specs/005-vaults-list-details, R7). */
     private fun Vault.asKept(): Vault = copy(faces = faces?.map { it.copy(avatarUrl = null) })
 
@@ -274,3 +332,6 @@ class FakeOfflineCopy : OfflineCopy {
         override val serverId: String get() = vault.id
     }
 }
+
+/** The key of a vault's Contents among its kept notes: no note id is ever empty. */
+private const val CONTENTS = ""

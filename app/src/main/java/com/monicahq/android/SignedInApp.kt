@@ -39,6 +39,8 @@ import com.monicahq.android.contact.ContactRoute
 import com.monicahq.android.contact.ContactTimelineRoute
 import com.monicahq.android.contact.PeopleRoute
 import com.monicahq.android.contact.SectionEditRoute
+import com.monicahq.android.knowledge.KnowledgeRoute
+import com.monicahq.android.knowledge.NoteRoute
 import com.monicahq.android.search.SearchRoute
 import com.monicahq.android.vault.NewVaultRoute
 import com.monicahq.android.vault.VaultRoute
@@ -106,6 +108,20 @@ data class ContactTimelineDestination(
     val vaultId: String,
     val contactId: String,
     val contactName: String,
+)
+
+/** The Knowledge of one vault; above its dashboard, so back returns to it (specs/020). */
+@Serializable
+data class KnowledgeDestination(
+    val vaultId: String,
+)
+
+/** One note of a vault's Knowledge, above Knowledge; [title] shows at once while it loads. */
+@Serializable
+data class NoteDestination(
+    val vaultId: String,
+    val noteId: String,
+    val title: String,
 )
 
 /** The person's profile, opened from the settings menu above the screen it was opened from. */
@@ -235,6 +251,10 @@ private fun SignedInNavHost(
                     val id = entry.toRoute<VaultDestination>().id
                     entry.ifOnTop { navController.navigate(PeopleDestination(id)) }
                 },
+                onKnowledge = {
+                    val id = entry.toRoute<VaultDestination>().id
+                    entry.ifOnTop { navController.navigate(KnowledgeDestination(id)) }
+                },
                 onSearch = {
                     val id = entry.toRoute<VaultDestination>().id
                     entry.ifOnTop { navController.navigate(SearchDestination(id)) }
@@ -270,6 +290,10 @@ private fun SignedInNavHost(
                 },
                 onAllVaults = { entry.ifOnTop { navController.popBackStack(VaultsDestination, inclusive = false) } },
                 onDashboard = { entry.ifOnTop { navController.popBackStack() } },
+                onKnowledge = {
+                    val vaultId = entry.toRoute<PeopleDestination>().vaultId
+                    entry.ifOnTop { navController.showPlace(vaultId, KnowledgeDestination(vaultId)) }
+                },
                 onContact = { contactId ->
                     val vaultId = entry.toRoute<PeopleDestination>().vaultId
                     entry.ifOnTop { navController.navigate(ContactDestination(vaultId, contactId)) }
@@ -287,11 +311,11 @@ private fun SignedInNavHost(
                 onPeople = {
                     entry.ifOnTop {
                         if (!navController.popBackStack(PeopleDestination(route.vaultId), inclusive = false)) {
-                            navController.showVault(route.vaultId)
-                            navController.navigate(PeopleDestination(route.vaultId))
+                            navController.showPlace(route.vaultId, PeopleDestination(route.vaultId))
                         }
                     }
                 },
+                onKnowledge = { entry.ifOnTop { navController.showPlace(route.vaultId, KnowledgeDestination(route.vaultId)) } },
                 // Another person of the vault, above this one: back walks back through them.
                 onContact = { contactId -> entry.ifOnTop { navController.navigate(ContactDestination(route.vaultId, contactId)) } },
                 onEdit = { entry.ifOnTop { navController.navigate(ContactEditDestination(route.vaultId, route.contactId)) } },
@@ -303,6 +327,38 @@ private fun SignedInNavHost(
                 },
                 edited = edited,
                 onEditedSeen = { entry.savedStateHandle[CONTACT_EDITED] = false },
+            )
+        }
+        composable<KnowledgeDestination> { entry ->
+            val vaultId = entry.toRoute<KnowledgeDestination>().vaultId
+            KnowledgeRoute(
+                vaultId = vaultId,
+                accountInitials = accountInitials,
+                accountPhoto = accountPhoto,
+                onAccountClick = accountViewModel::openMenu,
+                // Another vault's Knowledge, above that vault's dashboard: back leads to it, then to the list.
+                onOpenVault = { id ->
+                    entry.ifOnTop {
+                        navController.navigate(VaultDestination(id)) { popUpTo<VaultsDestination>() }
+                        navController.navigate(KnowledgeDestination(id))
+                    }
+                },
+                onAllVaults = { entry.ifOnTop { navController.popBackStack(VaultsDestination, inclusive = false) } },
+                onSearch = { entry.ifOnTop { navController.navigate(SearchDestination(vaultId)) } },
+                onDashboard = { entry.ifOnTop { navController.showVault(vaultId) } },
+                onPeople = { entry.ifOnTop { navController.showPlace(vaultId, PeopleDestination(vaultId)) } },
+                onNote = { noteId, title -> entry.ifOnTop { navController.navigate(NoteDestination(vaultId, noteId, title)) } },
+            )
+        }
+        composable<NoteDestination> { entry ->
+            val route = entry.toRoute<NoteDestination>()
+            NoteRoute(
+                vaultId = route.vaultId,
+                noteId = route.noteId,
+                title = route.title,
+                onBack = { entry.ifOnTop { navController.popBackStack() } },
+                onDashboard = { entry.ifOnTop { navController.showVault(route.vaultId) } },
+                onPeople = { entry.ifOnTop { navController.showPlace(route.vaultId, PeopleDestination(route.vaultId)) } },
             )
         }
         composable<ContactTimelineDestination> { entry ->
@@ -371,6 +427,15 @@ private fun NavHostController.showVault(vaultId: String) {
     if (!popBackStack(VaultDestination(vaultId), inclusive = false)) {
         navigate(VaultDestination(vaultId)) { popUpTo<VaultsDestination>() }
     }
+}
+
+/** One of the vault's places ([place]: People or Knowledge), alone above its dashboard, as the bar's places are. */
+private fun NavHostController.showPlace(
+    vaultId: String,
+    place: Any,
+) {
+    showVault(vaultId)
+    navigate(place)
 }
 
 /**

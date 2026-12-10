@@ -229,17 +229,18 @@ private fun VaultMenuItem(
 }
 
 /** The places of a vault that exist on Android. */
-enum class VaultTab { Dashboard, People }
+enum class VaultTab { Dashboard, People, Knowledge }
 
 /**
- * The vault's places, as in the design. Dashboard and People work; Add contact, Things and
- * Knowledge lead to screens that do not exist yet and are shown disabled.
+ * The vault's places, as in the design. Dashboard, People and Knowledge work; Add contact and Things
+ * lead to screens that do not exist yet and are shown disabled.
  */
 @Composable
 fun VaultNavigationBar(
     current: VaultTab,
     onDashboard: () -> Unit,
     onPeople: () -> Unit,
+    onKnowledge: () -> Unit,
 ) {
     NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
         Place(R.drawable.ic_dashboard, R.string.dashboard_tab_dashboard, current == VaultTab.Dashboard, onDashboard)
@@ -267,7 +268,7 @@ fun VaultNavigationBar(
             label = { Text(stringResource(R.string.dashboard_tab_add)) },
         )
         Disabled(R.drawable.ic_things, R.string.dashboard_tab_things)
-        Disabled(R.drawable.ic_knowledge, R.string.dashboard_tab_knowledge)
+        Place(R.drawable.ic_knowledge, R.string.dashboard_tab_knowledge, current == VaultTab.Knowledge, onKnowledge)
     }
 }
 

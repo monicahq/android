@@ -566,10 +566,39 @@ class FakeMonica(
     /** The answers of `GET /emails-sent/{id}`, with their copy, by id. */
     val emailCopies = java.util.concurrent.ConcurrentHashMap<String, String>()
 
+    /** Each vault's Knowledge folders (`GET /vaults/{v}/knowledge/folders`), as `data` objects, by vault id (specs/020). */
+    val knowledgeFolders = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    /** Each vault's notes without their text (`GET /vaults/{v}/knowledge/notes`), as `data` objects, by vault id. */
+    val knowledgeNotes = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
+
+    /** The answers of `GET /vaults/{v}/knowledge/notes/{note}`, by `"{vault}/{note}"`. */
+    val knowledgeNoteAnswers = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun knowledge(
+        request: RecordedRequest,
+        vaultId: String,
+        resource: String,
+        noteId: String?,
+    ): MockResponse {
+        if (!authorized(request)) return unauthenticated()
+        if (vaults.none { it.id == vaultId }) return notFound()
+        return when {
+            noteId != null -> knowledgeNoteAnswers["$vaultId/$noteId"]?.let { json(it) } ?: notFound()
+            resource == "folders" -> json("""{"data":[${knowledgeFolders[vaultId].orEmpty().joinToString(",")}]}""")
+            else -> json("""{"data":[${knowledgeNotes[vaultId].orEmpty().joinToString(",")}]}""")
+        }
+    }
+
     private fun route(
         request: RecordedRequest,
         path: String,
     ): MockResponse {
+        val knowledge = KNOWLEDGE_PATH.matchEntire(path)
+        if (knowledge != null) {
+            val (vaultId, resource, noteId) = knowledge.destructured
+            return knowledge(request, vaultId, resource, noteId.takeIf { resource == "notes" && it.isNotEmpty() })
+        }
         val avatar = AVATAR_PATH.matchEntire(path)
         val contact = CONTACT_PATH.matchEntire(path)
         val list = VAULT_LIST_PATH.matchEntire(path)
@@ -1289,6 +1318,7 @@ class FakeMonica(
                 "/api/v1/vaults/([^/]+)/contacts/([^/]+?)(?:/(pages|reminder-occurrences|reminders|relationships|groups|favourite|name|partial|template|template-preview))?",
             )
         private val TEMPLATE_VERSIONS_PATH = Regex("/api/v1/templates/([^/]+)/versions")
+        private val KNOWLEDGE_PATH = Regex("/api/v1/vaults/([^/]+)/knowledge/(folders|notes)(?:/([^/]+))?")
         private val SEARCH_PATH = Regex("/api/v1/vaults/([^/]+)/search")
         private val VAULT_LIST_PATH = Regex("/api/v1/vaults/([^/]+)/(life-events|life-event-slices|reminder-occurrences|contacts)")
 

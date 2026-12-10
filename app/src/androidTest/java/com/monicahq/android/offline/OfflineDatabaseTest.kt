@@ -663,4 +663,83 @@ class OfflineDatabaseTest {
         }
         context.deleteDatabase(name)
     }
+
+    // The vaults' Knowledge (spec 020, research R6)
+
+    @Test
+    fun theKnowledgeContentsAndNotesReadBackAndNotesNoLongerListedGo() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+
+            copy.knowledge.replaceContents(jane, "v1", """{"folders":[]}""", setOf("n1", "n2"), now)
+            copy.knowledge.replaceNote(jane, "v1", "n1", """{"id":"n1"}""", now)
+            copy.knowledge.replaceNote(jane, "v1", "n2", """{"id":"n2"}""", now)
+            copy.knowledge.replaceNote(jane, "v2", "n3", """{"id":"n3"}""", now)
+
+            assertEquals(Cached("""{"folders":[]}""", now), copy.knowledge.contents("v1"))
+            assertEquals(Cached("""{"id":"n1"}""", now), copy.knowledge.note("v1", "n1"))
+
+            // A new Contents without n2: its copy goes; the other vault's notes stay.
+            copy.knowledge.replaceContents(jane, "v1", """{"folders":[1]}""", setOf("n1"), now + 1)
+            assertEquals(Cached("""{"folders":[1]}""", now + 1), copy.knowledge.contents("v1"))
+            assertNull(copy.knowledge.note("v1", "n2"))
+            assertEquals(Cached("""{"id":"n3"}""", now), copy.knowledge.note("v2", "n3"))
+
+            copy.knowledge.removeNote(jane, "v1", "n1")
+            assertNull(copy.knowledge.note("v1", "n1"))
+            assertEquals(Cached("""{"folders":[1]}""", now + 1), copy.knowledge.contents("v1"))
+        }
+
+    @Test
+    fun theKnowledgePartsLeaveWithTheirVaultAndAnotherOwnersWriteIsDropped() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+            copy.vaults.replaceAll(jane, listOf(personal, family, work), now)
+            copy.knowledge.replaceContents(jane, "v1", "{}", emptySet(), now)
+            copy.knowledge.replaceContents(jane, "v2", "{}", setOf("n2"), now)
+            copy.knowledge.replaceNote(jane, "v2", "n2", "{}", now)
+            copy.knowledge.replaceContents(jane, "v3", "{}", emptySet(), now)
+
+            copy.vaults.replaceAll(jane, listOf(personal, work), now + 1)
+            copy.vaults.remove(jane, "v3")
+            copy.knowledge.replaceNote(Owner("https://elsewhere.test", "7"), "v1", "n9", "{}", now)
+
+            assertEquals(Cached("{}", now), copy.knowledge.contents("v1"))
+            assertNull(copy.knowledge.contents("v2"))
+            assertNull(copy.knowledge.note("v2", "n2"))
+            assertNull(copy.knowledge.contents("v3"))
+            assertNull(copy.knowledge.note("v1", "n9"))
+
+            copy.erase()
+            copy.openOrErase(jane, now)
+            assertNull(copy.knowledge.contents("v1"))
+        }
+
+    @Test
+    fun aVersionSixCopyMigratesWithAnEmptyKnowledgeTable() {
+        val name = "migration-test-${UUID.randomUUID()}"
+        val helper =
+            MigrationTestHelper(
+                InstrumentationRegistry.getInstrumentation(),
+                OfflineDatabase::class.java,
+            )
+        helper.createDatabase(name, 6).use { db ->
+            db.execSQL(
+                "INSERT INTO account_parts (local_id, server_id, sync_state, server_updated_at, synced_at, content) " +
+                    "VALUES ('activity', 'activity', 'synced', NULL, 1, '{}')",
+            )
+        }
+
+        helper.runMigrationsAndValidate(name, 7, true).use { db ->
+            db.query("SELECT COUNT(*) FROM account_parts").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals(1, row.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM knowledge_parts").use { row ->
+                assertTrue(row.moveToFirst())
+                assertEquals(0, row.getInt(0))
+            }
+        }
+        context.deleteDatabase(name)
+    }
 }

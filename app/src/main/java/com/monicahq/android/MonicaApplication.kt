@@ -27,6 +27,7 @@ import com.monicahq.android.contact.PhotoSource
 import com.monicahq.android.contact.TemplateRepository
 import com.monicahq.android.instance.InstanceChecker
 import com.monicahq.android.instance.InstanceRepository
+import com.monicahq.android.knowledge.KnowledgeRepository
 import com.monicahq.android.network.HttpClients
 import com.monicahq.android.offline.RoomOfflineCopy
 import com.monicahq.android.search.SearchRepository
@@ -99,6 +100,7 @@ class MonicaApplication : Application() {
     val templateRepository: TemplateRepository by lazy { TemplateRepository(sessionManager) }
     val contactTimelineRepository: ContactTimelineRepository by lazy { ContactTimelineRepository(sessionManager, offlineCopy) }
     val accountLogsRepository: AccountLogsRepository by lazy { AccountLogsRepository(sessionManager, offlineCopy) }
+    val knowledgeRepository: KnowledgeRepository by lazy { KnowledgeRepository(sessionManager, offlineCopy) }
 
     /** Photos picked or taken for a contact; the camera's lands with the opened files (specs/014). */
     val photoSource: PhotoSource by lazy { ContentPhotoSource(this, openedFilesDirectory, Dispatchers.IO) }

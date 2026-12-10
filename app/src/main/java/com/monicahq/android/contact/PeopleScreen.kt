@@ -113,6 +113,7 @@ fun PeopleRoute(
     onOpenVault: (String) -> Unit,
     onAllVaults: () -> Unit,
     onDashboard: () -> Unit,
+    onKnowledge: () -> Unit,
     onContact: (String) -> Unit,
     deletedName: String? = null,
     viewModel: PeopleViewModel = viewModel(key = "people-$vaultId", factory = PeopleViewModel.factory(vaultId, deletedName)),
@@ -136,6 +137,7 @@ fun PeopleRoute(
                     onAllVaults()
                 },
                 onDashboard = onDashboard,
+                onKnowledge = onKnowledge,
                 onContact = onContact,
                 onSearch = viewModel::search,
                 onFilter = viewModel::selectFilter,
@@ -157,6 +159,7 @@ data class PeopleActions(
     val onOpenVault: (String) -> Unit = {},
     val onAllVaults: () -> Unit = {},
     val onDashboard: () -> Unit = {},
+    val onKnowledge: () -> Unit = {},
     val onContact: (String) -> Unit = {},
     val onSearch: (String) -> Unit = {},
     val onFilter: (PeopleFilter) -> Unit = {},
@@ -224,7 +227,14 @@ fun PeopleScreen(
                 trailing = TopBarButton(R.drawable.ic_statistics, R.string.people_statistics),
             )
         },
-        bottomBar = { VaultNavigationBar(VaultTab.People, onDashboard = actions.onDashboard, onPeople = {}) },
+        bottomBar = {
+            VaultNavigationBar(
+                VaultTab.People,
+                onDashboard = actions.onDashboard,
+                onPeople = {},
+                onKnowledge = actions.onKnowledge,
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         val content = Modifier.padding(padding).fillMaxSize()

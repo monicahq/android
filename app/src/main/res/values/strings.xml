@@ -793,4 +793,42 @@
     <string name="emails_sent_load_more_failed">The next emails could not be loaded.</string>
     <string name="emails_sent_expanded">Expanded</string>
     <string name="emails_sent_collapsed">Collapsed</string>
+    <!-- Knowledge (specs/020-knowledge-folders-notes) -->
+    <string name="knowledge_title">Knowledge</string>
+    <string name="knowledge_summary">%1$s, %2$s, %3$s</string>
+    <plurals name="knowledge_folders">
+        <item quantity="one">%d folder</item>
+        <item quantity="other">%d folders</item>
+    </plurals>
+    <plurals name="knowledge_notes">
+        <item quantity="one">%d note</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="knowledge_lists">
+        <item quantity="one">%d list</item>
+        <item quantity="other">%d lists</item>
+    </plurals>
+    <plurals name="knowledge_folder_count">
+        <item quantity="one">%d note or list</item>
+        <item quantity="other">%d notes and lists</item>
+    </plurals>
+    <string name="knowledge_note">Note</string>
+    <string name="knowledge_list">List</string>
+    <string name="knowledge_edited">Edited %1$s</string>
+    <string name="knowledge_not_in_app">Not in the app yet</string>
+    <string name="knowledge_two_parts">%1$s · %2$s</string>
+    <string name="knowledge_three_parts">%1$s · %2$s · %3$s</string>
+    <string name="knowledge_folder_empty">Nothing in this folder yet.</string>
+    <string name="knowledge_empty_title">Nothing in Knowledge yet</string>
+    <string name="knowledge_empty_body">Knowledge is for everything you want to remember that is not a person or a possession: the paint colours in the kitchen, the books you have read, the plan for a trip.</string>
+    <string name="knowledge_loading">Loading Knowledge</string>
+    <string name="knowledge_try_again">Try again</string>
+    <string name="note_back">Back to Knowledge</string>
+    <string name="note_loading">Loading the note</string>
+    <string name="note_empty">This note is empty.</string>
+    <string name="note_not_found">This note no longer exists.</string>
+    <string name="note_go_back">Go back</string>
+    <string name="note_task_done">Done</string>
+    <string name="note_task_not_done">Not done</string>
+    <string name="note_table_cell">%1$s: %2$s</string>
 </resources>
