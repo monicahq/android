@@ -4,12 +4,22 @@
  */
 package com.monicahq.android.instance
 
+import com.monicahq.android.BuildConfig
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.URI
 
-/** The Monica instance the app talks to until the person chooses another one. A local test instance for now; my.monicahq.com later. */
-const val DEFAULT_INSTANCE_URL = "https://monica.test"
+/** Monica's hosted service, where release builds sign in and register by default. */
+const val HOSTED_INSTANCE_URL = "https://my.monicahq.com"
+
+/** The local instance developers run, the default of debug builds. */
+const val LOCAL_INSTANCE_URL = "https://monica.test"
+
+/** The instance a build talks to until the person chooses another one. */
+fun defaultInstanceUrl(debug: Boolean): String = if (debug) LOCAL_INSTANCE_URL else HOSTED_INSTANCE_URL
+
+/** The default instance of this build: the hosted service, or the local one in debug builds. */
+val DEFAULT_INSTANCE_URL: String = defaultInstanceUrl(BuildConfig.DEBUG)
 
 /**
  * The address of an instance as people read it: without the scheme and the trailing slash, but

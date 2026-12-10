@@ -253,5 +253,5 @@ private fun InstanceSheetErrorPreview() {
 @Preview(name = "Dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun InstanceSheetSwitchPreview() {
-    InstanceSheetPreview(InstanceSheetState(draft = "https://monica.example.com", switchFrom = "app.monicahq.com"))
+    InstanceSheetPreview(InstanceSheetState(draft = "https://monica.example.com", switchFrom = "my.monicahq.com"))
 }

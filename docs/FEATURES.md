@@ -111,3 +111,4 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Knowledge: Each folder shows its notes and lists together, sorted by title, and when each note was last edited; lists are dimmed and marked "Not in the app yet".
 * Knowledge: Tapping a note shows its text formatted as on the web (headings, lists, tasks, quotes, code, tables and links); HTML stays plain text, images show only their description, and only web links open, in the browser.
 * Knowledge: Without a connection, the folders and every note already opened are shown from the copy kept on the phone, saying they are not up to date.
+* Welcome: Logging in and creating an account now use Monica's hosted service, my.monicahq.com, by default.
