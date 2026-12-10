@@ -141,6 +141,31 @@ class KnowledgeViewModelTest {
         }
 
     @Test
+    fun `contents the instance refuses show as a server error`() =
+        runTest {
+            signedIn()
+            monica.overrides["/api/v1/vaults/$vault/knowledge/folders"] =
+                { FakeMonica.json("""{"message":"No.","errors":{}}""", code = 422) }
+
+            assertEquals(
+                ContentsState.Failed(AuthError.ServerError),
+                viewModel().awaitState { it.contents is ContentsState.Failed }.contents,
+            )
+        }
+
+    @Test
+    fun `without a session, nothing is loaded and a pull ends quietly`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.refresh()
+            val state = viewModel.awaitState { !it.refreshing }
+
+            assertEquals(ContentsState.Loading, state.contents)
+            assertNull(state.refreshError)
+        }
+
+    @Test
     fun `a pull reads the contents again, without going back to loading`() =
         runTest {
             signedIn()

@@ -128,6 +128,28 @@ class NoteViewModelTest {
         }
 
     @Test
+    fun `a note the instance refuses shows as a server error`() =
+        runTest {
+            signedIn()
+            monica.overrides["/api/v1/vaults/$vault/knowledge/notes/n1"] =
+                { FakeMonica.json("""{"message":"No.","errors":{}}""", code = 422) }
+
+            assertEquals(NoteState.Failed(AuthError.ServerError), viewModel().awaitState { it.note is NoteState.Failed }.note)
+        }
+
+    @Test
+    fun `without a session, nothing is loaded and a pull ends quietly`() =
+        runTest {
+            val viewModel = viewModel()
+
+            viewModel.refresh()
+            val state = viewModel.awaitState { !it.refreshing }
+
+            assertEquals(NoteState.Loading, state.note)
+            assertNull(state.refreshError)
+        }
+
+    @Test
     fun `a pull reads the note again, and a refusal keeps it and says why`() =
         runTest {
             signedIn()

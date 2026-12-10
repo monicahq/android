@@ -171,104 +171,112 @@ private val digitsOrNot = Regex("\\d+|\\D+")
 
 // The instance's answers (specs/020-knowledge-folders-notes/contracts/api.md)
 
-internal val knowledgeJson = Json { ignoreUnknownKeys = true }
+/** A field the instance leaves out reads as null, so the answer classes need no default (and no generated branch for it). */
+internal val knowledgeJson =
+    Json {
+        ignoreUnknownKeys = true
+        explicitNulls = false
+    }
 
 /** `GET /knowledge/folders`: a folder without an id or a name is dropped, and so is a note or list without an id. */
 fun parseFolders(body: String): List<KnowledgeFolder> =
-    knowledgeJson.decodeFromString(FolderList.serializer(), body).data.mapNotNull { folder ->
-        val name = folder.attributes.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+    knowledgeJson.decodeFromString(FolderList.serializer(), body).data.orEmpty().mapNotNull { folder ->
+        val attributes = folder.attributes ?: return@mapNotNull null
+        val name = attributes.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         val id = folder.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         KnowledgeFolder(
             id = id,
             name = name,
-            position = folder.attributes.position ?: 0,
-            notes = folder.attributes.notes.mapNotNull { it.toRef() },
-            lists = folder.attributes.lists.mapNotNull { it.toRef() },
+            position = attributes.position ?: 0,
+            notes = attributes.notes.orEmpty().mapNotNull { it.toRef() },
+            lists = attributes.lists.orEmpty().mapNotNull { it.toRef() },
         )
     }
 
 /** `GET /knowledge/notes`: a note without an id is dropped. */
 fun parseNotes(body: String): List<NoteSummary> =
-    knowledgeJson.decodeFromString(NoteList.serializer(), body).data.mapNotNull { note ->
+    knowledgeJson.decodeFromString(NoteList.serializer(), body).data.orEmpty().mapNotNull { note ->
         val id = note.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val attributes = note.attributes
         NoteSummary(
             id = id,
-            title = note.attributes.title.orEmpty(),
-            folderId = note.attributes.folder?.id,
-            createdAt = note.attributes.createdAt?.let(TimeUnit.SECONDS::toMillis),
-            updatedAt = note.attributes.updatedAt?.let(TimeUnit.SECONDS::toMillis),
+            title = attributes?.title.orEmpty(),
+            folderId = attributes?.folder?.id,
+            createdAt = attributes?.createdAt?.let(TimeUnit.SECONDS::toMillis),
+            updatedAt = attributes?.updatedAt?.let(TimeUnit.SECONDS::toMillis),
         )
     }
 
 /** `GET /knowledge/notes/{note}`. A note without an id cannot be shown: the answer is refused. */
 fun parseNote(body: String): KnowledgeNote {
     val note = knowledgeJson.decodeFromString(NoteAnswer.serializer(), body).data
-    val id = requireNotNull(note.id?.takeIf { it.isNotBlank() }) { "A note without an id." }
-    val created = note.attributes.createdAt?.let(TimeUnit.SECONDS::toMillis)
-    val updated = note.attributes.updatedAt?.let(TimeUnit.SECONDS::toMillis)
+    val id = requireNotNull(note?.id?.takeIf { it.isNotBlank() }) { "A note without an id." }
+    val attributes = note.attributes
+    val created = attributes?.createdAt?.let(TimeUnit.SECONDS::toMillis)
+    val updated = attributes?.updatedAt?.let(TimeUnit.SECONDS::toMillis)
     return KnowledgeNote(
         id = id,
-        title = note.attributes.title.orEmpty(),
-        folderName = note.attributes.folder?.name,
+        title = attributes?.title.orEmpty(),
+        folderName = attributes?.folder?.name,
         editedAt = updated ?: created,
-        body = note.attributes.body,
+        body = attributes?.body,
     )
 }
 
 @Serializable
 private data class FolderList(
-    val data: List<FolderObject> = emptyList(),
+    val data: List<FolderObject>?,
 )
 
 @Serializable
 private data class FolderObject(
-    val id: String? = null,
-    val attributes: FolderAttributes = FolderAttributes(),
+    val id: String?,
+    val attributes: FolderAttributes?,
 )
 
 @Serializable
 private data class FolderAttributes(
-    val name: String? = null,
-    val position: Int? = null,
-    val notes: List<RefObject> = emptyList(),
-    val lists: List<RefObject> = emptyList(),
+    val name: String?,
+    val position: Int?,
+    val notes: List<RefObject>?,
+    val lists: List<RefObject>?,
 )
 
 @Serializable
 private data class RefObject(
-    val id: String? = null,
-    val title: String? = null,
+    val id: String?,
+    val title: String?,
 ) {
     fun toRef(): DocumentRef? = id?.takeIf { it.isNotBlank() }?.let { DocumentRef(it, title.orEmpty()) }
 }
 
 @Serializable
 private data class NoteList(
-    val data: List<NoteObject> = emptyList(),
+    val data: List<NoteObject>?,
 )
 
 @Serializable
 private data class NoteAnswer(
-    val data: NoteObject,
+    val data: NoteObject?,
 )
 
 @Serializable
 private data class NoteObject(
-    val id: String? = null,
-    val attributes: NoteAttributes = NoteAttributes(),
+    val id: String?,
+    val attributes: NoteAttributes?,
 )
 
 @Serializable
 private data class NoteAttributes(
-    val title: String? = null,
-    val folder: FolderRef? = null,
-    @SerialName("created_at") val createdAt: Long? = null,
-    @SerialName("updated_at") val updatedAt: Long? = null,
-    val body: String? = null,
+    val title: String?,
+    val folder: FolderRef?,
+    @SerialName("created_at") val createdAt: Long?,
+    @SerialName("updated_at") val updatedAt: Long?,
+    val body: String?,
 )
 
 @Serializable
 private data class FolderRef(
-    val id: String? = null,
-    val name: String? = null,
+    val id: String?,
+    val name: String?,
 )

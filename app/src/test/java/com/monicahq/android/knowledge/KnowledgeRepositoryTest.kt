@@ -95,6 +95,16 @@ class KnowledgeRepositoryTest {
         }
 
     @Test
+    fun `a listing the instance refuses gives its refusal`() =
+        runTest {
+            signedIn()
+            monica.overrides["/api/v1/vaults/$vault/knowledge/folders"] =
+                { FakeMonica.json("""{"message":"No.","errors":{}}""", code = 422) }
+
+            assertEquals(ApiResult.Invalid("No.", emptyMap()), repository.contents(vault))
+        }
+
+    @Test
     fun `offline, the load fails as unreachable`() =
         runTest {
             signedIn()
