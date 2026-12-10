@@ -759,4 +759,38 @@
         <item quantity="one">%d city found</item>
         <item quantity="other">%d cities found</item>
     </plurals>
+    <!-- Logs (specs/019-account-logs) -->
+    <string name="logs_loading">Loading the logs</string>
+    <string name="logs_loading_more">Loading more</string>
+    <string name="logs_try_again">Try again</string>
+    <string name="logs_refresh">Refresh</string>
+    <string name="logs_refresh_failed">The logs could not be updated.</string>
+    <string name="logs_load_more_failed">The next entries could not be loaded.</string>
+    <string name="logs_activity">Activity</string>
+    <string name="logs_activity_description">Every action that touched this account, newest first, with where it came from.</string>
+    <string name="logs_activity_empty_title">Nothing has happened yet</string>
+    <string name="logs_activity_empty_body">Every change to your account is written down here, with the time it happened and the address it came from.</string>
+    <string name="logs_no_address">No address, so this was the application itself</string>
+    <string name="logs_more_needs_connection">Connect to the internet to see older entries.</string>
+    <string name="logs_moment">%1$s · %2$s</string>
+    <string name="emails_sent_title">Emails sent</string>
+    <string name="emails_sent_description">If one you expected never arrived, look here first. An entry still on its way means the mail service has not confirmed it yet. No entry at all means it was never sent.</string>
+    <string name="emails_sent_page_description">Every email we sent to your account, most recent first. Open one to read what was sent.</string>
+    <string name="emails_sent_empty_title">No email has been sent yet</string>
+    <string name="emails_sent_empty_body">The emails we send you, such as sign-in links and password changes, appear here once they are sent, with whether they arrived.</string>
+    <string name="emails_sent_browse_all">Browse all emails</string>
+    <string name="emails_sent_back">Back to the logs</string>
+    <string name="emails_sent_delivered">Delivered</string>
+    <string name="emails_sent_on_its_way">On its way</string>
+    <string name="emails_sent_bounced">Bounced</string>
+    <string name="emails_sent_complained">Marked as spam</string>
+    <string name="emails_sent_to">To: %1$s</string>
+    <string name="emails_sent_sent">Sent %1$s</string>
+    <string name="emails_sent_links_removed">We remove the links from this copy, since they have probably expired.</string>
+    <string name="emails_sent_loading_email">Loading the email</string>
+    <string name="emails_sent_email_needs_connection">You need a connection to read this email.</string>
+    <string name="emails_sent_more_needs_connection">Connect to the internet to see older emails.</string>
+    <string name="emails_sent_load_more_failed">The next emails could not be loaded.</string>
+    <string name="emails_sent_expanded">Expanded</string>
+    <string name="emails_sent_collapsed">Collapsed</string>
 </resources>

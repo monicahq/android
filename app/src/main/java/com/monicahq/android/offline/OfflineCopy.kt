@@ -4,6 +4,7 @@
  */
 package com.monicahq.android.offline
 
+import com.monicahq.android.account.AccountPart
 import com.monicahq.android.contact.ContactPart
 import com.monicahq.android.contact.ContactPartContent
 import com.monicahq.android.contact.PeopleFilter
@@ -57,6 +58,26 @@ interface OfflineCopy {
     val people: PeopleCopy
 
     val contacts: ContactCopy
+
+    val account: AccountCopy
+}
+
+/**
+ * The account's logs and emails sent, one JSON document per [AccountPart], each with the time the
+ * instance answered it (specs/019-account-logs/data-model.md). The account package reads and writes
+ * the JSON; content it cannot read back is no copy.
+ */
+interface AccountCopy {
+    /** The part last received, or null when never received. */
+    suspend fun one(part: AccountPart): Cached<String>?
+
+    /** Replaces the part with the instance's answer. */
+    suspend fun replace(
+        owner: Owner,
+        part: AccountPart,
+        content: String,
+        now: Long,
+    )
 }
 
 /**

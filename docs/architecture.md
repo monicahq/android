@@ -101,7 +101,9 @@ account/    AccountViewModel + SettingsMenuDrawer (the settings menu: a drawer a
             ProfileScreen (photo, names, email address, account deletion; the person is kept with
             the session as the offline copy), Preferences + PreferencesViewModel +
             PreferencesScreen (language, formats, links, vault list, time zone; saved through
-            ProfileRepository, kept with the session person)
+            ProfileRepository, kept with the session person), AccountLogs + AccountLogsRepository +
+            LogsViewModel/LogsScreen + EmailsSentViewModel/EmailsSentScreen (the account log and
+            the emails sent, read only, paged, kept in `account_parts`)
 ```
 
 - `SessionManager` is the only owner of tokens: it stores, renews and ends the session, and exposes
@@ -194,6 +196,10 @@ offline/   OfflineCopy (interface), RoomOfflineCopy (Room + SQLCipher), OfflineD
   contact (a 404) and its vault. The template's pages are kept as the instance wrote them: values
   already formatted, field types as raw words, so a type the app does not know still shows its text
   (specs/009-contact-page, R3 and R6).
+- The account's logs keep one JSON row of `account_parts` per list (`activity`, `latest_emails`,
+  `emails`, pages appended) and per email opened (`email:{id}`, its copy). The database is already
+  the account's, so the part is the whole key; it goes with the rest of the copy
+  (specs/019-account-logs, R4).
 - Each template field is drawn by its type through one pure function, `fieldDisplay()` in
   `contact/ContactPageRules.kt`, from the data the instance adds for it (`choices`, `address_lines`,
   `record`, `file`, `stores_value`...). Without that data a field shows the instance's text, so an

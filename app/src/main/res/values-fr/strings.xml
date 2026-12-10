@@ -749,4 +749,38 @@
         <item quantity="many">%d villes trouvées</item>
         <item quantity="other">%d villes trouvées</item>
     </plurals>
+    <!-- Historique (specs/019-account-logs) -->
+    <string name="logs_loading">Chargement de l’historique</string>
+    <string name="logs_loading_more">Chargement de la suite</string>
+    <string name="logs_try_again">Réessayer</string>
+    <string name="logs_refresh">Actualiser</string>
+    <string name="logs_refresh_failed">L’historique n’a pas pu être mis à jour.</string>
+    <string name="logs_load_more_failed">Les entrées suivantes n’ont pas pu être chargées.</string>
+    <string name="logs_activity">Activité</string>
+    <string name="logs_activity_description">Chaque action qui a touché ce compte, la plus récente en premier, avec l’endroit d’où elle venait.</string>
+    <string name="logs_activity_empty_title">Rien ne s’est encore passé</string>
+    <string name="logs_activity_empty_body">Chaque changement sur votre compte est noté ici, avec l’heure à laquelle il a eu lieu et l’adresse d’où il venait.</string>
+    <string name="logs_no_address">Aucune adresse, c’était donc l’application elle-même</string>
+    <string name="logs_more_needs_connection">Connectez-vous à Internet pour voir les entrées plus anciennes.</string>
+    <string name="logs_moment">%1$s · %2$s</string>
+    <string name="emails_sent_title">E-mails envoyés</string>
+    <string name="emails_sent_description">Si l’un que vous attendiez n’est jamais arrivé, regardez ici d’abord. Une entrée encore en route veut dire que le service de messagerie ne l’a pas encore confirmée. L’absence d’entrée veut dire qu’il n’a jamais été envoyé.</string>
+    <string name="emails_sent_page_description">Chaque e-mail que nous avons envoyé à votre compte, le plus récent en premier. Ouvrez-en un pour lire ce qui a été envoyé.</string>
+    <string name="emails_sent_empty_title">Aucun e-mail n’a encore été envoyé</string>
+    <string name="emails_sent_empty_body">Les e-mails que nous vous envoyons, comme les liens de connexion et les changements de mot de passe, apparaissent ici une fois envoyés, avec le fait qu’ils sont arrivés ou non.</string>
+    <string name="emails_sent_browse_all">Voir tous les e-mails</string>
+    <string name="emails_sent_back">Retour à l’historique</string>
+    <string name="emails_sent_delivered">Distribué</string>
+    <string name="emails_sent_on_its_way">En cours d’acheminement</string>
+    <string name="emails_sent_bounced">Rejeté</string>
+    <string name="emails_sent_complained">Signalé comme indésirable</string>
+    <string name="emails_sent_to">À&#160;: %1$s</string>
+    <string name="emails_sent_sent">Envoyé %1$s</string>
+    <string name="emails_sent_links_removed">Nous retirons les liens de cette copie, car ils ont probablement expiré.</string>
+    <string name="emails_sent_loading_email">Chargement de l’e-mail</string>
+    <string name="emails_sent_email_needs_connection">Il faut une connexion pour lire cet e-mail.</string>
+    <string name="emails_sent_more_needs_connection">Connectez-vous à Internet pour voir les e-mails plus anciens.</string>
+    <string name="emails_sent_load_more_failed">Les e-mails suivants n’ont pas pu être chargés.</string>
+    <string name="emails_sent_expanded">Déplié</string>
+    <string name="emails_sent_collapsed">Replié</string>
 </resources>

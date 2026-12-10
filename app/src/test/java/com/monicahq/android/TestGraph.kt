@@ -4,6 +4,7 @@
  */
 package com.monicahq.android
 
+import com.monicahq.android.account.AccountLogsRepository
 import com.monicahq.android.account.ProfileRepository
 import com.monicahq.android.auth.AuthStore
 import com.monicahq.android.auth.CompleteResult
@@ -56,6 +57,7 @@ class TestGraph {
         ContactRepository(sessionManager, offlineCopy, clock = { now }, changes = contactChanges, avatars = avatarRepository)
     val templateRepository = TemplateRepository(sessionManager)
     val contactTimelineRepository = ContactTimelineRepository(sessionManager, offlineCopy, clock = { now })
+    val accountLogsRepository = AccountLogsRepository(sessionManager, offlineCopy, clock = { now })
 
     /** Starts a sign-in on [monica] and returns the authorization address the browser would open. */
     suspend fun startSignIn(

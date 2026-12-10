@@ -7,6 +7,7 @@ package com.monicahq.android.offline
 import android.content.Context
 import androidx.room.Room
 import androidx.room.withTransaction
+import com.monicahq.android.account.AccountPart
 import com.monicahq.android.auth.TokenCipher
 import com.monicahq.android.contact.ContactPart
 import com.monicahq.android.contact.ContactPartContent
@@ -335,6 +336,31 @@ class RoomOfflineCopy(
                 vaultId: String,
                 contactId: String,
             ) = write(owner) { db -> db.contactParts().deleteForContact(vaultId, contactId) }
+        }
+
+    override val account: AccountCopy =
+        object : AccountCopy {
+            override suspend fun one(part: AccountPart): Cached<String>? =
+                read { db -> db.accountParts().byLocalId(part.stored)?.let { Cached(it.content, it.syncedAt) } }
+
+            override suspend fun replace(
+                owner: Owner,
+                part: AccountPart,
+                content: String,
+                now: Long,
+            ) = write(owner) { db ->
+                val dao = db.accountParts()
+                val row =
+                    AccountPartEntity(
+                        localId = part.stored,
+                        serverId = part.stored,
+                        syncState = SyncState.Synced.stored,
+                        serverUpdatedAt = null,
+                        syncedAt = now,
+                        content = content,
+                    )
+                dao.upsert(planOne(dao.byLocalId(part.stored), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
+            }
         }
 
     private suspend fun <T> read(block: suspend (OfflineDatabase) -> T?): T? =

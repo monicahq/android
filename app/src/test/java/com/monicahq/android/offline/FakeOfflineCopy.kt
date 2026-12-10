@@ -4,6 +4,7 @@
  */
 package com.monicahq.android.offline
 
+import com.monicahq.android.account.AccountPart
 import com.monicahq.android.contact.ContactPart
 import com.monicahq.android.contact.ContactPartContent
 import com.monicahq.android.contact.PeopleFilter
@@ -50,6 +51,12 @@ class FakeOfflineCopy : OfflineCopy {
     /** The parts of contact pages, by vault id, contact id and part, as the real copy keeps them (no photo address). */
     private val contactRows = ConcurrentHashMap<Triple<String, String, ContactPart>, Cached<ContactPartContent>>()
 
+    /** The parts of the account's logs, by stored id, as the real copy keeps them. */
+    private val accountRows = ConcurrentHashMap<String, Cached<String>>()
+
+    /** How many parts of the logs are kept. */
+    val accountPartCount: Int get() = accountRows.size
+
     /** How many contact parts are kept, for every vault. */
     val contactPartCount: Int get() = contactRows.size
 
@@ -57,7 +64,7 @@ class FakeOfflineCopy : OfflineCopy {
     val hasData: Boolean
         get() =
             storedOwner != null || rows.isNotEmpty() || syncedAt.isNotEmpty() || sectionRows.isNotEmpty() || peopleRows.isNotEmpty() ||
-                contactRows.isNotEmpty()
+                contactRows.isNotEmpty() || accountRows.isNotEmpty()
 
     /** How many People lists are kept, for every vault. */
     val peopleListCount: Int get() = peopleRows.size
@@ -109,6 +116,7 @@ class FakeOfflineCopy : OfflineCopy {
         sectionRows.clear()
         peopleRows.clear()
         contactRows.clear()
+        accountRows.clear()
     }
 
     override suspend fun contacted(now: Long) {
@@ -236,6 +244,21 @@ class FakeOfflineCopy : OfflineCopy {
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
                 contactRows.keys.removeAll { it.first == vaultId && it.second == contactId }
+            }
+        }
+
+    override val account: AccountCopy =
+        object : AccountCopy {
+            override suspend fun one(part: AccountPart): Cached<String>? = if (owner == null) null else accountRows[part.stored]
+
+            override suspend fun replace(
+                owner: Owner,
+                part: AccountPart,
+                content: String,
+                now: Long,
+            ) {
+                if (owner != this@FakeOfflineCopy.owner) return
+                accountRows[part.stored] = Cached(content, now)
             }
         }
 

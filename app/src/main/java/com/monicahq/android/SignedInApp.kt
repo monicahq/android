@@ -25,6 +25,8 @@ import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.monicahq.android.account.AccountViewModel
+import com.monicahq.android.account.EmailsSentRoute
+import com.monicahq.android.account.LogsRoute
 import com.monicahq.android.account.PreferencesRoute
 import com.monicahq.android.account.ProfileRoute
 import com.monicahq.android.account.SettingsEntry
@@ -114,6 +116,14 @@ data object ProfileDestination
 @Serializable
 data object PreferencesDestination
 
+/** The account's logs, opened from the settings menu above the screen it was opened from. */
+@Serializable
+data object LogsDestination
+
+/** Every email sent on behalf of the account, above Logs. */
+@Serializable
+data object EmailsSentDestination
+
 /** Set on the contact's entry when their edit screen changed them (research R8). */
 private const val CONTACT_EDITED = "contact_edited"
 
@@ -152,6 +162,8 @@ fun SignedInApp(
         when {
             top?.destination?.hasRoute<ProfileDestination>() == true -> SettingsEntry.Profile
             top?.destination?.hasRoute<PreferencesDestination>() == true -> SettingsEntry.Preferences
+            top?.destination?.hasRoute<LogsDestination>() == true -> SettingsEntry.Logs
+            top?.destination?.hasRoute<EmailsSentDestination>() == true -> SettingsEntry.Logs
             else -> null
         }
     LaunchedEffect(current) { accountViewModel.setCurrent(current) }
@@ -167,6 +179,7 @@ fun SignedInApp(
                             when (entry) {
                                 SettingsEntry.Profile -> navController.navigate(ProfileDestination) { launchSingleTop = true }
                                 SettingsEntry.Preferences -> navController.navigate(PreferencesDestination) { launchSingleTop = true }
+                                SettingsEntry.Logs -> navController.navigate(LogsDestination) { launchSingleTop = true }
                                 else -> Unit
                             }
                         },
@@ -334,6 +347,15 @@ private fun SignedInNavHost(
         }
         composable<PreferencesDestination> {
             PreferencesRoute(onOpenMenu = accountViewModel::openMenu)
+        }
+        composable<LogsDestination> { entry ->
+            LogsRoute(
+                onOpenMenu = accountViewModel::openMenu,
+                onBrowseAll = { entry.ifOnTop { navController.navigate(EmailsSentDestination) { launchSingleTop = true } } },
+            )
+        }
+        composable<EmailsSentDestination> { entry ->
+            EmailsSentRoute(onBack = { entry.ifOnTop { navController.popBackStack() } })
         }
         composable<NewVaultDestination> { entry ->
             NewVaultRoute(
