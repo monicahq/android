@@ -93,3 +93,9 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Profile: Your account can be deleted after confirming your password, and the welcome screen then says it is gone.
 * Profile: Without a connection, your profile is shown from the copy kept on the phone, saying it is not up to date, and changes are disabled.
 * Profile: On an older Monica instance, only the names can be changed, and the other sections say the instance needs updating.
+* Preferences: Added the Preferences screen to the settings menu, showing the language, time, date and number formats, links, list of vaults and time zone set on the account, with a preview line.
+* Preferences: Each language and format choice is saved at once, with its example, and applies to Monica on the web and its emails; the app keeps following the phone.
+* Preferences: The time zone can be found by city or country, or taken from the phone with Use my device.
+* Preferences: The list of vaults can be shown or skipped, with the web's explanations.
+* Preferences: Without a connection, the preferences are shown from the copy kept on the phone, saying it is not up to date, and changes are disabled.
+* Preferences: On an older Monica instance, only the list of vaults and Use my device work, and the other rows say the instance needs updating.

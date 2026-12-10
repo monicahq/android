@@ -2,6 +2,7 @@ package com.monicahq.android.network
 
 import com.monicahq.android.FakeMonica
 import com.monicahq.android.TestGraph
+import com.monicahq.android.account.AccountPreferences
 import com.monicahq.android.auth.AuthError
 import com.monicahq.android.auth.SessionState
 import com.monicahq.android.auth.SignOutReason
@@ -38,7 +39,17 @@ class ApiClientTest {
             val client = signedInClient()
 
             assertEquals(
-                ApiResult.Success(SignedInUser("7", "Jane Doe", "jane@example.com", "Europe/Paris", firstName = "Jane", lastName = "Doe")),
+                ApiResult.Success(
+                    SignedInUser(
+                        "7",
+                        "Jane Doe",
+                        "jane@example.com",
+                        "Europe/Paris",
+                        firstName = "Jane",
+                        lastName = "Doe",
+                        preferences = AccountPreferences(),
+                    ),
+                ),
                 client.me(),
             )
             assertEquals("Bearer access-1", monica.requests.single().headers["Authorization"])
@@ -141,7 +152,10 @@ class ApiClientTest {
             val client = signedInClient()
             monica.overrides["/api/v1/me"] = { FakeMonica.json("""{"data":{"id":"7","attributes":{"email":"jane@example.com"}}}""") }
 
-            assertEquals(ApiResult.Success(SignedInUser("7", "jane@example.com", "jane@example.com")), client.me())
+            assertEquals(
+                ApiResult.Success(SignedInUser("7", "jane@example.com", "jane@example.com", preferences = AccountPreferences())),
+                client.me(),
+            )
         }
 
     @Test

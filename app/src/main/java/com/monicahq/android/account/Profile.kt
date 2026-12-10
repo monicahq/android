@@ -78,6 +78,15 @@ fun parseUserAnswer(
                 lastName = last,
                 emailVerified = attributes.emailVerified ?: true,
                 syncedAt = syncedAt,
+                preferences =
+                    AccountPreferences(
+                        locale = attributes.locale,
+                        timeFormat = TimeFormat.of(attributes.timeFormat),
+                        dateFormat = DateFormat.of(attributes.dateFormat),
+                        numberFormat = NumberFormat.of(attributes.numberFormat),
+                        usesReadableAddresses = attributes.usesReadableAddresses,
+                        showsVaultList = attributes.showsVaultList ?: true,
+                    ),
             ),
         photoUrl = user.links?.photo?.takeIf { attributes.hasPhoto == true },
         features = features,
@@ -110,12 +119,40 @@ private data class UserAttributes(
     @SerialName("has_password") val hasPassword: Boolean? = null,
     @SerialName("uploads_available") val uploadsAvailable: Boolean? = null,
     @SerialName("has_subscription") val hasSubscription: Boolean? = null,
+    val locale: String? = null,
+    @SerialName("time_format") val timeFormat: String? = null,
+    @SerialName("date_format") val dateFormat: String? = null,
+    @SerialName("number_format") val numberFormat: String? = null,
+    /** Absent on an instance without Monica's preferences endpoints (specs/018, research R6). */
+    @SerialName("uses_readable_addresses") val usesReadableAddresses: Boolean? = null,
+    @SerialName("shows_vault_list") val showsVaultList: Boolean? = null,
 )
 
 @Serializable
 private data class UserLinks(
     val photo: String? = null,
 )
+
+/**
+ * [next]'s preferences with the descriptions of its language and zone: from the instance's lists
+ * when known, else kept from [previous] while the language and the zone did not change (research R4).
+ */
+fun describe(
+    next: SignedInUser,
+    previous: SignedInUser?,
+    languages: List<Language>?,
+    zones: List<TimeZoneEntry>?,
+): SignedInUser {
+    val preferences = next.preferences ?: return next
+    val kept = previous?.preferences
+    val language =
+        languages?.let { currentLanguage(preferences.copy(language = null), it).takeIf { found -> found in it } }
+            ?: kept?.language?.takeIf { kept.locale == preferences.locale }
+    val place =
+        zones?.firstOrNull { it.timezone == next.timezone }?.name
+            ?: kept?.place?.takeIf { previous.timezone == next.timezone }
+    return next.copy(preferences = preferences.copy(language = language, place = place))
+}
 
 /** Something the screen is sending to the instance. */
 enum class Work { Idle, Sending }

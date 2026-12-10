@@ -125,6 +125,8 @@ class AuthStoreTest {
             assertEquals("", user?.lastName)
             assertEquals(true, user?.emailVerified)
             assertNull(user?.syncedAt)
+            // specs/018: no preferences kept yet.
+            assertNull(user?.preferences)
         }
 
     @Test

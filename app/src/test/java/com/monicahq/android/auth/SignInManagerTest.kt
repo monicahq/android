@@ -2,6 +2,7 @@ package com.monicahq.android.auth
 
 import com.monicahq.android.FakeMonica
 import com.monicahq.android.TestGraph
+import com.monicahq.android.account.AccountPreferences
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -80,6 +81,7 @@ class SignInManagerTest {
                     firstName = "Jane",
                     lastName = "Doe",
                     syncedAt = graph.now,
+                    preferences = AccountPreferences(),
                 ),
                 session.user,
             )

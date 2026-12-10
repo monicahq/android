@@ -300,4 +300,140 @@ class ProfileRepositoryTest {
                     ?.name,
             )
         }
+
+    // Preferences (specs/018)
+
+    private suspend fun storedPreferences() =
+        checkNotNull(
+            graph.store
+                .session()
+                ?.user
+                ?.preferences,
+        )
+
+    @Test
+    fun `a preference is saved alone, and the person kept with the session follows`() =
+        runTest {
+            monica.preferencesEndpoints = true
+            graph.signIn(monica)
+
+            val answer = repository.savePreferences(PreferencesChange.Date(DateFormat.YearFirst)) as ApiResult.Success
+
+            assertEquals(
+                DateFormat.YearFirst,
+                answer.value.user.preferences
+                    ?.dateFormat,
+            )
+            assertEquals(DateFormat.YearFirst, storedPreferences().dateFormat)
+            assertEquals(
+                """{"date_format":"Y-m-d"}""",
+                monica
+                    .requestsTo("/api/v1/me/preferences")
+                    .single()
+                    .body
+                    ?.utf8(),
+            )
+            assertEquals("24", monica.person.timeFormat)
+        }
+
+    @Test
+    fun `a refused preference keeps what was stored, with the instance's words`() =
+        runTest {
+            monica.preferencesEndpoints = true
+            graph.signIn(monica)
+
+            val refused = repository.savePreferences(PreferencesChange.Locale("xx")) as ApiResult.Invalid
+
+            assertEquals("The selected locale is invalid.", refused.fields["locale"])
+            assertEquals("en", monica.person.locale)
+        }
+
+    @Test
+    fun `an older instance answers not found to the new routes`() =
+        runTest {
+            graph.signIn(monica)
+
+            assertEquals(ApiResult.NotFound, repository.savePreferences(PreferencesChange.Time(TimeFormat.Twelve)))
+            assertEquals(ApiResult.NotFound, repository.languages())
+            assertEquals(ApiResult.NotFound, repository.timezones())
+            assertTrue(repository.saveVaultList(false) is ApiResult.Success)
+            assertTrue(repository.saveTimezone("Europe/Lisbon") is ApiResult.Success)
+        }
+
+    @Test
+    fun `the time zone and the vault list are saved`() =
+        runTest {
+            graph.signIn(monica)
+
+            val zone = repository.saveTimezone("Europe/Lisbon") as ApiResult.Success
+            assertEquals("Europe/Lisbon", zone.value.user.timezone)
+            assertEquals(
+                "Europe/Lisbon",
+                graph.store
+                    .session()
+                    ?.user
+                    ?.timezone,
+            )
+
+            val list = repository.saveVaultList(false) as ApiResult.Success
+            assertFalse(checkNotNull(list.value.user.preferences).showsVaultList)
+            assertFalse(storedPreferences().showsVaultList)
+        }
+
+    @Test
+    fun `a zone the instance does not know is refused with its words`() =
+        runTest {
+            graph.signIn(monica)
+
+            val refused = repository.saveTimezone("Etc/GMT+3") as ApiResult.Invalid
+
+            assertEquals(FakeMonica.UNKNOWN_ZONE, refused.fields["timezone"])
+            assertEquals("Europe/Paris", monica.person.timezone)
+        }
+
+    @Test
+    fun `the lists describe the person's language and zone in the copy, and the descriptions follow a change`() =
+        runTest {
+            monica.preferencesEndpoints = true
+            graph.signIn(monica)
+            repository.refresh()
+
+            val languages = repository.languages() as ApiResult.Success
+            val zones = repository.timezones() as ApiResult.Success
+
+            assertEquals(listOf("en", "fr_FR"), languages.value.map { it.code })
+            assertEquals(4, zones.value.size)
+            assertEquals("English", storedPreferences().language?.label)
+            assertEquals("Paris, France", storedPreferences().place)
+
+            repository.savePreferences(PreferencesChange.Locale("fr_FR"))
+            repository.saveTimezone("Europe/Lisbon")
+
+            assertEquals("Français", storedPreferences().language?.label)
+            assertEquals("Lisbon, Portugal", storedPreferences().place)
+        }
+
+    @Test
+    fun `offline, the lists and the preferences fail and nothing is kept`() =
+        runTest {
+            monica.preferencesEndpoints = true
+            graph.signIn(monica)
+            monica.close()
+
+            assertTrue(repository.languages() is ApiResult.Failed)
+            assertTrue(repository.timezones() is ApiResult.Failed)
+            assertTrue(repository.savePreferences(PreferencesChange.Links(false)) is ApiResult.Failed)
+        }
+
+    @Test
+    fun `nobody signed in sends nothing`() =
+        runTest {
+            graph.sessionManager.load()
+
+            assertEquals(ApiResult.Discarded, repository.languages())
+            assertEquals(ApiResult.Discarded, repository.timezones())
+            assertEquals(ApiResult.Discarded, repository.saveTimezone("Europe/Lisbon"))
+            assertEquals(ApiResult.Discarded, repository.saveVaultList(true))
+            assertEquals(ApiResult.Discarded, repository.savePreferences(PreferencesChange.Links(true)))
+        }
 }
