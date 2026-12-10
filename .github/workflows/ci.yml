@@ -98,24 +98,67 @@ jobs:
           path: app/build/reports/kover/
           if-no-files-found: ignore
 
+  # Offers the app files of every run on its summary page (specs/022, contracts/ci-apk.md). The main
+  # ruleset requires this job by its name, "Build".
   build:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Forks and Dependabot get no secrets: they build as before, with a debug file only.
+      HAS_TESTING_KEY: ${{ secrets.ANDROID_TESTING_KEYSTORE != '' }}
     steps:
       - name: Checkout sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
 
+      # Outside the checkout, so no upload can pick it up; the runner empties it after the job.
+      - name: Decode the testing key
+        if: env.HAS_TESTING_KEY == 'true'
+        env:
+          ANDROID_TESTING_KEYSTORE: ${{ secrets.ANDROID_TESTING_KEYSTORE }}
+        run: |
+          printf '%s' "$ANDROID_TESTING_KEYSTORE" | base64 -d > "$RUNNER_TEMP/testing.jks"
+          echo "MONICA_SIGNING_STORE_FILE=$RUNNER_TEMP/testing.jks" >> "$GITHUB_ENV"
+
       - name: Build debug and release
         run: ./gradlew assembleDebug assembleRelease
+        env:
+          MONICA_SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_TESTING_KEYSTORE_PASSWORD }}
+          MONICA_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_TESTING_KEY_ALIAS }}
+          MONICA_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_TESTING_KEY_PASSWORD }}
 
-      - name: Upload debug APK
+      # monica-<version>-<commit>-<kind>.apk. The commit is the pull request's last push, not the
+      # merge commit GitHub builds.
+      - name: Name the app files
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          version=$(jq -r '.elements[0].versionName' app/build/outputs/apk/debug/output-metadata.json)
+          name="monica-$version-${COMMIT:0:7}"
+          mv app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/$name-debug.apk"
+          # Only a signed release is offered; without the key it is app-release-unsigned.apk.
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            mv app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/$name-release.apk"
+          fi
+
+      # Unzipped: the download is the .apk itself, under its own name.
+      - name: Upload the debug app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/monica-*-debug.apk
+          archive: false
+          if-no-files-found: error
+
+      # Fails on purpose when the keystore secret is set but another one is missing.
+      - name: Upload the release app
+        if: env.HAS_TESTING_KEY == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: app/build/outputs/apk/release/monica-*-release.apk
+          archive: false
+          if-no-files-found: error
 
   instrumented-tests:
     name: Instrumented tests

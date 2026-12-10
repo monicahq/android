@@ -20,6 +20,46 @@ any Monica instance through its public API. Written in Kotlin with Jetpack Compo
 ./gradlew spotlessApply              # format Kotlin code (ktlint)
 ```
 
+## Ready-made app files
+
+Every CI run builds the app and offers it for download, so a change can be tried on a phone
+(Android 9 or newer) without building anything. From a pull request: **Checks** → the **CI** run →
+its summary page, which lists the files at the bottom. For `main`, open its latest CI run in the
+**Actions** tab. Downloading needs a GitHub account.
+
+- `monica-<version>-<commit>-debug.apk`: offered by every run whose build passes.
+- `monica-<version>-<commit>-release.apk`: the optimised release build, offered only by runs that
+  can read the repository's secrets (not pull requests from forks or Dependabot). It is signed with
+  a testing key that is never used to publish the app.
+
+`<commit>` is the first 7 characters of the pull request's last push (or of the commit on `main`).
+Like every check of a pull request, the file is built from the pull request merged into `main`. The
+download is the `.apk` itself: open it on the phone, or run `adb install -r <file>`. Files are kept
+for 90 days at most; after that, build one with `./gradlew assembleDebug`.
+
+The two builds install side by side, as **Monica Debug** and **Monica**. A newer file of the same
+build replaces the app and keeps its sign-in and data, even when it comes from an older commit (the
+offline copy is then filled again from the instance). Uninstall first when Android refuses the
+update: debug files from forks and Dependabot, and builds made on a developer's machine, are signed
+with another key. With both apps installed, Android asks which one opens at the end of a sign-in:
+pick the app that started it. Picking the other one changes nothing there; start the sign-in again.
+
+### Testing key setup
+
+A maintainer creates the testing key once, on their own machine, and keeps no copy in a repository:
+
+```sh
+keytool -genkeypair -v -keystore testing.jks -alias testing -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 testing.jks   # the value of ANDROID_TESTING_KEYSTORE
+```
+
+Then, in **Settings → Secrets and variables → Actions**, add the four repository secrets
+`ANDROID_TESTING_KEYSTORE`, `ANDROID_TESTING_KEYSTORE_PASSWORD`, `ANDROID_TESTING_KEY_ALIAS` and
+`ANDROID_TESTING_KEY_PASSWORD`, and delete `testing.jks`. Until they exist, every run offers the
+debug file only, signed with a throwaway key. Setting only some of the four makes the `Build` check
+fail until the others are added. If the key leaks or is lost, create a new one: testers uninstall
+once, then updates work again.
+
 ## Code analysis
 
 Every pull request and every commit on `main` is analysed at

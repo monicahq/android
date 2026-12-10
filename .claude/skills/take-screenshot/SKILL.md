@@ -28,7 +28,7 @@ adb wait-for-device
 
 ```bash
 ./gradlew installDebug
-adb shell am start -n com.monicahq.android/.MainActivity
+adb shell am start -n com.monicahq.android.debug/com.monicahq.android.MainActivity
 ```
 
 The screenshot MUST show the screen as the branch draws it. Never capture the screen as it was
