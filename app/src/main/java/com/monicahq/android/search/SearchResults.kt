@@ -1,3 +1,7 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Monica Team and contributors <https://github.com/monicahq/android/graphs/contributors>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
 package com.monicahq.android.search
 
 // What the vault search finds, people only (specs/008-contact-search/data-model.md). Never stored:

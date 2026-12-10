@@ -1,0 +1,72 @@
+version = 1
+
+# Files that cannot carry a notice of their own, or that a tool writes. Every other file has its
+# notice in its first lines; Spotless writes it into Kotlin files.
+[[annotations]]
+path = [
+    "**/*.json",
+    "**/*.webp",
+    "**/.gitignore",
+    "*",
+    ".claude/**",
+    ".github/**",
+    ".specify/**",
+    "gradle/**",
+    "specs/**",
+    "tools/**",
+]
+SPDX-FileCopyrightText = "2026 Monica Team and contributors <https://github.com/monicahq/android/graphs/contributors>"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+[[annotations]]
+path = [
+    "gradlew",
+    "gradlew.bat",
+    "gradle/wrapper/gradle-wrapper.jar",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2015 the original authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+    ".specify/.gitignore",
+    ".specify/events.py",
+    ".specify/scripts/**",
+    ".specify/templates/**",
+    ".specify/workflows/**",
+    ".specify/extensions/assess/**",
+    ".specify/extensions/bug/**",
+    ".claude/skills/speckit-analyze/**",
+    ".claude/skills/speckit-assess-*/**",
+    ".claude/skills/speckit-bug-*/**",
+    ".claude/skills/speckit-checklist/**",
+    ".claude/skills/speckit-clarify/**",
+    ".claude/skills/speckit-constitution/**",
+    ".claude/skills/speckit-converge/**",
+    ".claude/skills/speckit-implement/**",
+    ".claude/skills/speckit-plan/**",
+    ".claude/skills/speckit-specify/**",
+    ".claude/skills/speckit-tasks/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "GitHub, Inc."
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+    ".specify/extensions/archive/**",
+    ".claude/skills/speckit-archive-run/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Stanislav Deviatov"
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = [
+    ".specify/extensions/companion/**",
+    ".claude/skills/speckit-companion-*/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2025 SpecKit Companion Contributors"
+SPDX-License-Identifier = "MIT"

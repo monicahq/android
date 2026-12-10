@@ -47,6 +47,10 @@ CI (`.github/workflows/ci.yml`) runs all of these plus the non-UI instrumented t
 SonarQube Cloud analysis (job `Analysis`, settings in the `sonar { }` block of
 `app/build.gradle.kts`) whose failed quality gate blocks the merge.
 
+Every file carries its licence notice (AGPL-3.0-or-later, [REUSE](https://reuse.software), job
+`Licence notices (REUSE)`): `spotlessApply` writes it into Kotlin files; a new XML or `docs/` file
+copies the `SPDX` comment of a neighbour; a file that cannot hold a comment is listed in `REUSE.toml`.
+
 ## Commits
 NEVER commit or push to `main`: always a dated branch and a pull request (enforced by a GitHub
 ruleset and `.claude/hooks/block-push-to-main.sh`). Follow the `commits` skill: Conventional Commits `type(scope): sentence`, branches

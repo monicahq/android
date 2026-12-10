@@ -1,3 +1,7 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Monica Team and contributors <https://github.com/monicahq/android/graphs/contributors>
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)

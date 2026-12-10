@@ -1,3 +1,8 @@
+<!--
+SPDX-FileCopyrightText: 2026 Monica Team and contributors <https://github.com/monicahq/android/graphs/contributors>
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
 # Testing
 
 Every change ships with unit tests (see the constitution, principles III and IV). The app has **no

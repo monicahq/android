@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  SPDX-FileCopyrightText: 2026 Monica Team and contributors <https://github.com/monicahq/android/graphs/contributors>
+  SPDX-License-Identifier: AGPL-3.0-or-later
+-->
 <!-- Monica logo (design assets/logo.svg). Its colours are part of the mark: never tint it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="40dp"
