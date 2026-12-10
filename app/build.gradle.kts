@@ -85,6 +85,12 @@ dependencies {
     implementation(libs.sqlcipher.android)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
+    // Notes are Markdown: parsed as the web parses them (specs/020-knowledge-folders-notes, research R2).
+    implementation(libs.commonmark)
+    implementation(libs.commonmark.ext.gfm.tables)
+    implementation(libs.commonmark.ext.gfm.strikethrough)
+    implementation(libs.commonmark.ext.task.list.items)
+    implementation(libs.commonmark.ext.autolink)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)

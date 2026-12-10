@@ -24,6 +24,7 @@ import com.monicahq.android.contact.TemplateRepository
 import com.monicahq.android.instance.FakePreferencesDataStore
 import com.monicahq.android.instance.InstanceChecker
 import com.monicahq.android.instance.InstanceRepository
+import com.monicahq.android.knowledge.KnowledgeRepository
 import com.monicahq.android.network.HttpClients
 import com.monicahq.android.offline.FakeOfflineCopy
 import com.monicahq.android.search.SearchRepository
@@ -58,6 +59,7 @@ class TestGraph {
     val templateRepository = TemplateRepository(sessionManager)
     val contactTimelineRepository = ContactTimelineRepository(sessionManager, offlineCopy, clock = { now })
     val accountLogsRepository = AccountLogsRepository(sessionManager, offlineCopy, clock = { now })
+    val knowledgeRepository = KnowledgeRepository(sessionManager, offlineCopy, clock = { now }, locale = { java.util.Locale.ENGLISH })
 
     /** Starts a sign-in on [monica] and returns the authorization address the browser would open. */
     suspend fun startSignIn(

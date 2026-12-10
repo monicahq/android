@@ -240,6 +240,42 @@ class SessionOfflineCopyTest {
             assertEquals(0, copy.contactPartCount)
         }
 
+    private suspend fun withKnowledge() {
+        copy.knowledge.replaceContents(jane, "v1", "{}", setOf("n1"), graph.now)
+        copy.knowledge.replaceNote(jane, "v1", "n1", "{}", graph.now)
+        assertEquals(1, copy.knowledgeNoteCount)
+    }
+
+    @Test
+    fun `the vaults' Knowledge is erased with the copy at sign-out and when the session ends`() =
+        runTest {
+            signedIn()
+            withKnowledge()
+            sessions.logOut()
+            assertErasedBeforeSignedOut()
+            assertEquals(0, copy.knowledgeNoteCount)
+
+            signedIn()
+            withKnowledge()
+            monica.validAccessToken = "rotated-elsewhere"
+            monica.validRefreshToken = null
+            assertEquals(ApiResult.SessionEnded, checkNotNull(sessions.apiClient()).me())
+            assertErasedBeforeSignedOut()
+            assertNull(copy.knowledge.contents("v1"))
+        }
+
+    @Test
+    fun `switching instance never shows the first instance's Knowledge`() =
+        runTest {
+            signedIn()
+            withKnowledge()
+
+            graph.signIn(other)
+
+            assertNull(copy.knowledge.contents("v1"))
+            assertNull(copy.knowledge.note("v1", "n1"))
+        }
+
     @Test
     fun `an expired session erases the copy before the welcome screen`() =
         runTest {

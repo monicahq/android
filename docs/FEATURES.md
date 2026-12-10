@@ -107,3 +107,7 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Logs: Added the Logs screen to the settings menu, listing every action that touched the account, newest first, with who did it, when, and from which address, older entries loading while scrolling.
 * Logs: The latest five emails sent on behalf of the account show with whether they arrived; tapping one shows the copy that was sent, and Browse all emails lists every one of them.
 * Logs: Without a connection, the logs, the emails and the copies already opened are shown from the copy kept on the phone, saying they are not up to date.
+* Knowledge: The Knowledge tab of a vault now opens, from the dashboard, People and a contact's page, with how many folders, notes and lists the vault holds.
+* Knowledge: Each folder shows its notes and lists together, sorted by title, and when each note was last edited; lists are dimmed and marked "Not in the app yet".
+* Knowledge: Tapping a note shows its text formatted as on the web (headings, lists, tasks, quotes, code, tables and links); HTML stays plain text, images show only their description, and only web links open, in the browser.
+* Knowledge: Without a connection, the folders and every note already opened are shown from the copy kept on the phone, saying they are not up to date.

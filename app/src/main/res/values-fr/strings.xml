@@ -783,4 +783,46 @@
     <string name="emails_sent_load_more_failed">Les e-mails suivants n’ont pas pu être chargés.</string>
     <string name="emails_sent_expanded">Déplié</string>
     <string name="emails_sent_collapsed">Replié</string>
+    <!-- Connaissances (specs/020-knowledge-folders-notes) -->
+    <string name="knowledge_title">Connaissances</string>
+    <string name="knowledge_summary">%1$s, %2$s, %3$s</string>
+    <plurals name="knowledge_folders">
+        <item quantity="one">%d dossier</item>
+        <item quantity="many">%d dossiers</item>
+        <item quantity="other">%d dossiers</item>
+    </plurals>
+    <plurals name="knowledge_notes">
+        <item quantity="one">%d note</item>
+        <item quantity="many">%d notes</item>
+        <item quantity="other">%d notes</item>
+    </plurals>
+    <plurals name="knowledge_lists">
+        <item quantity="one">%d liste</item>
+        <item quantity="many">%d listes</item>
+        <item quantity="other">%d listes</item>
+    </plurals>
+    <plurals name="knowledge_folder_count">
+        <item quantity="one">%d note ou liste</item>
+        <item quantity="many">%d notes et listes</item>
+        <item quantity="other">%d notes et listes</item>
+    </plurals>
+    <string name="knowledge_note">Note</string>
+    <string name="knowledge_list">Liste</string>
+    <string name="knowledge_edited">Modifié %1$s</string>
+    <string name="knowledge_not_in_app">Pas encore dans l’app</string>
+    <string name="knowledge_two_parts">%1$s · %2$s</string>
+    <string name="knowledge_three_parts">%1$s · %2$s · %3$s</string>
+    <string name="knowledge_folder_empty">Rien dans ce dossier pour l’instant.</string>
+    <string name="knowledge_empty_title">Rien dans les Connaissances pour l’instant</string>
+    <string name="knowledge_empty_body">Les Connaissances accueillent tout ce dont vous voulez vous souvenir et qui n’est ni une personne ni un bien&#160;: les couleurs de peinture de la cuisine, les livres que vous avez lus, le programme d’un voyage.</string>
+    <string name="knowledge_loading">Chargement des Connaissances</string>
+    <string name="knowledge_try_again">Réessayer</string>
+    <string name="note_back">Retour aux Connaissances</string>
+    <string name="note_loading">Chargement de la note</string>
+    <string name="note_empty">Cette note est vide.</string>
+    <string name="note_not_found">Cette note n’existe plus.</string>
+    <string name="note_go_back">Revenir en arrière</string>
+    <string name="note_task_done">Terminé</string>
+    <string name="note_task_not_done">Pas terminé</string>
+    <string name="note_table_cell">%1$s&#160;: %2$s</string>
 </resources>

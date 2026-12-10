@@ -108,6 +108,7 @@ fun ContactRoute(
     onBack: () -> Unit,
     onDashboard: () -> Unit,
     onPeople: () -> Unit,
+    onKnowledge: () -> Unit,
     onContact: (String) -> Unit,
     onEdit: () -> Unit = {},
     /** Opens the editor of one section, by its id. */
@@ -156,6 +157,7 @@ fun ContactRoute(
                 onBack = onBack,
                 onDashboard = onDashboard,
                 onPeople = onPeople,
+                onKnowledge = onKnowledge,
                 onContact = onContact,
                 onEdit = onEdit,
                 onWholeTimeline = { (uiState.header as? HeaderState.Loaded)?.header?.name?.let(onTimeline) },
@@ -230,6 +232,7 @@ data class ContactActions(
     val onBack: () -> Unit = {},
     val onDashboard: () -> Unit = {},
     val onPeople: () -> Unit = {},
+    val onKnowledge: () -> Unit = {},
     /** Opens another contact of the vault: a family member, a relationship. */
     val onContact: (String) -> Unit = {},
     /** Opens the contact's edit screen (specs/014-contact-edit). */
@@ -310,7 +313,14 @@ fun ContactScreen(
         modifier = modifier.fillMaxSize().semantics { paneTitle = name },
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = { ContactTopBar(header?.name, actions.onBack, onEdit = actions.onEdit.takeIf { header != null }) },
-        bottomBar = { VaultNavigationBar(VaultTab.People, onDashboard = actions.onDashboard, onPeople = actions.onPeople) },
+        bottomBar = {
+            VaultNavigationBar(
+                VaultTab.People,
+                onDashboard = actions.onDashboard,
+                onPeople = actions.onPeople,
+                onKnowledge = actions.onKnowledge,
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         val content = Modifier.padding(padding).fillMaxSize()

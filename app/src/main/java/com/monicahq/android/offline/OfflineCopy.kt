@@ -60,6 +60,52 @@ interface OfflineCopy {
     val contacts: ContactCopy
 
     val account: AccountCopy
+
+    val knowledge: KnowledgeCopy
+}
+
+/**
+ * The vaults' Knowledge: one Contents per vault, and each note read whole once opened, as JSON, each
+ * with the time the instance answered it (specs/020-knowledge-folders-notes/data-model.md). The
+ * knowledge package reads and writes the JSON; content it cannot read back is no copy.
+ */
+interface KnowledgeCopy {
+    /** The vault's Contents last received, or null when never received. */
+    suspend fun contents(vaultId: String): Cached<String>?
+
+    /**
+     * Replaces the vault's Contents with the instance's answer, kept as answered at [syncedAt]. The
+     * notes kept that are not in [noteIds] go with it: deleted on the web, or gone with their folder.
+     */
+    suspend fun replaceContents(
+        owner: Owner,
+        vaultId: String,
+        content: String,
+        noteIds: Set<String>,
+        syncedAt: Long,
+    )
+
+    /** The note last read, or null when never read. */
+    suspend fun note(
+        vaultId: String,
+        noteId: String,
+    ): Cached<String>?
+
+    /** Replaces the note with the instance's answer. */
+    suspend fun replaceNote(
+        owner: Owner,
+        vaultId: String,
+        noteId: String,
+        content: String,
+        now: Long,
+    )
+
+    /** The instance says the note no longer exists. */
+    suspend fun removeNote(
+        owner: Owner,
+        vaultId: String,
+        noteId: String,
+    )
 }
 
 /**

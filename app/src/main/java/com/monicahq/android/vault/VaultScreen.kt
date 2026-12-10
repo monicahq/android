@@ -113,6 +113,7 @@ fun VaultRoute(
     onOpenVault: (String) -> Unit,
     onAllVaults: () -> Unit,
     onPeople: () -> Unit,
+    onKnowledge: () -> Unit,
     onSearch: () -> Unit,
     onContact: (String) -> Unit,
     onBack: () -> Unit,
@@ -142,6 +143,7 @@ fun VaultRoute(
                 onTryAgain = viewModel::tryAgain,
                 onTryAgainSection = viewModel::tryAgainSection,
                 onPeople = onPeople,
+                onKnowledge = onKnowledge,
                 onSearch = onSearch,
                 onContact = onContact,
                 onBack = onBack,
@@ -162,6 +164,7 @@ data class VaultActions(
     val onTryAgain: () -> Unit = {},
     val onTryAgainSection: (SectionKind) -> Unit = {},
     val onPeople: () -> Unit = {},
+    val onKnowledge: () -> Unit = {},
     val onSearch: () -> Unit = {},
     /** A contact of Favourite people or Recently viewed, by its id. */
     val onContact: (String) -> Unit = {},
@@ -220,7 +223,14 @@ fun VaultScreen(
                 trailing = TopBarButton(R.drawable.ic_search, R.string.dashboard_search, actions.onSearch),
             )
         },
-        bottomBar = { VaultNavigationBar(VaultTab.Dashboard, onDashboard = {}, onPeople = actions.onPeople) },
+        bottomBar = {
+            VaultNavigationBar(
+                VaultTab.Dashboard,
+                onDashboard = {},
+                onPeople = actions.onPeople,
+                onKnowledge = actions.onKnowledge,
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         val content = Modifier.padding(padding).fillMaxSize()

@@ -186,6 +186,7 @@ class RoomOfflineCopy(
                 db.sections().deleteForVaultsOtherThan(vaults.map { it.id })
                 db.people().deleteForVaultsOtherThan(vaults.map { it.id })
                 db.contactParts().deleteForVaultsOtherThan(vaults.map { it.id })
+                db.knowledgeParts().deleteForVaultsOtherThan(vaults.map { it.id })
                 db.syncMeta().upsert(SyncMetaEntity(VAULTS, now))
             }
 
@@ -214,6 +215,7 @@ class RoomOfflineCopy(
                 db.sections().deleteForVault(id)
                 db.people().deleteForVault(id)
                 db.contactParts().deleteForVault(id)
+                db.knowledgeParts().deleteForVault(id)
                 db.syncMeta().delete(vaultResource(id))
             }
         }
@@ -363,6 +365,53 @@ class RoomOfflineCopy(
             }
         }
 
+    override val knowledge: KnowledgeCopy =
+        object : KnowledgeCopy {
+            override suspend fun contents(vaultId: String): Cached<String>? =
+                read { db -> db.knowledgeParts().byLocalId(contentsId(vaultId))?.let { Cached(it.content, it.syncedAt) } }
+
+            override suspend fun replaceContents(
+                owner: Owner,
+                vaultId: String,
+                content: String,
+                noteIds: Set<String>,
+                syncedAt: Long,
+            ) = write(owner) { db ->
+                val dao = db.knowledgeParts()
+                val id = contentsId(vaultId)
+                val row = knowledgePart(id, vaultId, noteId = null, content, syncedAt)
+                dao.upsert(planOne(dao.byLocalId(id), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
+                dao.deleteNotesOtherThan(vaultId, noteIds.toList())
+            }
+
+            override suspend fun note(
+                vaultId: String,
+                noteId: String,
+            ): Cached<String>? =
+                read { db ->
+                    db.knowledgeParts().byLocalId(noteId(vaultId, noteId))?.let { Cached(it.content, it.syncedAt) }
+                }
+
+            override suspend fun replaceNote(
+                owner: Owner,
+                vaultId: String,
+                noteId: String,
+                content: String,
+                now: Long,
+            ) = write(owner) { db ->
+                val dao = db.knowledgeParts()
+                val id = noteId(vaultId, noteId)
+                val row = knowledgePart(id, vaultId, noteId, content, now)
+                dao.upsert(planOne(dao.byLocalId(id), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
+            }
+
+            override suspend fun removeNote(
+                owner: Owner,
+                vaultId: String,
+                noteId: String,
+            ) = write(owner) { db -> db.knowledgeParts().deleteNote(vaultId, noteId) }
+        }
+
     private suspend fun <T> read(block: suspend (OfflineDatabase) -> T?): T? =
         withContext(dispatcher) {
             mutex.withLock {
@@ -454,6 +503,30 @@ class RoomOfflineCopy(
             contactId: String,
             part: ContactPart,
         ) = "$vaultId:$contactId:${part.stored}"
+
+        private fun contentsId(vaultId: String) = "$vaultId:contents"
+
+        private fun noteId(
+            vaultId: String,
+            noteId: String,
+        ) = "$vaultId:note:$noteId"
+
+        private fun knowledgePart(
+            id: String,
+            vaultId: String,
+            noteId: String?,
+            content: String,
+            syncedAt: Long,
+        ) = KnowledgePartEntity(
+            localId = id,
+            serverId = id,
+            syncState = SyncState.Synced.stored,
+            serverUpdatedAt = null,
+            syncedAt = syncedAt,
+            vaultId = vaultId,
+            noteId = noteId,
+            content = content,
+        )
 
         private fun sectionId(
             vaultId: String,

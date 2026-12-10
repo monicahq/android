@@ -24,7 +24,8 @@ import androidx.room.Upsert
  * the sections of the vault dashboards (specs/006-vault-detail/data-model.md); version 4 the People
  * lists (specs/007-people-list/data-model.md); version 5 the parts of contact pages
  * (specs/009-contact-page/data-model.md); version 6 the account's logs and emails sent
- * (specs/019-account-logs/data-model.md).
+ * (specs/019-account-logs/data-model.md); version 7 the vaults' Knowledge
+ * (specs/020-knowledge-folders-notes/data-model.md).
  */
 @Database(
     entities = [
@@ -33,10 +34,11 @@ import androidx.room.Upsert
         PeopleListEntity::class,
         ContactPartEntity::class,
         AccountPartEntity::class,
+        KnowledgePartEntity::class,
         SyncMetaEntity::class,
         SessionMetaEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -44,6 +46,7 @@ import androidx.room.Upsert
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class OfflineDatabase : RoomDatabase() {
@@ -56,6 +59,8 @@ abstract class OfflineDatabase : RoomDatabase() {
     abstract fun contactParts(): ContactPartDao
 
     abstract fun accountParts(): AccountPartDao
+
+    abstract fun knowledgeParts(): KnowledgePartDao
 
     abstract fun syncMeta(): SyncMetaDao
 
@@ -233,6 +238,58 @@ interface AccountPartDao {
 
     @Upsert
     suspend fun upsert(rows: List<AccountPartEntity>)
+}
+
+/**
+ * One part of a vault's Knowledge, as JSON: its Contents, or one note read whole. Always read and
+ * written whole, like [ContactPartEntity] (specs/020-knowledge-folders-notes, research R6).
+ */
+@Entity(
+    tableName = "knowledge_parts",
+    indices = [Index(value = ["server_id"], unique = true), Index(value = ["vault_id"])],
+)
+data class KnowledgePartEntity(
+    /** `{vaultId}:contents` or `{vaultId}:note:{noteId}`: a part has no id of its own on the instance. */
+    @PrimaryKey @ColumnInfo(name = "local_id") override val localId: String,
+    @ColumnInfo(name = "server_id") override val serverId: String?,
+    @ColumnInfo(name = "sync_state", defaultValue = "synced") override val syncState: String,
+    /** Always null: the part is kept as the instance answered it. */
+    @ColumnInfo(name = "server_updated_at") val serverUpdatedAt: Long?,
+    @ColumnInfo(name = "synced_at") val syncedAt: Long,
+    @ColumnInfo(name = "vault_id") val vaultId: String,
+    /** The note a part holds; null for the Contents. */
+    @ColumnInfo(name = "note_id") val noteId: String?,
+    val content: String,
+) : SyncedRow
+
+@Dao
+interface KnowledgePartDao {
+    @Query("SELECT * FROM knowledge_parts WHERE local_id = :localId")
+    suspend fun byLocalId(localId: String): KnowledgePartEntity?
+
+    @Upsert
+    suspend fun upsert(rows: List<KnowledgePartEntity>)
+
+    /** The notes of [vaultId] that the Contents no longer names go: deleted, or gone with their folder. */
+    @Query(
+        "DELETE FROM knowledge_parts WHERE vault_id = :vaultId AND note_id IS NOT NULL AND note_id NOT IN (:noteIds) AND sync_state = 'synced'",
+    )
+    suspend fun deleteNotesOtherThan(
+        vaultId: String,
+        noteIds: List<String>,
+    )
+
+    @Query("DELETE FROM knowledge_parts WHERE vault_id = :vaultId AND note_id = :noteId AND sync_state = 'synced'")
+    suspend fun deleteNote(
+        vaultId: String,
+        noteId: String,
+    )
+
+    @Query("DELETE FROM knowledge_parts WHERE vault_id = :vaultId AND sync_state = 'synced'")
+    suspend fun deleteForVault(vaultId: String)
+
+    @Query("DELETE FROM knowledge_parts WHERE vault_id NOT IN (:vaultIds) AND sync_state = 'synced'")
+    suspend fun deleteForVaultsOtherThan(vaultIds: List<String>)
 }
 
 /** When a collection (`vaults`) or a record (`vault:<id>`) was last answered by the instance. */

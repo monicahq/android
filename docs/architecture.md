@@ -104,6 +104,10 @@ account/    AccountViewModel + SettingsMenuDrawer (the settings menu: a drawer a
             ProfileRepository, kept with the session person), AccountLogs + AccountLogsRepository +
             LogsViewModel/LogsScreen + EmailsSentViewModel/EmailsSentScreen (the account log and
             the emails sent, read only, paged, kept in `account_parts`)
+knowledge/  Knowledge (types, parsing, the Contents joined from folders and notes, title order) +
+            KnowledgeRepository + KnowledgeViewModel/KnowledgeScreen (a vault's folders, notes and
+            lists), NoteBlocks (a note's Markdown as blocks, parsed by commonmark-java) +
+            NoteViewModel/NoteScreen (one note drawn natively); read only, kept in `knowledge_parts`
 ```
 
 - `SessionManager` is the only owner of tokens: it stores, renews and ends the session, and exposes
@@ -200,6 +204,10 @@ offline/   OfflineCopy (interface), RoomOfflineCopy (Room + SQLCipher), OfflineD
   `emails`, pages appended) and per email opened (`email:{id}`, its copy). The database is already
   the account's, so the part is the whole key; it goes with the rest of the copy
   (specs/019-account-logs, R4).
+- A vault's Knowledge keeps one JSON row of `knowledge_parts` for its Contents (`vaultId:contents`)
+  and one per note opened (`vaultId:note:noteId`, its Markdown). A new Contents deletes the notes it
+  no longer names, a 404 deletes the note, and every part goes with its vault
+  (specs/020-knowledge-folders-notes, R6).
 - Each template field is drawn by its type through one pure function, `fieldDisplay()` in
   `contact/ContactPageRules.kt`, from the data the instance adds for it (`choices`, `address_lines`,
   `record`, `file`, `stores_value`...). Without that data a field shows the instance's text, so an
