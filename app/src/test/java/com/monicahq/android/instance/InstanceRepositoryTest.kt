@@ -26,6 +26,17 @@ class InstanceRepositoryTest {
         }
 
     @Test
+    fun `an address saved before an update is kept over the new default`() =
+        runTest {
+            val dataStore = FakePreferencesDataStore()
+            InstanceRepository(dataStore).setUrl("https://monica.example.com")
+
+            val afterUpdate = InstanceRepository(dataStore)
+
+            assertEquals("https://monica.example.com", afterUpdate.url.first())
+        }
+
+    @Test
     fun `a saved address is written to the file and read back`() =
         runTest {
             val file = File(folder.root, "settings.preferences_pb")

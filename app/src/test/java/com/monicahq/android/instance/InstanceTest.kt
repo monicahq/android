@@ -12,13 +12,28 @@ import org.junit.Test
 
 class InstanceTest {
     @Test
-    fun `the default instance is Monica's hosted service`() {
-        assertEquals("https://monica.test", DEFAULT_INSTANCE_URL)
+    fun `release builds default to Monica's hosted service`() {
+        assertEquals("https://my.monicahq.com", defaultInstanceUrl(debug = false))
+    }
+
+    @Test
+    fun `debug builds default to the local test instance`() {
+        assertEquals("https://monica.test", defaultInstanceUrl(debug = true))
+    }
+
+    @Test
+    fun `unit tests run the debug default`() {
+        assertEquals(defaultInstanceUrl(debug = true), DEFAULT_INSTANCE_URL)
+    }
+
+    @Test
+    fun `typing the hosted address saves the release default`() {
+        assertEquals(defaultInstanceUrl(debug = false), normalizeInstanceUrl("my.monicahq.com/", allowHttp = false))
     }
 
     @Test
     fun `host removes the https scheme`() {
-        assertEquals("app.monicahq.com", instanceHost("https://app.monicahq.com"))
+        assertEquals("my.monicahq.com", instanceHost("https://my.monicahq.com"))
     }
 
     @Test
@@ -28,7 +43,7 @@ class InstanceTest {
 
     @Test
     fun `host removes the trailing slash`() {
-        assertEquals("app.monicahq.com", instanceHost("https://app.monicahq.com/"))
+        assertEquals("my.monicahq.com", instanceHost("https://my.monicahq.com/"))
     }
 
     @Test
@@ -38,12 +53,12 @@ class InstanceTest {
 
     @Test
     fun `host ignores surrounding spaces`() {
-        assertEquals("app.monicahq.com", instanceHost("  https://app.monicahq.com  "))
+        assertEquals("my.monicahq.com", instanceHost("  https://my.monicahq.com  "))
     }
 
     @Test
     fun `host of an address without scheme is the address itself`() {
-        assertEquals("app.monicahq.com", instanceHost("app.monicahq.com"))
+        assertEquals("my.monicahq.com", instanceHost("my.monicahq.com"))
     }
 
     @Test

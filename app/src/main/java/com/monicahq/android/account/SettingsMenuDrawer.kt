@@ -267,7 +267,7 @@ private fun SettingsMenuPreview() {
                     name = "Regis Freyd",
                     initials = "RF",
                     email = "regis@example.com",
-                    instanceUrl = "https://app.monicahq.com",
+                    instanceUrl = "https://my.monicahq.com",
                     current = SettingsEntry.Profile,
                 ),
             drawerState = rememberDrawerState(DrawerValue.Open),
