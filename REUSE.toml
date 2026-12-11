@@ -11,6 +11,7 @@ path = [
     ".claude/**",
     ".github/**",
     ".specify/**",
+    "fastlane/**",
     "gradle/**",
     "specs/**",
     "tools/**",

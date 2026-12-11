@@ -1,0 +1,31 @@
+Monica helps you remember and organise your relationships and life context. This is the official Android app of Monica, the open source personal CRM: it is for your eyes only, not a social network.
+
+The app connects to your Monica account, on the official instance (my.monicahq.com) or on your own self-hosted instance.
+
+What you can do
+
+• Browse all your vaults, with their recent contacts and the dates of the month.
+• Open a vault's dashboard: last life events, dates needing attention, favourite people and people viewed recently.
+• List the people of a vault, filter them, and search by name or by what is written on them.
+• Read a contact's page as on the web: reminders, family, groups, life events, relationships and every page of their template.
+• Call, message or email a contact, and open their addresses in a maps app.
+• Add a reminder to a contact and mark your favourite people.
+• Read the Knowledge folders and notes of a vault.
+• Manage your account preferences, and see the account's logs and the emails sent.
+
+Readable offline
+
+What you have seen stays readable without a connection, and the app says when it is not up to date.
+
+Private by design
+
+• You sign in on your instance's own page, in the browser: the app never sees your password.
+• The copy kept on the phone is encrypted, never backed up, and erased when you sign out or after 30 days without reaching your instance.
+• Contacts' photos are never stored on the phone.
+• No ads, no trackers.
+
+Accessible
+
+Built for TalkBack, large fonts and both light and dark themes. Available in English and French.
+
+Monica is free software, under the AGPL-3.0-or-later licence. Source code: https://github.com/monicahq/android
