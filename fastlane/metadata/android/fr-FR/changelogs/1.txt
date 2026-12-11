@@ -1,0 +1,1 @@
+Première version : connectez-vous à votre instance Monica, parcourez vos coffres, vos personnes et les pages des contacts, cherchez, et lisez tout hors connexion.

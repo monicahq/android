@@ -1,0 +1,1 @@
+First release: sign in to your Monica instance, browse your vaults, people and contact pages, search, and read everything offline.
