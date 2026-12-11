@@ -4,14 +4,14 @@ L'application se connecte à votre compte Monica, sur l'instance officielle (my.
 
 Ce que vous pouvez faire
 
-• Parcourir tous vos coffres, avec leurs contacts récents et les dates du mois.
+• Parcourir tous vos coffres et en créer de nouveaux, avec leurs contacts récents et les dates du mois.
 • Ouvrir le tableau de bord d'un coffre : derniers événements de vie, dates à surveiller, personnes favorites et personnes vues récemment.
 • Lister les personnes d'un coffre, les filtrer, et chercher par nom ou par ce qui est écrit à leur sujet.
 • Lire la page d'un contact comme sur le web : rappels, famille, groupes, événements de vie, relations et toutes les pages de son modèle.
 • Appeler un contact, lui écrire un message ou un e-mail, et ouvrir ses adresses dans une application de cartes.
-• Ajouter un rappel à un contact et marquer vos personnes favorites.
+• Modifier un contact, section par section, ajouter des rappels et marquer vos personnes favorites.
 • Lire les dossiers et les notes de Connaissances d'un coffre.
-• Gérer les préférences de votre compte, et voir ses journaux et les e-mails envoyés.
+• Gérer votre profil et les préférences de votre compte, et voir ses journaux et les e-mails envoyés.
 
 Lisible hors connexion
 

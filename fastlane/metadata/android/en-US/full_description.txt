@@ -4,14 +4,14 @@ The app connects to your Monica account, on the official instance (my.monicahq.c
 
 What you can do
 
-• Browse all your vaults, with their recent contacts and the dates of the month.
+• Browse all your vaults and create new ones, with their recent contacts and the dates of the month.
 • Open a vault's dashboard: last life events, dates needing attention, favourite people and people viewed recently.
 • List the people of a vault, filter them, and search by name or by what is written on them.
 • Read a contact's page as on the web: reminders, family, groups, life events, relationships and every page of their template.
 • Call, message or email a contact, and open their addresses in a maps app.
-• Add a reminder to a contact and mark your favourite people.
+• Edit a contact, section by section, add reminders and mark your favourite people.
 • Read the Knowledge folders and notes of a vault.
-• Manage your account preferences, and see the account's logs and the emails sent.
+• Manage your profile and your account preferences, and see the account's logs and the emails sent.
 
 Readable offline
 
