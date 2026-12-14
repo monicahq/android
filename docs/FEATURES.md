@@ -112,8 +112,10 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Knowledge: Tapping a note shows its text formatted as on the web (headings, lists, tasks, quotes, code, tables and links); HTML stays plain text, images show only their description, and only web links open, in the browser.
 * Knowledge: Without a connection, the folders and every note already opened are shown from the copy kept on the phone, saying they are not up to date.
 * Welcome: Logging in and creating an account now use Monica's hosted service, my.monicahq.com, by default.
+* Vaults: The menu that opens from the vault switcher now spans the full width of the screen, scrolls when there are many vaults, and keeps long vault names readable.
 * Development: Every CI run offers the debug app as a ready-to-install file named with its version and commit.
 * Development: CI runs that can read the repository's secrets also offer the release app, signed with a testing key.
 * Development: The debug app installs beside the release app, as "Monica Debug", and newer files update it in place.
+* Navigation: Changing screen now uses a short, soft fade instead of a long one, so the app feels faster; nothing animates when the phone's animations are turned off.
 * Development: A maintainer publishes a release from `main` on demand, with its version, tag and notes written from the commits.
 * App: The app's icon is now Monica's logo, the same as on the web.

@@ -4,6 +4,9 @@
  */
 package com.monicahq.android
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
@@ -219,6 +222,9 @@ fun SignedInApp(
     instanceSheet?.let { InstanceSheetRoute(state = it, viewModel = instanceSheetViewModel) }
 }
 
+private const val ENTER_MILLIS = 150
+private const val EXIT_MILLIS = 90
+
 @Composable
 private fun SignedInNavHost(
     navController: NavHostController,
@@ -226,7 +232,13 @@ private fun SignedInNavHost(
     accountInitials: String?,
     accountPhoto: Avatar?,
 ) {
-    NavHost(navController = navController, startDestination = VaultsDestination) {
+    NavHost(
+        navController = navController,
+        startDestination = VaultsDestination,
+        // Short fades: the library default (700 ms) makes every screen change feel slow.
+        enterTransition = { fadeIn(tween(ENTER_MILLIS)) },
+        exitTransition = { fadeOut(tween(EXIT_MILLIS)) },
+    ) {
         composable<VaultsDestination> { entry ->
             VaultsRoute(
                 accountInitials = accountInitials,
