@@ -5,10 +5,18 @@
 package com.monicahq.android.instance
 
 import com.monicahq.android.auth.AuthError
+import com.monicahq.android.network.CertificateSelection
+import com.monicahq.android.network.ClientCertificates
+import com.monicahq.android.network.HttpClients
+import com.monicahq.android.network.NoClientCertificates
 import com.monicahq.android.network.fetch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -33,14 +41,26 @@ class InstanceChecker(
     private val client: OkHttpClient,
     private val appVersion: String,
     private val allowHttp: Boolean,
+    private val certificates: ClientCertificates = NoClientCertificates,
+    /** The system store blocks, so [certificates] is only asked from here. */
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    suspend fun check(input: String): CheckResult {
+    /**
+     * Checks [input]. With [certificateAlias] the instance is reached presenting that client
+     * certificate (specs/025), which is only used for this check: nothing is saved here.
+     */
+    suspend fun check(
+        input: String,
+        certificateAlias: String? = null,
+    ): CheckResult {
         val url =
             normalizeInstanceUrl(input, allowHttp)
                 ?: return CheckResult.Failed(if (requiresHttps(input, allowHttp)) AuthError.HttpsRequired else AuthError.InvalidAddress)
+        val client = clientFor(url, certificateAlias) ?: return CheckResult.Failed(AuthError.CertificateUnavailable)
+        val selected = certificateAlias != null && url.startsWith("https://")
 
         val status =
-            when (val answer = get("$url/api/v1/status", StatusDocument.serializer(), missing = AuthError.NotMonica)) {
+            when (val answer = get(client, selected, "$url/api/v1/status", StatusDocument.serializer(), missing = AuthError.NotMonica)) {
                 is Answer.Failed -> return CheckResult.Failed(answer.error)
                 is Answer.Ok -> answer.value
             }
@@ -54,6 +74,8 @@ class InstanceChecker(
             when (
                 val answer =
                     get(
+                        client,
+                        selected,
                         "$url/.well-known/oauth-authorization-server",
                         AuthorizationServerDocument.serializer(),
                         missing = AuthError.NoAppSignIn,
@@ -93,8 +115,29 @@ class InstanceChecker(
         ) : Answer<Nothing>
     }
 
-    /** [missing] is the error when the document is absent or is not the expected JSON. */
+    /**
+     * The client to check [url] with: the shared one, or one presenting [alias]. Null when [alias] is
+     * not in the system store any more, before any request is made. A certificate is only ever
+     * presented over HTTPS.
+     */
+    private suspend fun clientFor(
+        url: String,
+        alias: String?,
+    ): OkHttpClient? {
+        val address = url.toHttpUrl()
+        if (alias == null || !address.isHttps) return client
+        if (withContext(dispatcher) { certificates.material(alias) } == null) return null
+        return HttpClients.withCertificate(client, CertificateSelection(address.host, address.port, alias), certificates)
+    }
+
+    /**
+     * [missing] is the error when the document is absent or is not the expected JSON. [selected] says a
+     * client certificate is presented: a proxy refusing the connection then rejects it, rather than
+     * requiring one.
+     */
     private suspend fun <T> get(
+        client: OkHttpClient,
+        selected: Boolean,
         url: String,
         serializer: KSerializer<T>,
         missing: AuthError,
@@ -123,6 +166,20 @@ class InstanceChecker(
                             Answer.Failed(AuthError.ServerError)
                         }
 
+                        // A proxy that wants a client certificate answers for Monica, in its own words.
+                        in PROXY_REFUSALS -> {
+                            val refusal = if (selected) AuthError.CertificateRejected else AuthError.CertificateRequired
+                            Answer.Failed(
+                                if (response.code >= 495 ||
+                                    response.body.contains("certificate", ignoreCase = true)
+                                ) {
+                                    refusal
+                                } else {
+                                    missing
+                                },
+                            )
+                        }
+
                         else -> {
                             Answer.Failed(missing)
                         }
@@ -131,11 +188,20 @@ class InstanceChecker(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Answer.Failed(AuthError.from(e))
+            // A handshake refused for want of a certificate is "rejected" once one was presented.
+            val error = AuthError.from(e)
+            Answer.Failed(if (selected && error == AuthError.CertificateRequired) AuthError.CertificateRejected else error)
         }
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
+
+        /**
+         * What a proxy answers when the client certificate is missing or refused: 495 and 496 always
+         * mean it; nginx's 400 and some 403 only do when the page says "certificate" (a plain 400 or
+         * 403 is any web server, and stays "not a Monica").
+         */
+        val PROXY_REFUSALS = listOf(400, 403, 495, 496)
     }
 }
 

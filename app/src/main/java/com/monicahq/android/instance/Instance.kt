@@ -53,6 +53,16 @@ fun normalizeInstanceUrl(
     return "$scheme://$host$port${uri.rawPath.orEmpty().trimEnd('/')}"
 }
 
+/**
+ * True when the instance sheet offers a client certificate for [url] (specs/025): a self-hosted
+ * instance over HTTPS. Not the hosted service, which is public and asks for none, and not plain
+ * HTTP, which has no TLS to present one to.
+ */
+fun showsCertificateChoice(url: String): Boolean {
+    val normalised = normalizeInstanceUrl(url, allowHttp = true) ?: return false
+    return normalised.startsWith("https://") && normalised != HOSTED_INSTANCE_URL
+}
+
 /** True when [input] is an address a debug build would accept but a release build refuses. */
 fun requiresHttps(
     input: String,
