@@ -7,13 +7,17 @@ package com.monicahq.android
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,6 +50,7 @@ import com.monicahq.android.knowledge.KnowledgeRoute
 import com.monicahq.android.knowledge.NoteRoute
 import com.monicahq.android.search.SearchRoute
 import com.monicahq.android.vault.NewVaultRoute
+import com.monicahq.android.vault.VaultNavigationBar
 import com.monicahq.android.vault.VaultRoute
 import com.monicahq.android.vault.VaultsRoute
 import com.monicahq.android.welcome.InstanceSheetRoute
@@ -129,19 +134,27 @@ data class NoteDestination(
 
 /** The person's profile, opened from the settings menu above the screen it was opened from. */
 @Serializable
-data object ProfileDestination
+data class ProfileDestination(
+    val vaultId: String? = null,
+)
 
 /** The person's preferences, opened from the settings menu above the screen it was opened from. */
 @Serializable
-data object PreferencesDestination
+data class PreferencesDestination(
+    val vaultId: String? = null,
+)
 
 /** The account's logs, opened from the settings menu above the screen it was opened from. */
 @Serializable
-data object LogsDestination
+data class LogsDestination(
+    val vaultId: String? = null,
+)
 
 /** Every email sent on behalf of the account, above Logs. */
 @Serializable
-data object EmailsSentDestination
+data class EmailsSentDestination(
+    val vaultId: String? = null,
+)
 
 /** Set on the contact's entry when their edit screen changed them (research R8). */
 private const val CONTACT_EDITED = "contact_edited"
@@ -195,11 +208,26 @@ fun SignedInApp(
                     SettingsMenuActions(
                         onEntry = { entry ->
                             accountViewModel.closeMenu()
+                            // The vault of the screen underneath: its bottom menu stays on the settings screen.
+                            val vault = navController.currentBackStackEntry?.vaultId()
                             when (entry) {
-                                SettingsEntry.Profile -> navController.navigate(ProfileDestination) { launchSingleTop = true }
-                                SettingsEntry.Preferences -> navController.navigate(PreferencesDestination) { launchSingleTop = true }
-                                SettingsEntry.Logs -> navController.navigate(LogsDestination) { launchSingleTop = true }
-                                else -> Unit
+                                SettingsEntry.Profile -> {
+                                    navController.navigate(ProfileDestination(vault)) { launchSingleTop = true }
+                                }
+
+                                SettingsEntry.Preferences -> {
+                                    navController.navigate(
+                                        PreferencesDestination(vault),
+                                    ) { launchSingleTop = true }
+                                }
+
+                                SettingsEntry.Logs -> {
+                                    navController.navigate(LogsDestination(vault)) { launchSingleTop = true }
+                                }
+
+                                else -> {
+                                    Unit
+                                }
                             }
                         },
                         onInstanceSettings = {
@@ -410,20 +438,33 @@ private fun SignedInNavHost(
                 onClosed = { if (navController.currentBackStackEntry == entry) navController.popBackStack() },
             )
         }
-        composable<ProfileDestination> {
-            ProfileRoute(onOpenMenu = accountViewModel::openMenu)
+        composable<ProfileDestination> { entry ->
+            ProfileRoute(
+                onOpenMenu = accountViewModel::openMenu,
+                bottomBar = { SettingsBottomBar(entry, navController) },
+            )
         }
-        composable<PreferencesDestination> {
-            PreferencesRoute(onOpenMenu = accountViewModel::openMenu)
+        composable<PreferencesDestination> { entry ->
+            PreferencesRoute(
+                onOpenMenu = accountViewModel::openMenu,
+                bottomBar = { SettingsBottomBar(entry, navController) },
+            )
         }
         composable<LogsDestination> { entry ->
             LogsRoute(
                 onOpenMenu = accountViewModel::openMenu,
-                onBrowseAll = { entry.ifOnTop { navController.navigate(EmailsSentDestination) { launchSingleTop = true } } },
+                onBrowseAll = {
+                    val vault = entry.toRoute<LogsDestination>().vaultId
+                    entry.ifOnTop { navController.navigate(EmailsSentDestination(vault)) { launchSingleTop = true } }
+                },
+                bottomBar = { SettingsBottomBar(entry, navController) },
             )
         }
         composable<EmailsSentDestination> { entry ->
-            EmailsSentRoute(onBack = { entry.ifOnTop { navController.popBackStack() } })
+            EmailsSentRoute(
+                onBack = { entry.ifOnTop { navController.popBackStack() } },
+                bottomBar = { SettingsBottomBar(entry, navController) },
+            )
         }
         composable<NewVaultDestination> { entry ->
             NewVaultRoute(
@@ -432,6 +473,50 @@ private fun SignedInNavHost(
             )
         }
     }
+}
+
+/** The vault of the screen this entry shows, if it has one (see [vaultIdOf]). */
+private fun NavBackStackEntry.vaultId(): String? {
+    val destination = destination
+    val route: Any? =
+        when {
+            destination.hasRoute<VaultDestination>() -> toRoute<VaultDestination>()
+            destination.hasRoute<PeopleDestination>() -> toRoute<PeopleDestination>()
+            destination.hasRoute<SearchDestination>() -> toRoute<SearchDestination>()
+            destination.hasRoute<ContactDestination>() -> toRoute<ContactDestination>()
+            destination.hasRoute<ContactEditDestination>() -> toRoute<ContactEditDestination>()
+            destination.hasRoute<ContactSectionEditDestination>() -> toRoute<ContactSectionEditDestination>()
+            destination.hasRoute<ContactTimelineDestination>() -> toRoute<ContactTimelineDestination>()
+            destination.hasRoute<KnowledgeDestination>() -> toRoute<KnowledgeDestination>()
+            destination.hasRoute<NoteDestination>() -> toRoute<NoteDestination>()
+            destination.hasRoute<ProfileDestination>() -> toRoute<ProfileDestination>()
+            destination.hasRoute<PreferencesDestination>() -> toRoute<PreferencesDestination>()
+            destination.hasRoute<LogsDestination>() -> toRoute<LogsDestination>()
+            destination.hasRoute<EmailsSentDestination>() -> toRoute<EmailsSentDestination>()
+            else -> null
+        }
+    return route?.let(::vaultIdOf)
+}
+
+/**
+ * The vault's bottom menu under a settings screen, with no place selected; nothing when the screen
+ * was opened with no vault.
+ */
+@Composable
+private fun SettingsBottomBar(
+    entry: NavBackStackEntry,
+    navController: NavHostController,
+) {
+    val vaultId = remember(entry) { entry.vaultId() } ?: return
+    // Hidden while the keyboard is open: the screen already makes room for the keyboard, and the bar
+    // would take more of the little space left to the field being typed in.
+    if (WindowInsets.ime.getBottom(LocalDensity.current) > 0) return
+    VaultNavigationBar(
+        current = null,
+        onDashboard = { entry.ifOnTop { navController.showVault(vaultId) } },
+        onPeople = { entry.ifOnTop { navController.showPlace(vaultId, PeopleDestination(vaultId)) } },
+        onKnowledge = { entry.ifOnTop { navController.showPlace(vaultId, KnowledgeDestination(vaultId)) } },
+    )
 }
 
 /** Back to the dashboard of [vaultId], or to it above the vault list when it is not on the stack. */

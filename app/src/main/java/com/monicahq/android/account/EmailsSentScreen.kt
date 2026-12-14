@@ -22,11 +22,13 @@ import com.monicahq.android.ui.theme.MonicaTheme
 @Composable
 fun EmailsSentRoute(
     onBack: () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
     viewModel: EmailsSentViewModel = viewModel(factory = EmailsSentViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     EmailsSentScreen(
         uiState = uiState,
+        bottomBar = bottomBar,
         actions =
             EmailsSentActions(
                 onBack = onBack,
@@ -63,6 +65,7 @@ fun EmailsSentScreen(
     actions: EmailsSentActions,
     modifier: Modifier = Modifier,
     now: () -> Long = System::currentTimeMillis,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     val title = stringResource(R.string.emails_sent_title)
     LogsScaffold(
@@ -72,6 +75,7 @@ fun EmailsSentScreen(
         onRefreshErrorShown = actions.onRefreshErrorShown,
         topBar = { LogsTopBar(title, R.drawable.ic_arrow_back, stringResource(R.string.emails_sent_back), actions.onBack) },
         modifier = modifier,
+        bottomBar = bottomBar,
     ) { content ->
         val listState = rememberLazyListState()
         val emails = (uiState.list as? ListState.Loaded)?.page?.items.orEmpty()
