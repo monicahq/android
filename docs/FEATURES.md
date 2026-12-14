@@ -123,3 +123,4 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Welcome: When the instance requires, does not accept, or no longer finds the certificate, the sheet says so and offers to choose another one, without signing you out.
 * Navigation: The menu at the bottom of the screen now stays on the Profile, Preferences, Logs and Emails sent screens, with no place highlighted, and takes you to the dashboard, People or Knowledge of the vault you came from; it is absent when no vault was open.
 * Settings: The settings menu no longer lists Notifications, Export and import or Billing, which were not available yet; the Account heading, which only held Billing, is gone too.
+* Vaults: The menu that opens from the vault switcher is now a rounded card under the top bar, almost as wide as the screen with an even margin on each side, instead of a band across the whole width; it keeps a comfortable width on tablets.
