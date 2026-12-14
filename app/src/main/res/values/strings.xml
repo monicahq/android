@@ -640,13 +640,10 @@
     <string name="settings_group_you">You</string>
     <string name="settings_group_contacts">Contacts and types</string>
     <string name="settings_group_possessions">Possessions</string>
-    <string name="settings_group_account">Account</string>
     <string name="settings_profile">Profile</string>
     <string name="settings_security">Security and access</string>
     <string name="settings_preferences">Preferences</string>
-    <string name="settings_notifications">Notifications</string>
     <string name="settings_logs">Logs</string>
-    <string name="settings_export_import">Export and import</string>
     <string name="settings_contacts_more">Contacts and more</string>
     <string name="settings_keep_in_touch">Keep in touch</string>
     <string name="settings_templates">Templates</string>
@@ -657,7 +654,6 @@
     <string name="settings_possession_types">Possession types</string>
     <string name="settings_possession_tags">Possession tags</string>
     <string name="settings_possession_conditions">Possession conditions</string>
-    <string name="settings_billing">Billing</string>
     <string name="settings_coming_soon">Coming soon</string>
     <string name="profile_title">Profile</string>
     <string name="profile_photo_title">Profile photo</string>
