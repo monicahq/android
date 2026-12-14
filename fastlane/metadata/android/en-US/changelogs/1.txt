@@ -1,1 +1,9 @@
-First release: sign in to your Monica instance, browse your vaults, people and contact pages, search, and read everything offline.
+First release.
+- Sign in to any Monica instance through the browser, or use my.monicahq.com
+- Browse your vaults, their dashboard and their people
+- Search people, read a contact's pages and timeline
+- Edit or delete a contact, mark a favourite, add a reminder
+- Read a vault's Knowledge folders and notes
+- Manage your profile and preferences, see the account's logs and emails sent
+- Read everything offline, from an encrypted copy
+- English and French, light and dark themes

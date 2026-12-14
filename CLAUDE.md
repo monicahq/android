@@ -51,6 +51,14 @@ Every file carries its licence notice (AGPL-3.0-or-later, [REUSE](https://reuse.
 `Licence notices (REUSE)`): `spotlessApply` writes it into Kotlin files; a new XML or `docs/` file
 copies the `SPDX` comment of a neighbour; a file that cannot hold a comment is listed in `REUSE.toml`.
 
+**Store changelog (every change a person using the app will notice)**: in the same commit, update
+the changelog of the next release, in English and in French:
+`fastlane/metadata/android/{en-US,fr-FR}/changelogs/<N>.txt`, where `<N>` is the next `versionCode`,
+that is the number of `v*` tags (`git fetch --tags; git tag -l 'v*' | wc -l`). Create the file when
+it does not exist, amend it otherwise. Plain text, what people can now do, no commit or pull
+request number, 500 characters at most (`wc -m`). Do it without being asked; the release workflow
+does not write this file. Changes nobody using the app sees (CI, docs, refactoring) leave it alone.
+
 ## Commits
 NEVER commit or push to `main`: always a dated branch and a pull request (enforced by a GitHub
 ruleset and `.claude/hooks/block-push-to-main.sh`). Follow the `commits` skill: Conventional Commits `type(scope): sentence`, branches

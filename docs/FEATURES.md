@@ -125,3 +125,5 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Settings: The settings menu no longer lists Notifications, Export and import or Billing, which were not available yet; the Account heading, which only held Billing, is gone too.
 * Vaults: The menu that opens from the vault switcher is now a rounded card under the top bar, almost as wide as the screen with an even margin on each side, instead of a band across the whole width; it keeps a comfortable width on tablets.
 * Contacts: The people linked to a contact (partner, parents, children, friends) now show their profile photo in the Relationships tab and the Immediate family block, with their initials when they have none; photos are never kept in the copy used without a connection.
+* Development: A maintainer publishes a release from `main` on demand, with its version, tag and notes written from the commits.
+* App: The app's icon is now Monica's logo, the same as on the web.
