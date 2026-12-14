@@ -83,11 +83,13 @@ import java.time.ZonedDateTime
 @Composable
 fun PreferencesRoute(
     onOpenMenu: () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
     viewModel: PreferencesViewModel = viewModel(factory = PreferencesViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     PreferencesScreen(
         uiState = uiState,
+        bottomBar = bottomBar,
         actions =
             PreferencesActions(
                 onOpenMenu = onOpenMenu,
@@ -133,6 +135,7 @@ fun PreferencesScreen(
     uiState: PreferencesUiState,
     actions: PreferencesActions,
     modifier: Modifier = Modifier,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val message = (uiState as? PreferencesUiState.Ready)?.message
@@ -169,6 +172,7 @@ fun PreferencesScreen(
         modifier = modifier.fillMaxSize().semantics { paneTitle = title },
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = { PreferencesTopBar(title, actions.onOpenMenu) },
+        bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         val content = Modifier.padding(padding).fillMaxSize()

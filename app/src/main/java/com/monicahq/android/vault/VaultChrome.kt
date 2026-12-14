@@ -296,7 +296,7 @@ enum class VaultTab { Dashboard, People, Knowledge }
  */
 @Composable
 fun VaultNavigationBar(
-    current: VaultTab,
+    current: VaultTab?,
     onDashboard: () -> Unit,
     onPeople: () -> Unit,
     onKnowledge: () -> Unit,
@@ -435,3 +435,10 @@ private fun NavigationBarPreview() {
 @Preview(name = "Bottom menu, French", locale = "fr")
 @Composable
 private fun VaultNavigationBarPreview() = NavigationBarPreview()
+
+@Preview(name = "Bottom menu, no current place, light")
+@Preview(name = "Bottom menu, no current place, dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun VaultNavigationBarNoPlacePreview() {
+    MonicaTheme { VaultNavigationBar(null, {}, {}, {}) }
+}
