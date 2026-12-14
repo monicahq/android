@@ -78,7 +78,7 @@ class ContactRepository(
                 }
 
                 ContactPart.Relationships -> {
-                    relationships(client, base, contactId)
+                    relationships(client, base, contactId, vaultId)
                 }
 
                 ContactPart.Groups -> {
@@ -123,6 +123,7 @@ class ContactRepository(
         client: ApiClient,
         base: String,
         contactId: String,
+        vaultId: String,
     ): ApiResult<ContactPartContent> {
         val links = allPages(client, "$base/relationships", RelationshipObject.serializer())
         if (links !is ApiResult.Success) return links.failure()
@@ -132,7 +133,7 @@ class ContactRepository(
         return ApiResult.Success(
             ContactRelationships(
                 contactId = contactId,
-                links = links.value.mapNotNull { it.toLink(contactId, behaviours) },
+                links = links.value.mapNotNull { it.toLink(contactId, behaviours, client.avatarUrl(vaultId)) },
                 total = links.value.size,
             ),
         )
@@ -917,6 +918,9 @@ private data class PersonObject(
     val name: String? = null,
     @SerialName("is_partial") val isPartial: Boolean = false,
     val role: String? = null,
+    @SerialName("avatar_colour") val avatarColour: String? = null,
+    /** Only whether it is null matters: the photo is fetched from the contact's avatar address. */
+    val avatar: JsonElement? = null,
 )
 
 @Serializable
@@ -940,6 +944,7 @@ private fun behaviour(value: String?): Behaviour =
 private fun RelationshipObject.toLink(
     contactId: String,
     behaviours: Map<String, Behaviour>,
+    avatarUrl: (String) -> String,
 ): Link? {
     val id = id ?: return null
     val attributes = attributes ?: return null
@@ -953,6 +958,7 @@ private fun RelationshipObject.toLink(
             else -> return null
         }
     val other = if (contactIsA) b else a
+    val otherId = other.id ?: return null
     return Link(
         id = id,
         typeName = type.name.orEmpty(),
@@ -961,10 +967,13 @@ private fun RelationshipObject.toLink(
         contactIsA = contactIsA,
         other =
             LinkedPerson(
-                id = other.id ?: return null,
+                id = otherId,
                 name = other.name ?: return null,
                 role = other.role,
                 isPartial = other.isPartial,
+                avatarColour = other.avatarColour,
+                avatarUrl =
+                    if (other.isPartial || other.avatar == null || other.avatar is JsonNull) null else avatarUrl(otherId),
             ),
     )
 }
