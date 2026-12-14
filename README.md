@@ -66,7 +66,12 @@ A release is made on demand: in **Actions → Release**, run the workflow on `ma
 (`.github/workflows/release.yml`, settings in `.releaserc`). From the Conventional Commits since the
 last tag, [semantic-release](https://semantic-release.gitbook.io) works out the next version, commits
 the new `versionName` and the next `versionCode` to `app/build.gradle.kts` on `main`, then creates
-the `vX.Y.Z` tag and the GitHub release. Each tag therefore builds the version it names.
+the `vX.Y.Z` tag and the GitHub release. Each tag therefore builds the version it names. The
+`versionCode` is the number of `v*` tags before the release: 1 for the first one.
+
+The store's "what's new" text is not written by the workflow: each change people will notice
+updates `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for the next release, in
+English and French, 500 characters at most.
 
 Versions are counted from the `v0.0.0` tag, set by hand on commit `fd369af`: without it the first
 release would be `v1.0.0`. Until `v1.0.0` is wanted, a breaking change (`type!:`) must not reach

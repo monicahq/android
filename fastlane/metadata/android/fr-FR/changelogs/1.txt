@@ -1,1 +1,9 @@
-Première version : connectez-vous à votre instance Monica, parcourez vos coffres, vos personnes et les pages des contacts, cherchez, et lisez tout hors connexion.
+Première version.
+- Connexion à toute instance Monica par le navigateur, ou à my.monicahq.com
+- Vos coffres, leur tableau de bord et leurs personnes
+- Recherche de personnes, pages et chronologie d'un contact
+- Modifier ou supprimer un contact, favoris, rappels
+- Dossiers et notes des Connaissances d'un coffre
+- Profil, préférences, journaux du compte et e-mails envoyés
+- Lecture hors connexion, depuis une copie chiffrée
+- Français et anglais, thèmes clair et sombre
