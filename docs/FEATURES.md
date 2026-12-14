@@ -117,3 +117,4 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Development: CI runs that can read the repository's secrets also offer the release app, signed with a testing key.
 * Development: The debug app installs beside the release app, as "Monica Debug", and newer files update it in place.
 * Vaults: The menu at the bottom of the screen now shows icons only, without the text under them, and each place is still read out by screen readers.
+* Navigation: Changing screen now uses a short, soft fade instead of a long one, so the app feels faster; nothing animates when the phone's animations are turned off.
