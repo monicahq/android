@@ -60,6 +60,22 @@ debug file only, signed with a throwaway key. Setting only some of the four make
 fail until the others are added. If the key leaks or is lost, create a new one: testers uninstall
 once, then updates work again.
 
+## Releases
+
+A release is made on demand: in **Actions → Release**, run the workflow on `main`
+(`.github/workflows/release.yml`, settings in `.releaserc`). From the Conventional Commits since the
+last tag, [semantic-release](https://semantic-release.gitbook.io) works out the next version, commits
+the new `versionName` and the next `versionCode` to `app/build.gradle.kts` on `main`, then creates
+the `vX.Y.Z` tag and the GitHub release. Each tag therefore builds the version it names.
+
+Versions are counted from the `v0.0.0` tag, set by hand on commit `fd369af`: without it the first
+release would be `v1.0.0`. Until `v1.0.0` is wanted, a breaking change (`type!:`) must not reach
+`main`, since it makes the next release a major one.
+
+The `main` ruleset refuses direct pushes, so the workflow uses the repository secret
+`GH_TOKEN_RELEASE`: a token with write access to the contents, issues and pull requests of this
+repository, belonging to an account or app on the ruleset's bypass list.
+
 ## Code analysis
 
 Every pull request and every commit on `main` is analysed at
