@@ -116,3 +116,4 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Development: CI runs that can read the repository's secrets also offer the release app, signed with a testing key.
 * Development: The debug app installs beside the release app, as "Monica Debug", and newer files update it in place.
 * Development: A maintainer publishes a release from `main` on demand, with its version, tag and notes written from the commits.
+* App: The app's icon is now Monica's logo, the same as on the web.
