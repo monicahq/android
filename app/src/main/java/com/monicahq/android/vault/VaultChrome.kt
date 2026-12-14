@@ -18,8 +18,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -131,14 +133,14 @@ fun VaultTopBar(
     }
 }
 
-/** Puts the vault menu at the left edge of the window, at the bottom edge of the top bar (its anchor). */
+/** Centres the vault menu in the window, at the bottom edge of the top bar (its anchor). */
 class VaultMenuPosition : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset = IntOffset(0, anchorBounds.top)
+    ): IntOffset = IntOffset((windowSize.width - popupContentSize.width) / 2, anchorBounds.top)
 }
 
 /** The current vault's square and name; opens the menu of every vault. */
@@ -188,7 +190,13 @@ private fun VaultSwitcher(
     }
 }
 
-/** Every vault of the account and the way to the list of vaults, as wide as the window. */
+/** The width of the vault menu: the screen minus a margin on each side, up to a maximum. */
+fun vaultMenuWidthDp(screenWidthDp: Int): Int = (screenWidthDp - 2 * MENU_MARGIN_DP).coerceIn(0, MENU_MAX_WIDTH_DP)
+
+private const val MENU_MARGIN_DP = 16
+private const val MENU_MAX_WIDTH_DP = 560
+
+/** Every vault of the account and the way to the list of vaults, in a card almost as wide as the window. */
 @Composable
 private fun VaultMenu(
     switcher: VaultSwitcherState,
@@ -196,7 +204,8 @@ private fun VaultMenu(
 ) {
     val maxHeight = (LocalConfiguration.current.screenHeightDp * MENU_MAX_HEIGHT_SHARE).dp
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.width(vaultMenuWidthDp(LocalConfiguration.current.screenWidthDp).dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.background,
         shadowElevation = 4.dp,
     ) {
@@ -232,7 +241,6 @@ private fun VaultMenu(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
@@ -419,6 +427,10 @@ private fun OpenMenuPreview(vaults: List<Vault>) {
 @Preview(name = "Menu, dark", showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun VaultMenuPreview() = OpenMenuPreview(previewMenuVaults)
+
+@Preview(name = "Menu, wide window", widthDp = 840, heightDp = 600)
+@Composable
+private fun VaultMenuWidePreview() = OpenMenuPreview(previewMenuVaults)
 
 @Preview(name = "Menu, long names and large font", showSystemUi = true, fontScale = 2f)
 @Composable
