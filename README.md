@@ -77,9 +77,10 @@ Versions are counted from the `v0.0.0` tag, set by hand on commit `fd369af`: wit
 release would be `v1.0.0`. Until `v1.0.0` is wanted, a breaking change (`type!:`) must not reach
 `main`, since it makes the next release a major one.
 
-The `main` ruleset refuses direct pushes, so the workflow uses the repository secret
-`GH_TOKEN_RELEASE`: a token with write access to the contents, issues and pull requests of this
-repository, belonging to an account or app on the ruleset's bypass list.
+The `main` ruleset refuses direct pushes, so the workflow acts as a GitHub App on the ruleset's
+bypass list. The app is installed on this repository with read and write access to contents,
+issues and pull requests; its client ID is the repository variable `RELEASE_APP_CLIENT_ID` and its
+private key the repository secret `RELEASE_APP_PRIVATE_KEY`.
 
 ## Code analysis
 
