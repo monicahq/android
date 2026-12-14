@@ -15,6 +15,7 @@ jobs:
     name: Semantic release
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: android-release
     steps:
       # The main ruleset refuses a direct push from the workflow's own token, not from the release app.
       - name: Get the release app token
