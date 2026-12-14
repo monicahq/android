@@ -295,6 +295,8 @@ data class ContactRelationships(
     val total: Int,
 ) : ContactPartContent {
     override val part: ContactPart get() = ContactPart.Relationships
+
+    override fun withoutPhotos(): ContactPartContent = copy(links = links.map { it.copy(other = it.other.copy(avatarUrl = null)) })
 }
 
 @Serializable
@@ -319,6 +321,10 @@ data class LinkedPerson(
     val role: String? = null,
     /** Somebody known only through the relationship, with no page of their own. */
     val isPartial: Boolean = false,
+    /** The instance's `avatar_colour`, drawn through [com.monicahq.android.vault.faceColour]. */
+    val avatarColour: String? = null,
+    /** Where the photo is fetched; null without a photo, for a partial person, and always in the copy. */
+    val avatarUrl: String? = null,
 )
 
 @Serializable

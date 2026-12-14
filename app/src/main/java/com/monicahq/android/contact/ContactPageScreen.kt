@@ -774,6 +774,7 @@ private const val LARGE_FONT = 1.5f
 @Composable
 internal fun RelationshipsTab(
     state: PartState,
+    photos: Map<String, Avatar>,
     actions: ContactActions,
 ) {
     val title = stringResource(R.string.contact_tab_relationships)
@@ -799,7 +800,7 @@ internal fun RelationshipsTab(
                 }
                 relationshipGroups(relationships).forEach { (type, links) ->
                     GroupLabel(stringResource(R.string.contact_group_label, type, links.size))
-                    links.forEach { PersonLine(it.other, it.other.role, actions.onContact) }
+                    links.forEach { PersonLine(it.other, it.other.role, photos, actions.onContact) }
                 }
             }
 

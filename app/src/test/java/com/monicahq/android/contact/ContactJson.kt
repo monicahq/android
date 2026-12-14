@@ -215,6 +215,8 @@ object ContactJson {
         status: String = "current",
         aPartial: Boolean = false,
         bPartial: Boolean = false,
+        aPhoto: Boolean? = null,
+        bPhoto: Boolean? = null,
     ): String =
         buildJsonObject {
             put("type", "relationship")
@@ -231,8 +233,8 @@ object ContactJson {
                         },
                     )
                     put("status", status)
-                    put("contact_a", person(a, roleA, aPartial))
-                    put("contact_b", person(b, roleB, bPartial))
+                    put("contact_a", person(a, roleA, aPartial, aPhoto))
+                    put("contact_b", person(b, roleB, bPartial, bPhoto))
                 },
             )
         }.toString()
@@ -241,12 +243,18 @@ object ContactJson {
         who: Pair<String, String>,
         role: String?,
         partial: Boolean,
+        photo: Boolean?,
     ) = buildJsonObject {
         put("id", who.first)
         put("slug", who.second.lowercase().replace(' ', '-'))
         put("name", who.second)
         put("is_partial", partial)
         put("role", role)
+        // Null: an instance from before the photos were sent; false: no photo; true: a photo.
+        if (photo != null) {
+            put("avatar_colour", "#22c55e")
+            put("avatar", if (photo) buildJsonObject { put("id", "f-${who.first}") } else JsonNull)
+        }
     }
 
     fun relationshipType(

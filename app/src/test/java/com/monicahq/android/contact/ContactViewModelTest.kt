@@ -185,6 +185,71 @@ class ContactViewModelTest {
         }
 
     @Test
+    fun `the photos of the related people are fetched once each, and one that fails leaves the others`() =
+        runTest {
+            val chandler = "c1" to "Chandler Bing"
+            signedIn(
+                fixture().copy(
+                    relationships =
+                        listOf(
+                            ContactJson.relationship(
+                                "l1",
+                                "t-spouse",
+                                "Spouse",
+                                chandler,
+                                "m1" to "Monica Geller",
+                                "spouse",
+                                "spouse",
+                                bPhoto = true,
+                            ),
+                            ContactJson.relationship(
+                                "l2",
+                                "t-spouse",
+                                "Friend",
+                                chandler,
+                                "m1" to "Monica Geller",
+                                "friend",
+                                "friend",
+                                bPhoto = true,
+                            ),
+                            ContactJson.relationship(
+                                "l3",
+                                "t-spouse",
+                                "Friend",
+                                chandler,
+                                "j1" to "Joey",
+                                "friend",
+                                "friend",
+                                bPhoto = true,
+                            ),
+                            ContactJson.relationship(
+                                "l4",
+                                "t-spouse",
+                                "Friend",
+                                chandler,
+                                "r1" to "Ross",
+                                "friend",
+                                "friend",
+                                bPhoto = false,
+                            ),
+                        ),
+                ),
+            )
+            monica.avatars["m1"] = byteArrayOf(5)
+            monica.avatars["r1"] = byteArrayOf(6)
+
+            val monicaUrl = "${monica.url}/api/v1/vaults/vault-1/contacts/m1/avatar"
+            val state = viewModel().awaitState { monicaUrl in it.pictures }
+
+            // Joey's photo is gone from the instance (404): no photo, nothing else breaks.
+            assertEquals(mapOf(monicaUrl to Avatar(byteArrayOf(5))), state.pictures)
+            assertEquals(1, monica.requestsTo("/api/v1/vaults/vault-1/contacts/m1/avatar").size)
+            assertTrue(monica.requestsTo("/api/v1/vaults/vault-1/contacts/r1/avatar").isEmpty())
+            val names = (state.loaded(ContactPart.Relationships) as ContactRelationships).links.map { it.other.name }
+            assertEquals(listOf("Monica Geller", "Monica Geller", "Joey", "Ross"), names)
+        }
+
+    @Test
     fun `a contact that is gone says so`() =
         runTest {
             signedIn()

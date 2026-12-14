@@ -269,6 +269,12 @@ class ContactViewModel(
         pictures.fetch(picturesOf(page), state.value.pictures.keys)
     }
 
+    /** Fetches the photos of the people the relationships name, each address once. */
+    private fun fetchRelatedPhotos() {
+        val links = state.value.relationships?.links ?: return
+        pictures.fetch(links.mapNotNull { it.other.avatarUrl }, state.value.pictures.keys)
+    }
+
     fun selectReminderFilter(filter: ReminderFilter) {
         saved[FILTER_KEY] = filter.stored
         state.update { it.copy(reminderFilter = filter) }
@@ -440,6 +446,7 @@ class ContactViewModel(
     ) {
         state.update { it.copy(parts = it.parts + (part to change(it.part(part)))) }
         if (part == ContactPart.Pages) fetchPictures()
+        if (part == ContactPart.Relationships) fetchRelatedPhotos()
     }
 
     companion object {

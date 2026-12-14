@@ -60,7 +60,7 @@ internal fun Overview(
     now: Long,
 ) {
     RemindersBlock(uiState.part(ContactPart.Reminders), uiState.reminderFilter, name, actions, now)
-    FamilyBlock(uiState.part(ContactPart.Relationships), actions)
+    FamilyBlock(uiState.part(ContactPart.Relationships), uiState.pictures, actions)
     // Groups switched off on the instance: the block is left out.
     if (uiState.part(ContactPart.Groups) != PartState.Unavailable) GroupsBlock(uiState.part(ContactPart.Groups), actions)
     TimelineBlock(uiState.part(ContactPart.Timeline), actions)
@@ -317,6 +317,7 @@ private fun cadenceText(cadence: Cadence): String {
 @Composable
 private fun FamilyBlock(
     state: PartState,
+    photos: Map<String, Avatar>,
     actions: ContactActions,
 ) {
     val title = stringResource(R.string.contact_immediate_family)
@@ -331,9 +332,9 @@ private fun FamilyBlock(
                 EmptyLine(stringResource(R.string.contact_no_family))
                 return@BlockBody
             }
-            FamilyGroup(R.string.contact_parents, family.parents, actions.onContact)
-            FamilyGroup(R.string.contact_children, family.children, actions.onContact)
-            FamilyGroup(R.string.contact_current_partner, family.partners, actions.onContact)
+            FamilyGroup(R.string.contact_parents, family.parents, photos, actions.onContact)
+            FamilyGroup(R.string.contact_children, family.children, photos, actions.onContact)
+            FamilyGroup(R.string.contact_current_partner, family.partners, photos, actions.onContact)
         }
     }
 }
@@ -342,11 +343,12 @@ private fun FamilyBlock(
 private fun FamilyGroup(
     label: Int,
     people: List<LinkedPerson>,
+    photos: Map<String, Avatar>,
     onContact: (String) -> Unit,
 ) {
     if (people.isEmpty()) return
     GroupLabel(stringResource(R.string.contact_group_label, stringResource(label), people.size))
-    people.forEach { PersonLine(it, null, onContact) }
+    people.forEach { PersonLine(it, null, photos, onContact) }
 }
 
 @Composable
@@ -533,8 +535,8 @@ internal val previewRelationships =
             Link("l2", "Parent", Behaviour.Parentage, true, false, LinkedPerson("p2", "Charles Bing", "parent")),
             Link("l3", "Parent", Behaviour.Parentage, true, true, LinkedPerson("p3", "Erica Bing", "child")),
             Link("l4", "Parent", Behaviour.Parentage, true, true, LinkedPerson("p4", "Jack Bing", "child", isPartial = true)),
-            Link("l5", "Spouse", Behaviour.Romantic, true, true, LinkedPerson("p5", "Monica Geller", "spouse")),
-            Link("l6", "Friend", Behaviour.Other, true, true, LinkedPerson("p6", "Joey Tribbiani", "friend")),
+            Link("l5", "Spouse", Behaviour.Romantic, true, true, LinkedPerson("p5", "Monica Geller", "spouse", avatarColour = "#c0392b")),
+            Link("l6", "Friend", Behaviour.Other, true, true, LinkedPerson("p6", "Joey Tribbiani", "friend", avatarColour = "#2563eb")),
         ),
         total = 6,
     )
