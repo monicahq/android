@@ -94,11 +94,13 @@ import java.time.format.FormatStyle
 fun LogsRoute(
     onOpenMenu: () -> Unit,
     onBrowseAll: () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
     viewModel: LogsViewModel = viewModel(factory = LogsViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LogsScreen(
         uiState = uiState,
+        bottomBar = bottomBar,
         actions =
             LogsActions(
                 onOpenMenu = onOpenMenu,
@@ -138,6 +140,7 @@ fun LogsScreen(
     modifier: Modifier = Modifier,
     /** The time relative moments count from; previews fix it. */
     now: () -> Long = System::currentTimeMillis,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     val title = stringResource(R.string.settings_logs)
     LogsScaffold(
@@ -147,6 +150,7 @@ fun LogsScreen(
         onRefreshErrorShown = actions.onRefreshErrorShown,
         topBar = { LogsTopBar(title, R.drawable.ic_menu, stringResource(R.string.settings_open_menu), actions.onOpenMenu) },
         modifier = modifier,
+        bottomBar = bottomBar,
     ) { content ->
         val listState = rememberLazyListState()
         val entries = (uiState.activity as? ListState.Loaded)?.page?.items.orEmpty()
@@ -505,6 +509,7 @@ internal fun LogsScaffold(
     onRefreshErrorShown: () -> Unit,
     topBar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -518,6 +523,7 @@ internal fun LogsScaffold(
         modifier = modifier.fillMaxSize().semantics { paneTitle = title },
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = topBar,
+        bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         content(Modifier.padding(padding).fillMaxSize())

@@ -9,6 +9,7 @@ import com.monicahq.android.R
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
+import java.security.GeneralSecurityException
 import javax.net.ssl.SSLException
 
 /**
@@ -23,6 +24,15 @@ enum class AuthError(
     Unreachable(R.string.auth_error_unreachable),
     Timeout(R.string.auth_error_timeout),
     Certificate(R.string.auth_error_certificate),
+
+    /** The instance asks for a client certificate and none was presented (specs/025). */
+    CertificateRequired(R.string.auth_error_certificate_required),
+
+    /** A client certificate was presented and the instance does not accept it (specs/025). */
+    CertificateRejected(R.string.auth_error_certificate_rejected),
+
+    /** The chosen client certificate is no longer on the phone, or the app lost access to it (specs/025). */
+    CertificateUnavailable(R.string.auth_error_certificate_unavailable),
     Moved(R.string.auth_error_moved),
     NotMonica(R.string.auth_error_not_monica),
     MonicaTooOld(R.string.auth_error_monica_too_old),
@@ -48,6 +58,9 @@ enum class AuthError(
     AccountDeleted(R.string.account_deleted),
     ;
 
+    /** True for the three errors about the person's own client certificate (specs/025). */
+    val isClientCertificate: Boolean get() = this == CertificateRequired || this == CertificateRejected || this == CertificateUnavailable
+
     companion object {
         /**
          * The error a failed network call stands for. When every address of a host fails, OkHttp
@@ -55,7 +68,8 @@ enum class AuthError(
          * on any of them is what the person needs to know.
          */
         fun from(throwable: Throwable): AuthError {
-            val related = generateSequence(throwable) { it.cause }.flatMap { sequenceOf(it) + it.suppressed.asSequence() }
+            val related = reachable(throwable)
+            clientCertificateProblem(related)?.let { return it }
             if (related.any { it is SSLException }) return Certificate
             return when (throwable) {
                 // InterruptedIOException covers OkHttp's call timeout.
@@ -67,5 +81,46 @@ enum class AuthError(
                 else -> ServerError
             }
         }
+
+        /** Every throwable reachable through causes and suppressed failures, each once, [throwable] first. */
+        private fun reachable(throwable: Throwable): List<Throwable> {
+            val seen = LinkedHashSet<Throwable>()
+            val pending = ArrayDeque(listOf(throwable))
+            while (pending.isNotEmpty()) {
+                val next = pending.removeFirst()
+                if (!seen.add(next)) continue
+                next.cause?.let(pending::addLast)
+                pending.addAll(next.suppressed)
+            }
+            return seen.toList()
+        }
+
+        /**
+         * A TLS handshake the instance (or its proxy) ended because of the *client's* certificate, told
+         * from the server's own certificate failing validation, which is [Certificate]. The alert names
+         * are the only thing that tells them apart; they are read, never kept. Both the JDK ("Received
+         * fatal alert: bad_certificate") and Conscrypt ("...ALERT_BAD_CERTIFICATE") spell them in the message.
+         */
+        private fun clientCertificateProblem(related: List<Throwable>): AuthError? {
+            if (related.none { it is SSLException }) return null
+            // The server's own certificate failing validation always carries a GeneralSecurityException cause.
+            if (related.any { it is GeneralSecurityException }) return null
+            val text = related.joinToString(" ") { it.message.orEmpty() }.lowercase().replace(' ', '_')
+            return when {
+                "certificate_required" in text || "handshake_failure" in text -> CertificateRequired
+                REJECTED_ALERTS.any { it in text } -> CertificateRejected
+                else -> null
+            }
+        }
+
+        private val REJECTED_ALERTS =
+            listOf(
+                "bad_certificate",
+                "unknown_ca",
+                "certificate_expired",
+                "certificate_unknown",
+                "unsupported_certificate",
+                "certificate_revoked",
+            )
     }
 }

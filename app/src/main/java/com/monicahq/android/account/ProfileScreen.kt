@@ -84,6 +84,7 @@ import com.monicahq.android.vault.FaceCircle
 @Composable
 fun ProfileRoute(
     onOpenMenu: () -> Unit,
+    bottomBar: @Composable () -> Unit = {},
     viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,6 +92,7 @@ fun ProfileRoute(
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> viewModel.photoPicked(uri?.toString()) }
     ProfileScreen(
         uiState = uiState,
+        bottomBar = bottomBar,
         actions =
             ProfileActions(
                 onOpenMenu = onOpenMenu,
@@ -143,6 +145,7 @@ fun ProfileScreen(
     actions: ProfileActions,
     modifier: Modifier = Modifier,
     now: () -> Long = System::currentTimeMillis,
+    bottomBar: @Composable () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val message = (uiState as? ProfileUiState.Ready)?.message
@@ -165,6 +168,7 @@ fun ProfileScreen(
         modifier = modifier.fillMaxSize().semantics { paneTitle = title },
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = { ProfileTopBar(title, actions.onOpenMenu) },
+        bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         val content = Modifier.padding(padding).fillMaxSize()

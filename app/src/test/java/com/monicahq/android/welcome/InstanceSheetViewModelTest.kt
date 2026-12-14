@@ -41,7 +41,13 @@ class InstanceSheetViewModelTest {
     private suspend fun viewModel(saved: String = a.url): InstanceSheetViewModel {
         graph.instanceRepository.setUrl(saved)
         graph.sessionManager.load()
-        return InstanceSheetViewModel(graph.instanceRepository, graph.checker, graph.sessionManager, graph.signInManager)
+        return InstanceSheetViewModel(
+            graph.instanceRepository,
+            graph.checker,
+            graph.sessionManager,
+            graph.signInManager,
+            graph.certificateChoice,
+        )
     }
 
     /** Waits for the check, which runs on OkHttp's threads. */

@@ -470,6 +470,55 @@ class ContactRepositoryTest {
         }
 
     @Test
+    fun `a related person with a photo gets its address and colour, the others keep their initials`() =
+        runTest {
+            val chandler = "c1" to "Chandler Bing"
+            signedIn(
+                chandler().copy(
+                    relationships =
+                        listOf(
+                            ContactJson.relationship(
+                                "l1",
+                                "t1",
+                                "Spouse",
+                                chandler,
+                                "m1" to "Monica Geller",
+                                "spouse",
+                                "spouse",
+                                bPhoto = true,
+                            ),
+                            ContactJson.relationship("l2", "t1", "Friend", "j1" to "Joey", chandler, "friend", "friend", aPhoto = false),
+                            ContactJson.relationship("l3", "t1", "Friend", chandler, "r1" to "Ross", "friend", "friend"),
+                            ContactJson.relationship(
+                                "l4",
+                                "t1",
+                                "Friend",
+                                chandler,
+                                "x1" to "Someone",
+                                "friend",
+                                "friend",
+                                bPartial = true,
+                                bPhoto = true,
+                            ),
+                        ),
+                ),
+            )
+
+            val rels = load(ContactPart.Relationships) as ContactRelationships
+
+            val others = rels.links.map { it.other }
+            assertEquals("${monica.url}/api/v1/vaults/vault-1/contacts/m1/avatar", others[0].avatarUrl)
+            assertEquals("#22c55e", others[0].avatarColour)
+            assertNull(others[1].avatarUrl)
+            assertEquals("#22c55e", others[1].avatarColour)
+            // An instance from before the photos were sent: initials, no error.
+            assertNull(others[2].avatarUrl)
+            assertNull(others[2].avatarColour)
+            // Somebody known only through the relationship has no page and no photo to fetch.
+            assertNull(others[3].avatarUrl)
+        }
+
+    @Test
     fun `relationships and their types are read page after page`() =
         runTest {
             val chandler = "c1" to "Chandler Bing"

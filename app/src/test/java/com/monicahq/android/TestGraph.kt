@@ -21,10 +21,13 @@ import com.monicahq.android.contact.ContactRepository
 import com.monicahq.android.contact.ContactTimelineRepository
 import com.monicahq.android.contact.PeopleRepository
 import com.monicahq.android.contact.TemplateRepository
+import com.monicahq.android.instance.CertificateChoice
 import com.monicahq.android.instance.FakePreferencesDataStore
 import com.monicahq.android.instance.InstanceChecker
 import com.monicahq.android.instance.InstanceRepository
 import com.monicahq.android.knowledge.KnowledgeRepository
+import com.monicahq.android.network.ClientCertificateKeyManager
+import com.monicahq.android.network.FakeClientCertificates
 import com.monicahq.android.network.HttpClients
 import com.monicahq.android.offline.FakeOfflineCopy
 import com.monicahq.android.search.SearchRepository
@@ -34,17 +37,23 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 
 /** The app's objects wired as in MonicaApplication, with fakes for storage and a clock tests move. */
-class TestGraph {
+class TestGraph(
+    trustManager: javax.net.ssl.X509TrustManager? = null,
+    clientCertificates: FakeClientCertificates = FakeClientCertificates(),
+) {
     @Volatile
     var now = 1_700_000_000_000L
 
-    val http = HttpClients.create()
+    val certificates = clientCertificates
+    val keyManager = ClientCertificateKeyManager(certificates)
+    val http = HttpClients.create(keyManager, trustManager)
     val authData = FakePreferencesDataStore()
+    val certificateChoice = CertificateChoice(authData, keyManager, http)
     val store = AuthStore(authData, FakeTokenCipher())
     val tokenClient = TokenEndpointClient(http)
     val offlineCopy = FakeOfflineCopy()
     val sessionManager = SessionManager(store, tokenClient, http, offlineCopy, clock = { now })
-    val checker = InstanceChecker(http, appVersion = "0.1.0", allowHttp = true)
+    val checker = InstanceChecker(http, appVersion = "0.1.0", allowHttp = true, certificates = certificates)
     val signInManager = SignInManager(store, checker, tokenClient, sessionManager, deviceName = "Test phone", clock = { now })
     val instanceRepository = InstanceRepository(FakePreferencesDataStore())
     val vaultRepository = VaultRepository(sessionManager, offlineCopy, clock = { now })

@@ -157,4 +157,16 @@ class InstanceTest {
         assertNull(normalizeInstanceUrl("https://monica.example.com/a b", allowHttp = true))
         assertNull(normalizeInstanceUrl("https://[broken", allowHttp = true))
     }
+
+    @Test
+    fun `the client certificate is offered for self-hosted https instances only`() {
+        assertEquals(true, showsCertificateChoice("https://monica.example.com"))
+        assertEquals(true, showsCertificateChoice("monica.example.com:8443/monica"))
+        assertEquals(true, showsCertificateChoice(LOCAL_INSTANCE_URL))
+        assertEquals(false, showsCertificateChoice(HOSTED_INSTANCE_URL))
+        assertEquals(false, showsCertificateChoice("my.monicahq.com/"))
+        assertEquals(false, showsCertificateChoice("MY.monicahq.com"))
+        assertEquals(false, showsCertificateChoice("http://monica.example.com"))
+        assertEquals(false, showsCertificateChoice("not an address"))
+    }
 }

@@ -431,7 +431,7 @@ private fun ContactContent(
                     }
 
                     is ContactTab.Relationships -> {
-                        RelationshipsTab(uiState.part(ContactPart.Relationships), actions)
+                        RelationshipsTab(uiState.part(ContactPart.Relationships), uiState.pictures, actions)
                     }
                 }
                 // The pages part failing shows only on the tabs that need it.
@@ -902,6 +902,7 @@ internal fun CountBadge(count: Int) {
 internal fun PersonLine(
     person: LinkedPerson,
     line: String?,
+    photos: Map<String, Avatar>,
     onContact: (String) -> Unit,
 ) {
     val description =
@@ -930,7 +931,11 @@ internal fun PersonLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FaceCircle(faceShown(person.name, null), size = 32.dp)
+        FaceCircle(
+            faceShown(person.name, person.avatarUrl?.let { photos[it] }),
+            size = 32.dp,
+            colours = person.avatarColour?.let { faceColour(it).colours() },
+        )
         Column(Modifier.weight(1f)) {
             Text(person.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             if (line != null) {

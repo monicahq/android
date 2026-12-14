@@ -22,6 +22,12 @@
     <string name="instance_sheet_cancel">Cancel</string>
     <string name="instance_sheet_save">Save</string>
     <string name="instance_sheet_checking">Checking %1$s…</string>
+    <string name="instance_certificate_label">Client certificate</string>
+    <string name="instance_certificate_none">None</string>
+    <string name="instance_certificate_choose">Choose a certificate</string>
+    <string name="instance_certificate_choose_other">Choose another certificate</string>
+    <string name="instance_certificate_remove">Remove the client certificate</string>
+    <string name="instance_certificate_help">For instances behind a proxy that requires a certificate. The browser you sign in with must be able to use the same certificate.</string>
     <string name="instance_switch_title">Switch instance?</string>
     <!-- %1$s is the address of the instance the person is signed in to -->
     <string name="instance_switch_message">Switching instance signs you out of %1$s.</string>
@@ -42,6 +48,9 @@
     <string name="auth_error_unreachable">Can\'t reach this instance. Check the address and your connection, then try again.</string>
     <string name="auth_error_timeout">The instance took too long to answer. Try again in a moment.</string>
     <string name="auth_error_certificate">This instance\'s security certificate isn\'t valid. Ask its administrator to fix it.</string>
+    <string name="auth_error_certificate_required">This instance requires a client certificate. Choose one, then try again.</string>
+    <string name="auth_error_certificate_rejected">This instance did not accept your client certificate. Choose another one, or ask its administrator.</string>
+    <string name="auth_error_certificate_unavailable">Your client certificate is no longer available on this phone. Choose another one.</string>
     <string name="auth_error_moved">This instance has moved. Enter its new address.</string>
     <string name="auth_error_not_monica">This address isn\'t a Monica instance. Check the address.</string>
     <string name="auth_error_monica_too_old">This Monica is too old for the app. Ask its administrator to update it.</string>
@@ -631,13 +640,10 @@
     <string name="settings_group_you">You</string>
     <string name="settings_group_contacts">Contacts and types</string>
     <string name="settings_group_possessions">Possessions</string>
-    <string name="settings_group_account">Account</string>
     <string name="settings_profile">Profile</string>
     <string name="settings_security">Security and access</string>
     <string name="settings_preferences">Preferences</string>
-    <string name="settings_notifications">Notifications</string>
     <string name="settings_logs">Logs</string>
-    <string name="settings_export_import">Export and import</string>
     <string name="settings_contacts_more">Contacts and more</string>
     <string name="settings_keep_in_touch">Keep in touch</string>
     <string name="settings_templates">Templates</string>
@@ -648,7 +654,6 @@
     <string name="settings_possession_types">Possession types</string>
     <string name="settings_possession_tags">Possession tags</string>
     <string name="settings_possession_conditions">Possession conditions</string>
-    <string name="settings_billing">Billing</string>
     <string name="settings_coming_soon">Coming soon</string>
     <string name="profile_title">Profile</string>
     <string name="profile_photo_title">Profile photo</string>

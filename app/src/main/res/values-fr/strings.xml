@@ -20,6 +20,12 @@
     <string name="instance_sheet_cancel">Annuler</string>
     <string name="instance_sheet_save">Sauvegarder</string>
     <string name="instance_sheet_checking">Vérification de %1$s…</string>
+    <string name="instance_certificate_label">Certificat client</string>
+    <string name="instance_certificate_none">Aucun</string>
+    <string name="instance_certificate_choose">Choisir un certificat</string>
+    <string name="instance_certificate_choose_other">Choisir un autre certificat</string>
+    <string name="instance_certificate_remove">Retirer le certificat client</string>
+    <string name="instance_certificate_help">Pour les instances derrière un proxy qui exige un certificat. Le navigateur avec lequel vous vous connectez doit pouvoir utiliser le même certificat.</string>
     <string name="instance_switch_title">Changer d\'instance&#160;?</string>
     <string name="instance_switch_message">Changer d\'instance vous déconnecte de %1$s.</string>
     <string name="instance_switch_confirm">Changer et se déconnecter</string>
@@ -37,6 +43,9 @@
     <string name="auth_error_unreachable">Impossible de joindre cette instance. Vérifiez l\'adresse et votre connexion, puis réessayez.</string>
     <string name="auth_error_timeout">L\'instance a mis trop de temps à répondre. Réessayez dans un instant.</string>
     <string name="auth_error_certificate">Le certificat de sécurité de cette instance n\'est pas valide. Demandez à son administrateur de le corriger.</string>
+    <string name="auth_error_certificate_required">Cette instance exige un certificat client. Choisissez-en un, puis réessayez.</string>
+    <string name="auth_error_certificate_rejected">Cette instance n\'a pas accepté votre certificat client. Choisissez-en un autre, ou demandez à son administrateur.</string>
+    <string name="auth_error_certificate_unavailable">Votre certificat client n\'est plus disponible sur ce téléphone. Choisissez-en un autre.</string>
     <string name="auth_error_moved">Cette instance a changé d\'adresse. Saisissez sa nouvelle adresse.</string>
     <string name="auth_error_not_monica">Cette adresse n\'est pas une instance Monica. Vérifiez l\'adresse.</string>
     <string name="auth_error_monica_too_old">Ce Monica est trop ancien pour l\'app. Demandez à son administrateur de le mettre à jour.</string>
@@ -620,13 +629,10 @@
     <string name="settings_group_you">Vous</string>
     <string name="settings_group_contacts">Contacts et types</string>
     <string name="settings_group_possessions">Biens</string>
-    <string name="settings_group_account">Compte</string>
     <string name="settings_profile">Profil</string>
     <string name="settings_security">Sécurité et accès</string>
     <string name="settings_preferences">Préférences</string>
-    <string name="settings_notifications">Notifications</string>
     <string name="settings_logs">Historique</string>
-    <string name="settings_export_import">Export et import</string>
     <string name="settings_contacts_more">Contacts et plus</string>
     <string name="settings_keep_in_touch">Garder le contact</string>
     <string name="settings_templates">Modèles</string>
@@ -637,7 +643,6 @@
     <string name="settings_possession_types">Types de bien</string>
     <string name="settings_possession_tags">Mots-clés de bien</string>
     <string name="settings_possession_conditions">États de bien</string>
-    <string name="settings_billing">Facturation</string>
     <string name="settings_coming_soon">Bientôt disponible</string>
     <string name="profile_title">Profil</string>
     <string name="profile_photo_title">Photo de profil</string>

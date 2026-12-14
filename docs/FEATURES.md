@@ -116,6 +116,14 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Development: Every CI run offers the debug app as a ready-to-install file named with its version and commit.
 * Development: CI runs that can read the repository's secrets also offer the release app, signed with a testing key.
 * Development: The debug app installs beside the release app, as "Monica Debug", and newer files update it in place.
+* Vaults: The menu at the bottom of the screen now shows icons only, without the text under them, and each place is still read out by screen readers.
 * Navigation: Changing screen now uses a short, soft fade instead of a long one, so the app feels faster; nothing animates when the phone's animations are turned off.
+* Welcome: A self-hosted instance behind a proxy that requires a client certificate can now be used: the instance sheet offers an optional Client certificate, chosen from the certificates installed on the phone, checked with the address before anything is saved.
+* Welcome: The chosen certificate is presented to that instance only, for every request, renewal, photo and file; it is forgotten when the instance changes or the default one is restored, and the hosted service never offers it.
+* Welcome: When the instance requires, does not accept, or no longer finds the certificate, the sheet says so and offers to choose another one, without signing you out.
+* Navigation: The menu at the bottom of the screen now stays on the Profile, Preferences, Logs and Emails sent screens, with no place highlighted, and takes you to the dashboard, People or Knowledge of the vault you came from; it is absent when no vault was open.
+* Settings: The settings menu no longer lists Notifications, Export and import or Billing, which were not available yet; the Account heading, which only held Billing, is gone too.
+* Vaults: The menu that opens from the vault switcher is now a rounded card under the top bar, almost as wide as the screen with an even margin on each side, instead of a band across the whole width; it keeps a comfortable width on tablets.
+* Contacts: The people linked to a contact (partner, parents, children, friends) now show their profile photo in the Relationships tab and the Immediate family block, with their initials when they have none; photos are never kept in the copy used without a connection.
 * Development: A maintainer publishes a release from `main` on demand, with its version, tag and notes written from the commits.
 * App: The app's icon is now Monica's logo, the same as on the web.
