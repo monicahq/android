@@ -36,7 +36,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -48,7 +52,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
@@ -315,13 +318,12 @@ fun VaultNavigationBar(
                 ) {
                     Icon(
                         painterResource(R.drawable.ic_plus),
-                        contentDescription = null,
+                        contentDescription = stringResource(R.string.dashboard_tab_add),
                         tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(22.dp),
                     )
                 }
             },
-            label = { Text(stringResource(R.string.dashboard_tab_add)) },
         )
         Disabled(R.drawable.ic_things, R.string.dashboard_tab_things)
         Place(R.drawable.ic_knowledge, R.string.dashboard_tab_knowledge, current == VaultTab.Knowledge, onKnowledge)
@@ -339,13 +341,32 @@ private fun RowScope.Place(
     NavigationBarItem(
         selected = selected,
         onClick = { if (!selected) onClick() },
-        icon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp)) },
-        // Bolder when current: the state is not told by the pill's colour alone.
-        label = { Text(stringResource(label), fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal) },
+        // No visible text: the icon carries the name. The current place has a bar under its icon, high
+        // contrast and a shape, since the pill alone is too faint to tell it by.
+        icon = {
+            val barColour = MaterialTheme.colorScheme.onSurface
+            Icon(
+                painterResource(icon),
+                contentDescription = stringResource(label),
+                modifier =
+                    Modifier
+                        .size(22.dp)
+                        .drawBehind {
+                            if (selected) {
+                                val width = CURRENT_BAR_WIDTH.toPx()
+                                drawRoundRect(
+                                    color = barColour,
+                                    topLeft = Offset((size.width - width) / 2, size.height + CURRENT_BAR_GAP.toPx()),
+                                    size = Size(width, CURRENT_BAR_HEIGHT.toPx()),
+                                    cornerRadius = CornerRadius(CURRENT_BAR_HEIGHT.toPx() / 2),
+                                )
+                            }
+                        },
+            )
+        },
         colors =
             NavigationBarItemDefaults.colors(
                 selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                selectedTextColor = MaterialTheme.colorScheme.onSurface,
                 indicatorColor = MaterialTheme.colorScheme.outlineVariant,
             ),
     )
@@ -360,10 +381,13 @@ private fun RowScope.Disabled(
         selected = false,
         onClick = {},
         enabled = false,
-        icon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp)) },
-        label = { Text(stringResource(label)) },
+        icon = { Icon(painterResource(icon), contentDescription = stringResource(label), modifier = Modifier.size(22.dp)) },
     )
 }
+
+private val CURRENT_BAR_WIDTH = 16.dp
+private val CURRENT_BAR_HEIGHT = 3.dp
+private val CURRENT_BAR_GAP = 8.dp
 
 /** Material's opacity for disabled content. */
 private const val DISABLED_ALPHA = 0.38f
@@ -399,3 +423,15 @@ private fun VaultMenuPreview() = OpenMenuPreview(previewMenuVaults)
 @Preview(name = "Menu, long names and large font", showSystemUi = true, fontScale = 2f)
 @Composable
 private fun VaultMenuLongNamesPreview() = OpenMenuPreview(previewLongNameVaults)
+
+@Composable
+private fun NavigationBarPreview() {
+    MonicaTheme { VaultNavigationBar(VaultTab.People, {}, {}, {}) }
+}
+
+@Preview(name = "Bottom menu, light")
+@Preview(name = "Bottom menu, dark", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Bottom menu, large font", fontScale = 2f)
+@Preview(name = "Bottom menu, French", locale = "fr")
+@Composable
+private fun VaultNavigationBarPreview() = NavigationBarPreview()
