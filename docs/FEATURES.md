@@ -117,3 +117,6 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Development: CI runs that can read the repository's secrets also offer the release app, signed with a testing key.
 * Development: The debug app installs beside the release app, as "Monica Debug", and newer files update it in place.
 * Navigation: Changing screen now uses a short, soft fade instead of a long one, so the app feels faster; nothing animates when the phone's animations are turned off.
+* Welcome: A self-hosted instance behind a proxy that requires a client certificate can now be used: the instance sheet offers an optional Client certificate, chosen from the certificates installed on the phone, checked with the address before anything is saved.
+* Welcome: The chosen certificate is presented to that instance only, for every request, renewal, photo and file; it is forgotten when the instance changes or the default one is restored, and the hosted service never offers it.
+* Welcome: When the instance requires, does not accept, or no longer finds the certificate, the sheet says so and offers to choose another one, without signing you out.

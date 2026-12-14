@@ -104,6 +104,14 @@ user-installed certificate authorities, to reach a Monica running on your machin
 emulator, enter `http://10.0.2.2:8000` (your Monica's port) as the instance, and set Monica's
 `APP_URL` to that same address. See [Architecture](docs/architecture.md#https-and-local-development).
 
+## Instances behind a client certificate (mTLS)
+
+A self-hosted instance behind a reverse proxy that requires a client certificate works: install the
+certificate on the phone (Settings, Security, Install a certificate, "VPN & app user certificate"),
+then in the instance sheet choose it under "Client certificate". The app keeps only the certificate's
+name and presents it to that instance alone. The browser used to sign in must be able to use the same
+certificate: the app cannot configure it. The hosted service does not offer the choice.
+
 ## Principles
 
 The project rules are in the [constitution](.specify/memory/constitution.md). In short: simple code,

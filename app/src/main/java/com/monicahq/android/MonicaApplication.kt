@@ -25,10 +25,13 @@ import com.monicahq.android.contact.ContentPhotoSource
 import com.monicahq.android.contact.PeopleRepository
 import com.monicahq.android.contact.PhotoSource
 import com.monicahq.android.contact.TemplateRepository
+import com.monicahq.android.instance.CertificateChoice
 import com.monicahq.android.instance.InstanceChecker
 import com.monicahq.android.instance.InstanceRepository
 import com.monicahq.android.knowledge.KnowledgeRepository
+import com.monicahq.android.network.ClientCertificateKeyManager
 import com.monicahq.android.network.HttpClients
+import com.monicahq.android.network.KeyChainCertificates
 import com.monicahq.android.offline.RoomOfflineCopy
 import com.monicahq.android.search.SearchRepository
 import com.monicahq.android.vault.VaultDashboardRepository
@@ -36,6 +39,7 @@ import com.monicahq.android.vault.VaultRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -52,15 +56,20 @@ class MonicaApplication : Application() {
     /** Work that outlives any screen, such as reading the session at start. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    private val httpClient by lazy { HttpClients.create() }
+    private val clientCertificates by lazy { KeyChainCertificates(this) }
+    private val clientKeyManager by lazy { ClientCertificateKeyManager(clientCertificates) }
+    private val httpClient by lazy { HttpClients.create(clientKeyManager) }
     private val tokenClient by lazy { TokenEndpointClient(httpClient) }
     private val authStore by lazy { AuthStore(auth, KeystoreTokenCipher()) }
 
     val instanceRepository: InstanceRepository by lazy { InstanceRepository(settings) }
 
+    /** The client certificate chosen for the saved instance, presented by every connection to it (specs/025). */
+    val certificateChoice: CertificateChoice by lazy { CertificateChoice(auth, clientKeyManager, httpClient) }
+
     /** Only debug builds may talk to an instance over plain http. */
     val instanceChecker: InstanceChecker by lazy {
-        InstanceChecker(httpClient, appVersion = BuildConfig.VERSION_NAME, allowHttp = BuildConfig.DEBUG)
+        InstanceChecker(httpClient, appVersion = BuildConfig.VERSION_NAME, allowHttp = BuildConfig.DEBUG, certificates = clientCertificates)
     }
 
     /** Kept in `noBackupFilesDir`, which Android never backs up nor transfers to another phone. */
@@ -111,7 +120,11 @@ class MonicaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        appScope.launch { sessionManager.load() }
+        appScope.launch {
+            // The certificate comes first: renewing the session at start already needs it.
+            certificateChoice.load(instanceRepository.url.first())
+            sessionManager.load()
+        }
     }
 
     /** The name the person gave the phone, so the web settings can tell their phones apart. */
