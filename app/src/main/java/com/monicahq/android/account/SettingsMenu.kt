@@ -15,7 +15,6 @@ enum class SettingsGroup(
     You(R.string.settings_group_you),
     ContactsAndTypes(R.string.settings_group_contacts),
     Possessions(R.string.settings_group_possessions),
-    Account(R.string.settings_group_account),
 }
 
 /**
@@ -32,9 +31,7 @@ enum class SettingsEntry(
     Profile(SettingsGroup.You, R.string.settings_profile, R.drawable.ic_profile, built = true),
     SecurityAndAccess(SettingsGroup.You, R.string.settings_security, R.drawable.ic_lock),
     Preferences(SettingsGroup.You, R.string.settings_preferences, R.drawable.ic_settings, built = true),
-    Notifications(SettingsGroup.You, R.string.settings_notifications, R.drawable.ic_reminder),
     Logs(SettingsGroup.You, R.string.settings_logs, R.drawable.ic_timeline, built = true),
-    ExportAndImport(SettingsGroup.You, R.string.settings_export_import, R.drawable.ic_file),
     ContactsAndMore(SettingsGroup.ContactsAndTypes, R.string.settings_contacts_more, R.drawable.ic_organization),
     KeepInTouch(SettingsGroup.ContactsAndTypes, R.string.settings_keep_in_touch, R.drawable.ic_calendar_repeat),
     Templates(SettingsGroup.ContactsAndTypes, R.string.settings_templates, R.drawable.ic_template),
@@ -45,7 +42,6 @@ enum class SettingsEntry(
     PossessionTypes(SettingsGroup.Possessions, R.string.settings_possession_types, R.drawable.ic_tag),
     PossessionTags(SettingsGroup.Possessions, R.string.settings_possession_tags, R.drawable.ic_hash),
     PossessionConditions(SettingsGroup.Possessions, R.string.settings_possession_conditions, R.drawable.ic_star_outline),
-    Billing(SettingsGroup.Account, R.string.settings_billing, R.drawable.ic_coin),
 }
 
 /** The menu's entries under their group, groups and entries in order. */

@@ -122,3 +122,4 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Welcome: The chosen certificate is presented to that instance only, for every request, renewal, photo and file; it is forgotten when the instance changes or the default one is restored, and the hosted service never offers it.
 * Welcome: When the instance requires, does not accept, or no longer finds the certificate, the sheet says so and offers to choose another one, without signing you out.
 * Navigation: The menu at the bottom of the screen now stays on the Profile, Preferences, Logs and Emails sent screens, with no place highlighted, and takes you to the dashboard, People or Knowledge of the vault you came from; it is absent when no vault was open.
+* Settings: The settings menu no longer lists Notifications, Export and import or Billing, which were not available yet; the Account heading, which only held Billing, is gone too.

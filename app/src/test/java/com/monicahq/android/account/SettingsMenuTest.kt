@@ -9,9 +9,9 @@ import org.junit.Test
 
 class SettingsMenuTest {
     @Test
-    fun `the four groups come in the web app's order`() {
+    fun `the three groups come in the web app's order`() {
         assertEquals(
-            listOf(SettingsGroup.You, SettingsGroup.ContactsAndTypes, SettingsGroup.Possessions, SettingsGroup.Account),
+            listOf(SettingsGroup.You, SettingsGroup.ContactsAndTypes, SettingsGroup.Possessions),
             settingsMenu().map { it.first },
         )
     }
@@ -25,9 +25,7 @@ class SettingsMenuTest {
                 SettingsEntry.Profile,
                 SettingsEntry.SecurityAndAccess,
                 SettingsEntry.Preferences,
-                SettingsEntry.Notifications,
                 SettingsEntry.Logs,
-                SettingsEntry.ExportAndImport,
             ),
             menu[SettingsGroup.You],
         )
@@ -51,8 +49,7 @@ class SettingsMenuTest {
             ),
             menu[SettingsGroup.Possessions],
         )
-        assertEquals(listOf(SettingsEntry.Billing), menu[SettingsGroup.Account])
-        assertEquals(17, settingsMenu().sumOf { it.second.size })
+        assertEquals(14, settingsMenu().sumOf { it.second.size })
     }
 
     @Test

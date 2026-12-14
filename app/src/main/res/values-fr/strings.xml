@@ -629,13 +629,10 @@
     <string name="settings_group_you">Vous</string>
     <string name="settings_group_contacts">Contacts et types</string>
     <string name="settings_group_possessions">Biens</string>
-    <string name="settings_group_account">Compte</string>
     <string name="settings_profile">Profil</string>
     <string name="settings_security">Sécurité et accès</string>
     <string name="settings_preferences">Préférences</string>
-    <string name="settings_notifications">Notifications</string>
     <string name="settings_logs">Historique</string>
-    <string name="settings_export_import">Export et import</string>
     <string name="settings_contacts_more">Contacts et plus</string>
     <string name="settings_keep_in_touch">Garder le contact</string>
     <string name="settings_templates">Modèles</string>
@@ -646,7 +643,6 @@
     <string name="settings_possession_types">Types de bien</string>
     <string name="settings_possession_tags">Mots-clés de bien</string>
     <string name="settings_possession_conditions">États de bien</string>
-    <string name="settings_billing">Facturation</string>
     <string name="settings_coming_soon">Bientôt disponible</string>
     <string name="profile_title">Profil</string>
     <string name="profile_photo_title">Photo de profil</string>
