@@ -63,7 +63,7 @@ No setup: no dependency, string or configuration. Work in the `../monica` reposi
 - [X] T017 Accessibility: run the `accessibility-reviewer` agent on the changed Android UI files, check the row with TalkBack (read as "name, role", no extra text), Accessibility Scanner, largest font size and dark mode; note the result for the pull request.
 - [ ] T018 Run the `quickstart.md` by-hand scenarios on an emulator against the updated instance (photo, no photo, partial, network off).
 - [X] T019 Add the feature to `docs/FEATURES.md` with the `feature-documentator` skill; update `docs/` only if something about how the app is built or used changed.
-- [ ] T020 Follow the `definition-of-done` skill: `./gradlew spotlessApply lintDebug testDebugUnitTest koverVerifyDebug assembleDebug`, then commit on `2026-12-14-relationship-photos` (Conventional Commits, no mention of Claude or AI) and open the pull request with the `pull-requests` skill.
+- [X] T020 Follow the `definition-of-done` skill: `./gradlew spotlessApply lintDebug testDebugUnitTest koverVerifyDebug assembleDebug`, then commit on `2026-12-14-relationship-photos` (Conventional Commits, no mention of Claude or AI) and open the pull request with the `pull-requests` skill.
 
 ## Dependencies & Execution Order
 
