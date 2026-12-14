@@ -19,7 +19,7 @@ class ClientCertificateMaterial(
  * The certificates the person installed on the phone. The app never copies one: it keeps the alias
  * the system gave it and asks for the key when a connection needs it (specs/025, FR-003).
  */
-interface ClientCertificates {
+fun interface ClientCertificates {
     /** The key and chain of [alias], or null when it is gone or the app no longer has access. May block. */
     fun material(alias: String): ClientCertificateMaterial?
 }

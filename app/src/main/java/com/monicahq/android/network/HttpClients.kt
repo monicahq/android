@@ -64,7 +64,8 @@ object HttpClients {
         trustManager: X509TrustManager?,
     ): OkHttpClient.Builder {
         val trust = trustManager ?: platformTrustManager()
-        val context = SSLContext.getInstance("TLS")
+        // TLS 1.3 (which still negotiates 1.2), or 1.2 where the system has no 1.3 context (Android 9).
+        val context = runCatching { SSLContext.getInstance("TLSv1.3") }.getOrElse { SSLContext.getInstance("TLSv1.2") }
         context.init(arrayOf<KeyManager>(keyManager), arrayOf(trust), null)
         keyManager.sessions = context.clientSessionContext
         return sslSocketFactory(context.socketFactory, trust)
