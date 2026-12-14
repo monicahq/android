@@ -1,18 +1,32 @@
 {
-  "branches": ["main"],
+  "branches": [
+    "main"
+  ],
   "plugins": [
-    ["@semantic-release/commit-analyzer", {"preset": "conventionalcommits"}],
-    ["@semantic-release/release-notes-generator", {"preset": "conventionalcommits"}],
+    [
+      "@semantic-release/commit-analyzer",
+      {
+        "preset": "conventionalcommits"
+      }
+    ],
+    [
+      "@semantic-release/release-notes-generator",
+      {
+        "preset": "conventionalcommits"
+      }
+    ],
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "perl -i -pe 's/(?<=versionCode = )(\\d+)/$1+1/e; s/(?<=versionName = \")[^\"]*/${nextRelease.version}/' app/build.gradle.kts"
+        "prepareCmd": "sed -i -E \"s/(versionCode = )[0-9]+/\\\\1$(git tag -l 'v*' | wc -l)/; s/(versionName = \\\")[^\\\"]*/\\\\1${nextRelease.version}/\" app/build.gradle.kts"
       }
     ],
     [
       "@semantic-release/git",
       {
-        "assets": ["app/build.gradle.kts"],
+        "assets": [
+          "app/build.gradle.kts"
+        ],
         "message": "chore(release): ${nextRelease.version} [skip ci]"
       }
     ],
