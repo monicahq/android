@@ -220,6 +220,7 @@ sonar {
                 "**/MonicaApplication.kt",
                 "**/SignedInApp.kt",
                 "**/ui/StaleNotice.kt",
+                "**/vault/VaultChrome.kt",
                 "**/auth/TokenCipher.kt",
                 "**/offline/RoomOfflineCopy.kt",
                 "**/offline/OfflineDatabase.kt",

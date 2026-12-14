@@ -4,8 +4,8 @@
  */
 package com.monicahq.android.vault
 
+import android.content.res.Configuration
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,11 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -30,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,9 +50,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.monicahq.android.R
 import com.monicahq.android.contact.Avatar
+import com.monicahq.android.ui.theme.MonicaTheme
 
 // The chrome every screen of a vault shares (specs/007-people-list/research.md, R11): the account
 // and the vault switcher on top, the vault's places at the bottom.
@@ -105,7 +114,28 @@ fun VaultTopBar(
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        // Last child: its anchor is the bottom edge of the bar, so the menu opens right under it.
+        val vault = switcher.vault
+        if (switcher.open && vault != null) {
+            Popup(
+                popupPositionProvider = VaultMenuPosition(),
+                onDismissRequest = switcher.onClose,
+                properties = PopupProperties(focusable = true, usePlatformDefaultWidth = false),
+            ) {
+                VaultMenu(switcher, vault)
+            }
+        }
     }
+}
+
+/** Puts the vault menu at the left edge of the window, at the bottom edge of the top bar (its anchor). */
+class VaultMenuPosition : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset = IntOffset(0, anchorBounds.top)
 }
 
 /** The current vault's square and name; opens the menu of every vault. */
@@ -152,40 +182,59 @@ private fun VaultSwitcher(
                 modifier = Modifier.size(16.dp).rotate(chevron),
             )
         }
-        DropdownMenu(
-            expanded = switcher.open,
-            onDismissRequest = switcher.onClose,
-            shape = RoundedCornerShape(12.dp),
-            containerColor = MaterialTheme.colorScheme.background,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.sizeIn(minWidth = 280.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.dashboard_your_vaults).uppercase(LocalConfiguration.current.locales[0]),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp).semantics { heading() },
-            )
-            switcher.vaults.forEach { item ->
-                VaultMenuItem(item, current = item.id == vault.id, onClick = { switcher.onOpenVault(item.id) })
+    }
+}
+
+/** Every vault of the account and the way to the list of vaults, as wide as the window. */
+@Composable
+private fun VaultMenu(
+    switcher: VaultSwitcherState,
+    vault: Vault,
+) {
+    val maxHeight = (LocalConfiguration.current.screenHeightDp * MENU_MAX_HEIGHT_SHARE).dp
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.background,
+        shadowElevation = 4.dp,
+    ) {
+        Column {
+            Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState())) {
+                Text(
+                    text = stringResource(R.string.dashboard_your_vaults).uppercase(LocalConfiguration.current.locales[0]),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp).semantics { heading() },
+                )
+                switcher.vaults.forEach { item ->
+                    VaultMenuItem(item, current = item.id == vault.id, onClick = { switcher.onOpenVault(item.id) })
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.dashboard_all_vaults), style = MaterialTheme.typography.bodyLarge) },
+                    onClick = switcher.onAllVaults,
+                    leadingIcon = {
+                        Icon(
+                            painterResource(R.drawable.ic_vault),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    trailingIcon = {
+                        Icon(
+                            painterResource(R.drawable.ic_chevron_right),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.dashboard_all_vaults), style = MaterialTheme.typography.bodyLarge) },
-                onClick = switcher.onAllVaults,
-                leadingIcon = { Icon(painterResource(R.drawable.ic_vault), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                trailingIcon = {
-                    Icon(
-                        painterResource(R.drawable.ic_chevron_right),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
-                modifier = Modifier.heightIn(min = 52.dp),
-            )
         }
     }
 }
+
+private const val MENU_MAX_HEIGHT_SHARE = 0.6f
 
 @Composable
 private fun VaultMenuItem(
@@ -208,7 +257,13 @@ private fun VaultMenuItem(
     DropdownMenuItem(
         text = {
             Column(Modifier.padding(vertical = 8.dp)) {
-                Text(vault.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    vault.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
@@ -222,6 +277,7 @@ private fun VaultMenuItem(
             },
         modifier =
             Modifier
+                .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .background(if (current) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background)
                 .semantics { selected = current },
@@ -311,3 +367,35 @@ private fun RowScope.Disabled(
 
 /** Material's opacity for disabled content. */
 private const val DISABLED_ALPHA = 0.38f
+
+private val previewMenuVaults =
+    listOf(
+        Vault("1", "Personal", null, VaultColour.Teal, isDefault = true, contactCount = 24),
+        Vault("2", "Family", null, VaultColour.Teal, isDefault = false, contactCount = 1),
+        Vault("3", "Club", null, VaultColour.Teal, isDefault = false, contactCount = 0),
+    )
+
+private val previewLongNameVaults =
+    previewMenuVaults +
+        List(8) { Vault("l$it", "A vault with a very long name number $it, longer than a line", null, VaultColour.Teal, false, it) }
+
+@Composable
+private fun OpenMenuPreview(vaults: List<Vault>) {
+    MonicaTheme {
+        VaultTopBar(
+            switcher = VaultSwitcherState(vaults[0], true, vaults, {}, {}, {}, {}),
+            accountInitials = "JD",
+            onAccountClick = {},
+            trailing = TopBarButton(R.drawable.ic_chevron_right, R.string.dashboard_all_vaults),
+        )
+    }
+}
+
+@Preview(name = "Menu, light", showSystemUi = true)
+@Preview(name = "Menu, dark", showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun VaultMenuPreview() = OpenMenuPreview(previewMenuVaults)
+
+@Preview(name = "Menu, long names and large font", showSystemUi = true, fontScale = 2f)
+@Composable
+private fun VaultMenuLongNamesPreview() = OpenMenuPreview(previewLongNameVaults)
