@@ -31,9 +31,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // CI signs both kinds with a testing key from its secrets (specs/022). Without all four
-    // variables (forks, Dependabot, a developer's machine) nothing changes: debug keeps the default
-    // debug key and release stays unsigned.
+    // The key comes from these variables: the testing key in CI (specs/022), the release key when a
+    // release is made (specs/030). Without all four (forks, Dependabot, a developer's machine) debug
+    // keeps the default debug key and release stays unsigned.
     val signing =
         listOf(
             "MONICA_SIGNING_STORE_FILE",
@@ -41,9 +41,9 @@ android {
             "MONICA_SIGNING_KEY_ALIAS",
             "MONICA_SIGNING_KEY_PASSWORD",
         ).map { System.getenv(it).orEmpty() }
-    val testingSigning =
+    val ciSigning =
         if (signing.all { it.isNotEmpty() }) {
-            signingConfigs.create("testing") {
+            signingConfigs.create("ci") {
                 storeFile = file(signing[0])
                 storePassword = signing[1]
                 keyAlias = signing[2]
@@ -57,10 +57,10 @@ android {
         debug {
             // Installs beside the release build, as "Monica Debug" (src/debug/res).
             applicationIdSuffix = ".debug"
-            testingSigning?.let { signingConfig = it }
+            ciSigning?.let { signingConfig = it }
         }
         release {
-            signingConfig = testingSigning
+            signingConfig = ciSigning
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

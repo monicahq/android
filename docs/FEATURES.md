@@ -127,3 +127,4 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Contacts: The people linked to a contact (partner, parents, children, friends) now show their profile photo in the Relationships tab and the Immediate family block, with their initials when they have none; photos are never kept in the copy used without a connection.
 * Development: A maintainer publishes a release from `main` on demand, with its version, tag and notes written from the commits.
 * App: The app's icon is now Monica's logo, the same as on the web.
+* Releases: Each release now comes with a signed app file to install, which updates the previous version in place.
