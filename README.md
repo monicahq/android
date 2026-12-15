@@ -22,6 +22,9 @@ any Monica instance through its public API. Written in Kotlin with Jetpack Compo
 
 ## Ready-made app files
 
+To simply use the app, take the file of the latest [release](#releases) instead. The files below are
+for trying a change before it is released.
+
 Every CI run builds the app and offers it for download, so a change can be tried on a phone
 (Android 9 or newer) without building anything. From a pull request: **Checks** → the **CI** run →
 its summary page, which lists the files at the bottom. For `main`, open its latest CI run in the
@@ -62,12 +65,55 @@ once, then updates work again.
 
 ## Releases
 
-A release is made on demand: in **Actions → Release**, run the workflow on `main`
-(`.github/workflows/release.yml`, settings in `.releaserc`). From the Conventional Commits since the
-last tag, [semantic-release](https://semantic-release.gitbook.io) works out the next version, commits
-the new `versionName` and the next `versionCode` to `app/build.gradle.kts` on `main`, then creates
-the `vX.Y.Z` tag and the GitHub release. Each tag therefore builds the version it names. The
-`versionCode` is the number of `v*` tags before the release: 1 for the first one.
+Each version is on the [releases page](https://github.com/monicahq/android/releases) with its app
+file, `monica-<version>.apk`. No GitHub account is needed. On an Android 9 or newer phone, download
+the file and open it; Android asks once for the permission to install apps from the browser.
+
+A newer file installs over the older one and keeps the sign-in and settings. Android refuses to go
+back to an older version. Uninstall first if the app on the phone is the `-release.apk` of a
+[CI run](#ready-made-app-files): it is signed with another key. **Monica Debug** can stay beside it.
+
+### Check that a file is genuine
+
+Every release is signed with the same key, whose certificate has this SHA-256 fingerprint:
+
+```text
+76af7800813a3c3dd5a7e5b4369422f8e19954ac7f1f26827c269a1773053fdf
+```
+
+To check a file, compare the `certificate SHA-256 digest` printed by `apksigner`, which is in the
+`build-tools/<version>/` folder of the Android SDK:
+
+```sh
+apksigner verify --print-certs monica-<version>.apk
+```
+
+### Make a release
+
+A release is made on demand: in **Actions → Release**, run the workflow on `main`, leaving `tag`
+empty (`.github/workflows/release.yml`, settings in `.releaserc`). It runs three jobs:
+
+1. **Next version**: from the Conventional Commits since the last tag,
+   [semantic-release](https://semantic-release.gitbook.io) works out the next version. With nothing to
+   release, the run stops here and is green.
+2. **Build and sign**: builds that version, signs it, and checks its version and its signer against
+   the fingerprint above.
+3. **Publish**: commits the new `versionName` and the next `versionCode` to `app/build.gradle.kts` on
+   `main`, then creates the `vX.Y.Z` tag and the GitHub release with its file.
+
+Each tag therefore builds the version it names. The `versionCode` is the number of `v*` tags before
+the release: 1 for the first one.
+
+When a run is red:
+
+- **in one of the first two jobs**, or with "main changed during the release": nothing was published.
+  Fix the cause given, then run it again.
+- **after the tag was created**: run the workflow again with that tag in `tag`. It builds the tag's
+  code, adds the file to its release and publishes it. If GitHub has no release for the tag, not even a
+  draft, create it from the releases page first.
+
+The `tag` input also gives a file to an older release that has none. It never replaces a file, and
+only accepts the tag of a commit on `main`.
 
 The store's "what's new" text is not written by the workflow: each change people will notice
 updates `fastlane/metadata/android/<locale>/changelogs/<versionCode>.txt` for the next release, in
@@ -81,6 +127,35 @@ The `main` ruleset refuses direct pushes, so the workflow acts as a GitHub App o
 bypass list. The app is installed on this repository with read and write access to contents,
 issues and pull requests; its client ID is the repository variable `RELEASE_APP_CLIENT_ID` and its
 private key the repository secret `RELEASE_APP_PRIVATE_KEY`.
+
+### Release key setup
+
+A maintainer does this once, in this order:
+
+1. In **Settings → Environments**, create `android-signing`. For it and for `android-release`, set
+   **Deployment branches and tags** to selected branches, `main` only. Otherwise a workflow on any
+   branch could read their secrets.
+2. Create the key on their own machine:
+
+   ```sh
+   keytool -genkeypair -v -keystore release.jks -alias monica-android -keyalg RSA -keysize 4096 -validity 10000
+   base64 -w0 release.jks   # the value of ANDROID_RELEASE_KEYSTORE
+   ```
+
+3. Back up `release.jks` and its passwords outside GitHub, where another maintainer can reach them.
+4. Add the secrets `ANDROID_RELEASE_KEYSTORE`, `ANDROID_RELEASE_KEYSTORE_PASSWORD`,
+   `ANDROID_RELEASE_KEY_ALIAS` and `ANDROID_RELEASE_KEY_PASSWORD` to the `android-signing` environment,
+   not to the repository.
+5. Put the fingerprint in [Check that a file is genuine](#check-that-a-file-is-genuine): the
+   64 characters printed by the command below. Until then every release stops before publishing.
+
+   ```sh
+   keytool -exportcert -keystore release.jks -alias monica-android | sha256sum
+   ```
+
+**If the key is lost**, restore it from the backup. **If it leaks, or no backup is left**, create a new
+one, replace the secrets and the fingerprint, and say so in the next release's notes: Android refuses
+the update, so everybody has to uninstall once, which signs them out.
 
 ## Code analysis
 
