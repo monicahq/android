@@ -615,7 +615,7 @@ class OfflineDatabaseTest {
             copy.vaults.replaceAll(jane, listOf(personal, work), now + 1)
             copy.vaults.remove(jane, "v3")
 
-            assertEquals(chandler.copy(avatarUrl = null), copy.contacts.one("v1", "c1", ContactPart.Contact)?.value)
+            assertEquals(chandler, copy.contacts.one("v1", "c1", ContactPart.Contact)?.value)
             assertNull(copy.contacts.one("v1", "c2", ContactPart.Contact))
             assertNull(copy.contacts.one("v2", "c3", ContactPart.Contact))
             assertNull(copy.contacts.one("v3", "c4", ContactPart.Contact))
