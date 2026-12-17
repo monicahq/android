@@ -57,7 +57,7 @@ class TestGraph(
     val signInManager = SignInManager(store, checker, tokenClient, sessionManager, deviceName = "Test phone", clock = { now })
     val instanceRepository = InstanceRepository(FakePreferencesDataStore())
     val vaultRepository = VaultRepository(sessionManager, offlineCopy, clock = { now })
-    val avatarRepository = AvatarRepository(sessionManager, clock = { now })
+    val avatarRepository = AvatarRepository(sessionManager, clock = { now }, copy = offlineCopy.photos)
     val profileRepository = ProfileRepository(sessionManager, avatarRepository, clock = { now })
     val dashboardRepository = VaultDashboardRepository(sessionManager, offlineCopy, clock = { now })
     val peopleRepository = PeopleRepository(sessionManager, offlineCopy, clock = { now })

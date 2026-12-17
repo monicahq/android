@@ -250,8 +250,7 @@ class RoomOfflineCopy(
                         syncedAt = now,
                         vaultId = vaultId,
                         kind = content.kind.stored,
-                        // The photo addresses are left out: no photo is ever kept or asked for from the copy.
-                        content = sectionsJson.encodeToString(content.withoutPhotos()),
+                        content = sectionsJson.encodeToString(content),
                     )
                 dao.upsert(planOne(dao.byLocalId(id), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
             }
@@ -287,8 +286,7 @@ class RoomOfflineCopy(
                         syncedAt = now,
                         vaultId = vaultId,
                         filter = list.filter.stored,
-                        // The photo addresses are left out: no photo is ever kept or asked for from the copy.
-                        content = sectionsJson.encodeToString(list.withoutPhotos()),
+                        content = sectionsJson.encodeToString(list),
                     )
                 dao.upsert(planOne(dao.byLocalId(id), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
             }
@@ -327,8 +325,7 @@ class RoomOfflineCopy(
                         vaultId = vaultId,
                         contactId = contactId,
                         part = content.part.stored,
-                        // The photo address is left out: no photo is ever kept or asked for from the copy.
-                        content = sectionsJson.encodeToString(content.withoutPhotos()),
+                        content = sectionsJson.encodeToString(content),
                     )
                 dao.upsert(planOne(dao.byLocalId(id), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
             }
@@ -410,6 +407,37 @@ class RoomOfflineCopy(
                 vaultId: String,
                 noteId: String,
             ) = write(owner) { db -> db.knowledgeParts().deleteNote(vaultId, noteId) }
+        }
+
+    override val photos: PhotoCopy =
+        object : PhotoCopy {
+            override suspend fun one(url: String): Cached<ByteArray>? =
+                read { db -> db.photos().byLocalId(url)?.let { Cached(it.content, it.syncedAt) } }
+
+            override suspend fun replace(
+                owner: Owner,
+                url: String,
+                bytes: ByteArray,
+                now: Long,
+            ) = write(owner) { db ->
+                val dao = db.photos()
+                val row =
+                    PhotoEntity(
+                        localId = url,
+                        serverId = url,
+                        syncState = SyncState.Synced.stored,
+                        serverUpdatedAt = null,
+                        syncedAt = now,
+                        content = bytes,
+                    )
+                dao.upsert(planOne(dao.byLocalId(url), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
+                dao.deleteOlderThanLatest(PhotoCopy.PHOTOS_KEPT)
+            }
+
+            override suspend fun remove(
+                owner: Owner,
+                url: String,
+            ) = write(owner) { db -> db.photos().delete(url) }
         }
 
     private suspend fun <T> read(block: suspend (OfflineDatabase) -> T?): T? =
@@ -552,8 +580,7 @@ private fun Vault.toEntity(
     position = position,
     lastVisitedAt = lastVisitedAt,
     upcomingReminderCount = upcomingReminderCount,
-    // The photo address is left out: no photo is ever kept or asked for from the copy.
-    faces = faces?.let { faces -> facesJson.encodeToString(faces.map { KeptFace(it.id, it.name) }) },
+    faces = faces?.let { faces -> facesJson.encodeToString(faces.map { KeptFace(it.id, it.name, it.avatarUrl) }) },
 )
 
 private fun VaultEntity.toVault() =
@@ -569,7 +596,7 @@ private fun VaultEntity.toVault() =
         // Unreadable faces are no faces: the card shows what it showed before them.
         faces =
             faces?.let { json ->
-                runCatching { facesJson.decodeFromString<List<KeptFace>>(json).map { Face(it.id, it.name) } }.getOrNull()
+                runCatching { facesJson.decodeFromString<List<KeptFace>>(json).map { Face(it.id, it.name, it.avatarUrl) } }.getOrNull()
             },
         upcomingReminderCount = upcomingReminderCount,
     )
@@ -579,6 +606,7 @@ private fun VaultEntity.toVault() =
 private data class KeptFace(
     val id: String,
     val name: String,
+    val avatarUrl: String? = null,
 )
 
 private val facesJson = Json { ignoreUnknownKeys = true }

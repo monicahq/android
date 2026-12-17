@@ -42,13 +42,13 @@ class FakeOfflineCopy : OfflineCopy {
     private val rows = mutableListOf<VaultEntityLike>()
     private val syncedAt = ConcurrentHashMap<String, Long>()
 
-    /** The dashboard sections, by vault id and kind, as the real copy keeps them (no photo address). */
+    /** The dashboard sections, by vault id and kind, as the real copy keeps them. */
     private val sectionRows = ConcurrentHashMap<Pair<String, SectionKind>, Cached<SectionContent>>()
 
-    /** The People lists, by vault id and filter, as the real copy keeps them (no photo address). */
+    /** The People lists, by vault id and filter, as the real copy keeps them. */
     private val peopleRows = ConcurrentHashMap<Pair<String, PeopleFilter>, Cached<PeopleList>>()
 
-    /** The parts of contact pages, by vault id, contact id and part, as the real copy keeps them (no photo address). */
+    /** The parts of contact pages, by vault id, contact id and part, as the real copy keeps them. */
     private val contactRows = ConcurrentHashMap<Triple<String, String, ContactPart>, Cached<ContactPartContent>>()
 
     /** The parts of the account's logs, by stored id, as the real copy keeps them. */
@@ -56,6 +56,12 @@ class FakeOfflineCopy : OfflineCopy {
 
     /** The vaults' Knowledge, by vault id and note id (null for the Contents), as the real copy keeps it. */
     private val knowledgeRows = ConcurrentHashMap<Pair<String, String>, Cached<String>>()
+
+    /** The contacts' photos, by address, as the real copy keeps them. */
+    private val photoRows = ConcurrentHashMap<String, Cached<ByteArray>>()
+
+    /** How many photos are kept. */
+    val photoCount: Int get() = photoRows.size
 
     /** How many notes are kept, for every vault. */
     val knowledgeNoteCount: Int get() = knowledgeRows.keys.count { it.second != CONTENTS }
@@ -70,7 +76,7 @@ class FakeOfflineCopy : OfflineCopy {
     val hasData: Boolean
         get() =
             storedOwner != null || rows.isNotEmpty() || syncedAt.isNotEmpty() || sectionRows.isNotEmpty() || peopleRows.isNotEmpty() ||
-                contactRows.isNotEmpty() || accountRows.isNotEmpty() || knowledgeRows.isNotEmpty()
+                contactRows.isNotEmpty() || accountRows.isNotEmpty() || knowledgeRows.isNotEmpty() || photoRows.isNotEmpty()
 
     /** How many People lists are kept, for every vault. */
     val peopleListCount: Int get() = peopleRows.size
@@ -89,7 +95,7 @@ class FakeOfflineCopy : OfflineCopy {
         storedOwner = owner
         this.lastContactAt = lastContactAt
         rows.clear()
-        rows += vaults.mapIndexed { i, v -> VaultEntityLike(v.asKept(), i) }
+        rows += vaults.mapIndexed { i, v -> VaultEntityLike(v, i) }
         if (vaults.isNotEmpty()) this.syncedAt["vaults"] = syncedAt
     }
 
@@ -124,6 +130,7 @@ class FakeOfflineCopy : OfflineCopy {
         contactRows.clear()
         accountRows.clear()
         knowledgeRows.clear()
+        photoRows.clear()
     }
 
     override suspend fun contacted(now: Long) {
@@ -151,7 +158,7 @@ class FakeOfflineCopy : OfflineCopy {
                 now: Long,
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
-                val plan = planCollection(rows.toList(), vaults.mapIndexed { i, v -> VaultEntityLike(v.asKept(), i) }) { row, _ -> row }
+                val plan = planCollection(rows.toList(), vaults.mapIndexed { i, v -> VaultEntityLike(v, i) }) { row, _ -> row }
                 rows.removeAll { it.localId in plan.deletions }
                 plan.upserts.forEach { upsert -> rows.removeAll { it.localId == upsert.localId } }
                 rows += plan.upserts
@@ -170,7 +177,7 @@ class FakeOfflineCopy : OfflineCopy {
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
                 val current = rows.firstOrNull { it.serverId == vault.id }
-                val plan = planOne(current, VaultEntityLike(vault.asKept(), current?.position ?: Int.MAX_VALUE)) { row, _ -> row }
+                val plan = planOne(current, VaultEntityLike(vault, current?.position ?: Int.MAX_VALUE)) { row, _ -> row }
                 plan.upserts.forEach { upsert -> rows.removeAll { it.localId == upsert.localId } }
                 rows += plan.upserts
                 syncedAt["vault:${vault.id}"] = now
@@ -205,7 +212,7 @@ class FakeOfflineCopy : OfflineCopy {
                 now: Long,
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
-                sectionRows[vaultId to content.kind] = Cached(content.withoutPhotos(), now)
+                sectionRows[vaultId to content.kind] = Cached(content, now)
             }
         }
 
@@ -223,7 +230,7 @@ class FakeOfflineCopy : OfflineCopy {
                 now: Long,
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
-                peopleRows[vaultId to list.filter] = Cached(list.withoutPhotos(), now)
+                peopleRows[vaultId to list.filter] = Cached(list, now)
             }
         }
 
@@ -243,7 +250,7 @@ class FakeOfflineCopy : OfflineCopy {
                 now: Long,
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
-                contactRows[Triple(vaultId, contactId, content.part)] = Cached(content.withoutPhotos(), now)
+                contactRows[Triple(vaultId, contactId, content.part)] = Cached(content, now)
             }
 
             override suspend fun remove(
@@ -268,6 +275,33 @@ class FakeOfflineCopy : OfflineCopy {
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
                 accountRows[part.stored] = Cached(content, now)
+            }
+        }
+
+    override val photos: PhotoCopy =
+        object : PhotoCopy {
+            override suspend fun one(url: String): Cached<ByteArray>? = if (owner == null) null else photoRows[url]
+
+            override suspend fun replace(
+                owner: Owner,
+                url: String,
+                bytes: ByteArray,
+                now: Long,
+            ) {
+                if (owner != this@FakeOfflineCopy.owner) return
+                photoRows[url] = Cached(bytes, now)
+                photoRows.entries
+                    .sortedByDescending { it.value.syncedAt }
+                    .drop(PhotoCopy.PHOTOS_KEPT)
+                    .forEach { photoRows.remove(it.key) }
+            }
+
+            override suspend fun remove(
+                owner: Owner,
+                url: String,
+            ) {
+                if (owner != this@FakeOfflineCopy.owner) return
+                photoRows.remove(url)
             }
         }
 
@@ -319,9 +353,6 @@ class FakeOfflineCopy : OfflineCopy {
                 knowledgeRows.remove(vaultId to noteId)
             }
         }
-
-    /** What the real copy keeps of a vault: everything but the photo addresses (specs/005-vaults-list-details, R7). */
-    private fun Vault.asKept(): Vault = copy(faces = faces?.map { it.copy(avatarUrl = null) })
 
     private data class VaultEntityLike(
         val vault: Vault,

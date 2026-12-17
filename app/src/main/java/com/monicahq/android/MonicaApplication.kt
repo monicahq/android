@@ -89,7 +89,7 @@ class MonicaApplication : Application() {
     val sessionManager: SessionManager by lazy { SessionManager(authStore, tokenClient, httpClient, offlineCopy) }
 
     val vaultRepository: VaultRepository by lazy { VaultRepository(sessionManager, offlineCopy) }
-    val avatarRepository: AvatarRepository by lazy { AvatarRepository(sessionManager) }
+    val avatarRepository: AvatarRepository by lazy { AvatarRepository(sessionManager, copy = offlineCopy.photos) }
 
     /** The signed-in person: the account button, the settings menu and Profile (specs/017). */
     val profileRepository: ProfileRepository by lazy { ProfileRepository(sessionManager, avatarRepository) }

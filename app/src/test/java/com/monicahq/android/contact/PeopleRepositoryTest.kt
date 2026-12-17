@@ -12,6 +12,7 @@ import com.monicahq.android.vault.VaultColour
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -191,17 +192,17 @@ class PeopleRepositoryTest {
             val first = page()
             val second = page(number = 2, loaded = first)
 
-            assertEquals(Cached(second.withoutPhotos(), graph.now), repository.cached("vault-1", PeopleFilter.Everybody))
+            assertEquals(Cached(second, graph.now), repository.cached("vault-1", PeopleFilter.Everybody))
         }
 
     @Test
-    fun `a photo address is never kept`() =
+    fun `a photo address is kept, so its photo shows offline`() =
         runTest {
             signedIn(FakeMonica.Contact("c1", "Pam Beesly", hasAvatar = true))
 
             page()
 
-            assertNull(
+            assertNotNull(
                 repository
                     .cached("vault-1", PeopleFilter.Everybody)
                     ?.value

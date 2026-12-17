@@ -62,6 +62,36 @@ interface OfflineCopy {
     val account: AccountCopy
 
     val knowledge: KnowledgeCopy
+
+    val photos: PhotoCopy
+}
+
+/**
+ * The contacts' photos, by the address the instance gave, each with the time the instance served it
+ * (specs/030-offline-photos/data-model.md). Only the latest [PHOTOS_KEPT] are kept.
+ */
+interface PhotoCopy {
+    /** The photo last received, or null when never received. */
+    suspend fun one(url: String): Cached<ByteArray>?
+
+    /** Keeps the photo as the instance served it at [now], dropping the oldest past [PHOTOS_KEPT]. */
+    suspend fun replace(
+        owner: Owner,
+        url: String,
+        bytes: ByteArray,
+        now: Long,
+    )
+
+    /** The photo changed on the instance, or was removed. */
+    suspend fun remove(
+        owner: Owner,
+        url: String,
+    )
+
+    companion object {
+        /** Four faces on up to fifty vaults; a few hundred kilobytes at most. */
+        const val PHOTOS_KEPT = 200
+    }
 }
 
 /**

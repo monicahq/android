@@ -26,8 +26,10 @@ class PhotoFetcher(
         shown: Set<String>,
     ) {
         val missing = urls.distinct().filter { it !in shown && it !in fetching }
-        fetching += missing
-        missing.forEach { url ->
+        // What memory already has is shown at once, so a screen opens with its faces, not their initials.
+        val toFetch = missing.filter { url -> avatars.peek(url)?.also { onPhoto(url, it) } == null }
+        fetching += toFetch
+        toFetch.forEach { url ->
             scope.launch {
                 try {
                     avatars.avatar(url)?.let { onPhoto(url, it) }

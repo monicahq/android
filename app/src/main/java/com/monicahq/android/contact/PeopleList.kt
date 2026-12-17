@@ -52,9 +52,6 @@ data class PeopleList(
     /** The page to ask for next; null once every person is loaded. */
     val nextPage: Int?,
 ) {
-    /** Without the photo addresses, as the copy keeps it. */
-    fun withoutPhotos(): PeopleList = copy(rows = rows.map { it.copy(avatarUrl = null) })
-
     companion object {
         const val PAGE_SIZE = 50
     }
