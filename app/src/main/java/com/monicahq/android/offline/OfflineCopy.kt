@@ -67,17 +67,18 @@ interface OfflineCopy {
 }
 
 /**
- * The contacts' photos, by the address the instance gave, each with the time the instance served it
- * (specs/030-offline-photos/data-model.md). Only the latest [PHOTOS_KEPT] are kept.
+ * Pictures from the instance, by the address it gave, each with the time it served it
+ * (specs/030-offline-photos/data-model.md). Of each [PhotoKind] only the latest few are kept.
  */
 interface PhotoCopy {
     /** The photo last received, or null when never received. */
     suspend fun one(url: String): Cached<ByteArray>?
 
-    /** Keeps the photo as the instance served it at [now], dropping the oldest past [PHOTOS_KEPT]. */
+    /** Keeps the photo as the instance served it at [now], dropping the oldest of its [kind] past [PhotoKind.kept]. */
     suspend fun replace(
         owner: Owner,
         url: String,
+        kind: PhotoKind,
         bytes: ByteArray,
         now: Long,
     )
@@ -87,11 +88,19 @@ interface PhotoCopy {
         owner: Owner,
         url: String,
     )
+}
 
-    companion object {
-        /** Four faces on up to fifty vaults; a few hundred kilobytes at most. */
-        const val PHOTOS_KEPT = 200
-    }
+/** What a picture is, so that large ones do not push faces out of the copy. */
+enum class PhotoKind(
+    val stored: String,
+    /** How many are kept: faces are small (a few kilobytes), field pictures are not. */
+    val kept: Int,
+) {
+    /** A contact's or the person's photo: WebP, 96 pixels square. */
+    Face("face", 200),
+
+    /** The image held by a field of a contact's template pages. */
+    Picture("picture", 30),
 }
 
 /**

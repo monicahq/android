@@ -306,6 +306,8 @@ data class PhotoEntity(
     /** Always null: the endpoint gives no version. */
     @ColumnInfo(name = "server_updated_at") val serverUpdatedAt: Long?,
     @ColumnInfo(name = "synced_at") val syncedAt: Long,
+    /** One of `PhotoKind.stored`. */
+    val kind: String,
     @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val content: ByteArray,
 ) : SyncedRow
 
@@ -320,9 +322,15 @@ interface PhotoDao {
     @Query("DELETE FROM photos WHERE local_id = :localId")
     suspend fun delete(localId: String)
 
-    /** Only the [keep] latest received stay. */
-    @Query("DELETE FROM photos WHERE local_id NOT IN (SELECT local_id FROM photos ORDER BY synced_at DESC LIMIT :keep)")
-    suspend fun deleteOlderThanLatest(keep: Int)
+    /** Of [kind], only the [keep] latest received stay. */
+    @Query(
+        "DELETE FROM photos WHERE kind = :kind AND local_id NOT IN " +
+            "(SELECT local_id FROM photos WHERE kind = :kind ORDER BY synced_at DESC LIMIT :keep)",
+    )
+    suspend fun deleteOlderThanLatest(
+        kind: String,
+        keep: Int,
+    )
 }
 
 /** When a collection (`vaults`) or a record (`vault:<id>`) was last answered by the instance. */

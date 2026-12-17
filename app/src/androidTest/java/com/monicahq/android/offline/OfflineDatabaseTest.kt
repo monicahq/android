@@ -34,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -553,15 +554,30 @@ class OfflineDatabaseTest {
             copy.openOrErase(jane, now)
 
             repeat(
-                PhotoCopy.PHOTOS_KEPT + 1,
-            ) { n -> copy.photos.replace(jane, "https://monica.test/p$n", byteArrayOf(n.toByte()), now + n) }
+                PhotoKind.Face.kept + 1,
+            ) { n -> copy.photos.replace(jane, "https://monica.test/p$n", PhotoKind.Face, byteArrayOf(n.toByte()), now + n) }
 
             assertNull(copy.photos.one("https://monica.test/p0"))
-            val last = checkNotNull(copy.photos.one("https://monica.test/p${PhotoCopy.PHOTOS_KEPT}"))
-            assertEquals(listOf(PhotoCopy.PHOTOS_KEPT.toByte()), last.value.toList())
-            assertEquals(now + PhotoCopy.PHOTOS_KEPT, last.syncedAt)
+            val last = checkNotNull(copy.photos.one("https://monica.test/p${PhotoKind.Face.kept}"))
+            assertEquals(listOf(PhotoKind.Face.kept.toByte()), last.value.toList())
+            assertEquals(now + PhotoKind.Face.kept, last.syncedAt)
             copy.photos.remove(jane, "https://monica.test/p1")
             assertNull(copy.photos.one("https://monica.test/p1"))
+        }
+
+    @Test
+    fun picturesAndFacesAreLimitedApart() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+            copy.photos.replace(jane, "https://monica.test/face", PhotoKind.Face, byteArrayOf(1), now)
+
+            repeat(PhotoKind.Picture.kept + 1) { n ->
+                copy.photos.replace(jane, "https://monica.test/pic$n", PhotoKind.Picture, byteArrayOf(2), now + 1 + n)
+            }
+
+            assertNotNull(copy.photos.one("https://monica.test/face"))
+            assertNull(copy.photos.one("https://monica.test/pic0"))
+            assertNotNull(copy.photos.one("https://monica.test/pic${PhotoKind.Picture.kept}"))
         }
 
     @Test
@@ -569,7 +585,7 @@ class OfflineDatabaseTest {
         runBlocking {
             copy.openOrErase(jane, now)
 
-            copy.photos.replace(Owner("https://elsewhere.test", "7"), "https://monica.test/p", byteArrayOf(1), now)
+            copy.photos.replace(Owner("https://elsewhere.test", "7"), "https://monica.test/p", PhotoKind.Face, byteArrayOf(1), now)
 
             assertNull(copy.photos.one("https://monica.test/p"))
         }

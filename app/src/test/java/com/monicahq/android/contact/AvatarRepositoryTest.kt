@@ -6,7 +6,7 @@ package com.monicahq.android.contact
 
 import com.monicahq.android.FakeMonica
 import com.monicahq.android.TestGraph
-import com.monicahq.android.offline.PhotoCopy
+import com.monicahq.android.offline.PhotoKind
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -242,13 +242,29 @@ class AvatarRepositoryTest {
     @Test
     fun `the copy keeps only the latest photos`() =
         runTest {
-            val urls = signedInWithPhotos(PhotoCopy.PHOTOS_KEPT + 1)
+            val urls = signedInWithPhotos(PhotoKind.Face.kept + 1)
             urls.forEach {
                 repository.avatar(it)
                 graph.now += 1
             }
 
-            assertEquals(PhotoCopy.PHOTOS_KEPT, graph.offlineCopy.photoCount)
+            assertEquals(PhotoKind.Face.kept, graph.offlineCopy.photoCount)
+        }
+
+    @Test
+    fun `field pictures kept in the copy do not push faces out of it`() =
+        runTest {
+            val urls = signedInWithPhotos(PhotoKind.Picture.kept + 2)
+            val pictures =
+                AvatarRepository(graph.sessionManager, clock = { graph.now }, copy = graph.offlineCopy.photos, kind = PhotoKind.Picture)
+            repository.avatar(urls.first())
+            urls.drop(1).forEach {
+                graph.now += 1
+                pictures.avatar(it)
+            }
+
+            // The face stays; of the pictures only the latest ones remain.
+            assertEquals(PhotoKind.Picture.kept + 1, graph.offlineCopy.photoCount)
         }
 
     @Test

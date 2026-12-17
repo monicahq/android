@@ -128,4 +128,4 @@ Chronological list of every feature and improvement. Maintained with the `featur
 * Development: A maintainer publishes a release from `main` on demand, with its version, tag and notes written from the commits.
 * App: The app's icon is now Monica's logo, the same as on the web.
 * Releases: Each release now comes with a signed app file to install, which updates the previous version in place.
-* Contacts: Photos of people now stay available without a connection and when the app is reopened: they are kept in the encrypted copy of your data on the phone, erased when you sign out, and a photo shows at once when you come back to a screen instead of appearing after the initials.
+* Contacts: Photos of people now stay available without a connection and when the app is reopened: they are kept in the encrypted copy of your data on the phone, erased when you sign out, and a photo shows at once when you come back to a screen instead of appearing after the initials; this includes your own photo and the pictures shown in a contact's pages.

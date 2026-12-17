@@ -417,6 +417,7 @@ class RoomOfflineCopy(
             override suspend fun replace(
                 owner: Owner,
                 url: String,
+                kind: PhotoKind,
                 bytes: ByteArray,
                 now: Long,
             ) = write(owner) { db ->
@@ -428,10 +429,11 @@ class RoomOfflineCopy(
                         syncState = SyncState.Synced.stored,
                         serverUpdatedAt = null,
                         syncedAt = now,
+                        kind = kind.stored,
                         content = bytes,
                     )
                 dao.upsert(planOne(dao.byLocalId(url), row) { answer, localId -> answer.copy(localId = localId) }.upserts)
-                dao.deleteOlderThanLatest(PhotoCopy.PHOTOS_KEPT)
+                dao.deleteOlderThanLatest(kind.stored, kind.kept)
             }
 
             override suspend fun remove(

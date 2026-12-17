@@ -59,6 +59,7 @@ class FakeOfflineCopy : OfflineCopy {
 
     /** The contacts' photos, by address, as the real copy keeps them. */
     private val photoRows = ConcurrentHashMap<String, Cached<ByteArray>>()
+    private val photoKinds = ConcurrentHashMap<String, PhotoKind>()
 
     /** How many photos are kept. */
     val photoCount: Int get() = photoRows.size
@@ -131,6 +132,7 @@ class FakeOfflineCopy : OfflineCopy {
         accountRows.clear()
         knowledgeRows.clear()
         photoRows.clear()
+        photoKinds.clear()
     }
 
     override suspend fun contacted(now: Long) {
@@ -285,15 +287,21 @@ class FakeOfflineCopy : OfflineCopy {
             override suspend fun replace(
                 owner: Owner,
                 url: String,
+                kind: PhotoKind,
                 bytes: ByteArray,
                 now: Long,
             ) {
                 if (owner != this@FakeOfflineCopy.owner) return
                 photoRows[url] = Cached(bytes, now)
+                photoKinds[url] = kind
                 photoRows.entries
+                    .filter { photoKinds[it.key] == kind }
                     .sortedByDescending { it.value.syncedAt }
-                    .drop(PhotoCopy.PHOTOS_KEPT)
-                    .forEach { photoRows.remove(it.key) }
+                    .drop(kind.kept)
+                    .forEach {
+                        photoRows.remove(it.key)
+                        photoKinds.remove(it.key)
+                    }
             }
 
             override suspend fun remove(

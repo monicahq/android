@@ -115,6 +115,11 @@ sealed interface AccountPart {
         override val stored = "activity"
     }
 
+    /** The address of the person's photo, or empty when they have none (specs/030-offline-photos). */
+    data object Photo : AccountPart {
+        override val stored = "photo"
+    }
+
     data object LatestEmails : AccountPart {
         override val stored = "latest_emails"
     }

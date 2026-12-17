@@ -10,6 +10,7 @@ import com.monicahq.android.network.ApiClient
 import com.monicahq.android.network.ApiResult
 import com.monicahq.android.offline.Owner
 import com.monicahq.android.offline.PhotoCopy
+import com.monicahq.android.offline.PhotoKind
 import java.util.concurrent.TimeUnit
 
 /** A picture as the instance served it: a contact's small photo (WebP, 96 pixels square), or a field's image. */
@@ -38,6 +39,7 @@ class AvatarRepository(
     private val maxEntries: Int = MAX_ENTRIES,
     /** Where photos are kept for offline reading; null for pictures kept in memory only. */
     private val copy: PhotoCopy? = null,
+    private val kind: PhotoKind = PhotoKind.Face,
 ) {
     private class Entry(
         val avatar: Avatar,
@@ -79,7 +81,7 @@ class AvatarRepository(
         val result = client.getImage(url)
         if (result is ApiResult.Success) {
             val avatar = Avatar(result.value)
-            if (keep(client, url, avatar, now) != null) owner()?.let { copy?.replace(it, url, result.value, now) }
+            if (keep(client, url, avatar, now) != null) owner()?.let { copy?.replace(it, url, kind, result.value, now) }
             return avatar
         }
         if (result is ApiResult.NotFound) {

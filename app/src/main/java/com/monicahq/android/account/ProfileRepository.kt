@@ -11,6 +11,8 @@ import com.monicahq.android.contact.AvatarRepository
 import com.monicahq.android.network.ApiClient
 import com.monicahq.android.network.ApiResult
 import com.monicahq.android.network.SentFile
+import com.monicahq.android.offline.AccountCopy
+import com.monicahq.android.offline.Owner
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -20,12 +22,15 @@ import kotlinx.serialization.json.put
 /**
  * The signed-in person: who they are, their photo and what the instance lets them change
  * (specs/017-settings-menu-profile). The person is kept with the session ([SessionManager.updateUser]),
- * which is the copy read offline (research R4). The photo's address and what the instance offers are
- * kept in memory only, for the session that asked.
+ * which is the copy read offline (research R4). What the instance offers is kept in memory only, for
+ * the session that asked; the photo's address is kept in the offline copy, so the photo shows offline
+ * (specs/030-offline-photos).
  */
 class ProfileRepository(
     private val sessions: SessionManager,
     private val avatars: AvatarRepository,
+    /** Where the photo's address is kept for offline reading; null to keep none. */
+    private val copy: AccountCopy? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** What the last answer of the instance said besides the person, for the session that asked. */
@@ -80,7 +85,9 @@ class ProfileRepository(
         val result = client.get("/api/v1/me") { parseUserAnswer(it, clock()) }
         if (result is ApiResult.Failed) {
             val kept = extras.value?.takeIf { it.client === client }
-            extras.value = Extras(client, kept?.photoUrl, kept?.features, isCopy = true, photoVersion = kept?.photoVersion ?: 0)
+            // Not yet answered in this session (the app was just opened offline): the address kept on the phone.
+            val photoUrl = if (kept != null) kept.photoUrl else copy?.one(AccountPart.Photo)?.value?.takeIf { it.isNotEmpty() }
+            extras.value = Extras(client, photoUrl, kept?.features, isCopy = true, photoVersion = kept?.photoVersion ?: 0)
         }
         return keep(client, result)
     }
@@ -192,6 +199,8 @@ class ProfileRepository(
         return result
     }
 
+    private fun storedOwner(): Owner? = (sessions.state.value as? SessionState.SignedIn)?.let { Owner(it.instanceUrl, it.user.id) }
+
     private fun storedUser(): SignedInUser? = (sessions.state.value as? SessionState.SignedIn)?.user
 
     /** A list arrived: the stored person's language and zone get their descriptions. */
@@ -216,6 +225,7 @@ class ProfileRepository(
         if (sessions.apiClient() === client) {
             val version = (extras.value?.takeIf { it.client === client }?.photoVersion ?: 0) + if (photoChanged) 1 else 0
             extras.value = Extras(client, answer.photoUrl, answer.features, isCopy = false, photoVersion = version)
+            storedOwner()?.let { copy?.replace(it, AccountPart.Photo, answer.photoUrl.orEmpty(), clock()) }
         }
         return ApiResult.Success(answer)
     }

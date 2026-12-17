@@ -11,11 +11,13 @@ the app was closed, every face showed initials. This breaks principle VIII (read
 - Photos live in the offline copy only: encrypted, per instance and account, never backed up, erased at
   every session end and after 30 days without contact.
 - A screen shows the photos memory already has from its first frame, with no flash of initials.
-- Not covered: the signed-in person's own photo (account button, Profile) and the pictures of image
-  fields, which stay in memory only.
+- The signed-in person's own photo (account button, Profile) and the pictures held by image fields of
+  a contact's pages are kept the same way.
 
 ## Decisions
 
 - The copy keeps the photo addresses (`avatarUrl`) it used to drop, so rows can ask for their photo.
-- One table `photos` (address, bytes, time received), at most 200 rows, the oldest dropped first.
+- One table `photos` (address, kind, bytes, time received): the latest 200 faces and the latest 30
+  field pictures, the oldest of each kind dropped first, so large pictures never push faces out.
+- The person's own photo address is the `photo` part of the account copy (empty: no photo).
 - The app is not released: the table is added to schema version 7 in place, with no migration.

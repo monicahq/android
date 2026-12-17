@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "9ceeb4d38bdfc802cfded662d09a0099",
+    "identityHash": "61d955b74baa2f42795a5d870f53bb3e",
     "entities": [
       {
         "tableName": "vaults",
@@ -496,7 +496,7 @@
       },
       {
         "tableName": "photos",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`local_id` TEXT NOT NULL, `server_id` TEXT, `sync_state` TEXT NOT NULL DEFAULT 'synced', `server_updated_at` INTEGER, `synced_at` INTEGER NOT NULL, `content` BLOB NOT NULL, PRIMARY KEY(`local_id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`local_id` TEXT NOT NULL, `server_id` TEXT, `sync_state` TEXT NOT NULL DEFAULT 'synced', `server_updated_at` INTEGER, `synced_at` INTEGER NOT NULL, `kind` TEXT NOT NULL, `content` BLOB NOT NULL, PRIMARY KEY(`local_id`))",
         "fields": [
           {
             "fieldPath": "localId",
@@ -525,6 +525,12 @@
             "fieldPath": "syncedAt",
             "columnName": "synced_at",
             "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
@@ -621,7 +627,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9ceeb4d38bdfc802cfded662d09a0099')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '61d955b74baa2f42795a5d870f53bb3e')"
     ]
   }
 }

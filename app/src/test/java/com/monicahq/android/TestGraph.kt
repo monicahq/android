@@ -58,7 +58,7 @@ class TestGraph(
     val instanceRepository = InstanceRepository(FakePreferencesDataStore())
     val vaultRepository = VaultRepository(sessionManager, offlineCopy, clock = { now })
     val avatarRepository = AvatarRepository(sessionManager, clock = { now }, copy = offlineCopy.photos)
-    val profileRepository = ProfileRepository(sessionManager, avatarRepository, clock = { now })
+    val profileRepository = ProfileRepository(sessionManager, avatarRepository, copy = offlineCopy.account, clock = { now })
     val dashboardRepository = VaultDashboardRepository(sessionManager, offlineCopy, clock = { now })
     val peopleRepository = PeopleRepository(sessionManager, offlineCopy, clock = { now })
     val searchRepository = SearchRepository(sessionManager, offlineCopy)
