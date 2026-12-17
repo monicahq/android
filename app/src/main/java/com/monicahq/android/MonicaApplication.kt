@@ -32,6 +32,7 @@ import com.monicahq.android.knowledge.KnowledgeRepository
 import com.monicahq.android.network.ClientCertificateKeyManager
 import com.monicahq.android.network.HttpClients
 import com.monicahq.android.network.KeyChainCertificates
+import com.monicahq.android.offline.PhotoKind
 import com.monicahq.android.offline.RoomOfflineCopy
 import com.monicahq.android.search.SearchRepository
 import com.monicahq.android.vault.VaultDashboardRepository
@@ -89,13 +90,15 @@ class MonicaApplication : Application() {
     val sessionManager: SessionManager by lazy { SessionManager(authStore, tokenClient, httpClient, offlineCopy) }
 
     val vaultRepository: VaultRepository by lazy { VaultRepository(sessionManager, offlineCopy) }
-    val avatarRepository: AvatarRepository by lazy { AvatarRepository(sessionManager) }
+    val avatarRepository: AvatarRepository by lazy { AvatarRepository(sessionManager, copy = offlineCopy.photos) }
 
     /** The signed-in person: the account button, the settings menu and Profile (specs/017). */
-    val profileRepository: ProfileRepository by lazy { ProfileRepository(sessionManager, avatarRepository) }
+    val profileRepository: ProfileRepository by lazy { ProfileRepository(sessionManager, avatarRepository, copy = offlineCopy.account) }
 
-    /** Pictures of image and avatar fields: memory only, fewer than faces since they are larger. */
-    val pictureRepository: AvatarRepository by lazy { AvatarRepository(sessionManager, maxEntries = PICTURES_KEPT) }
+    /** Pictures of image and avatar fields: fewer than faces since they are larger, in memory and in the copy. */
+    val pictureRepository: AvatarRepository by lazy {
+        AvatarRepository(sessionManager, maxEntries = PhotoKind.Picture.kept, copy = offlineCopy.photos, kind = PhotoKind.Picture)
+    }
     val contactFiles: ContactFiles by lazy { ContactFiles(sessionManager, openedFilesDirectory, Dispatchers.IO) }
     val dashboardRepository: VaultDashboardRepository by lazy { VaultDashboardRepository(sessionManager, offlineCopy) }
     val peopleRepository: PeopleRepository by lazy { PeopleRepository(sessionManager, offlineCopy) }
@@ -130,6 +133,3 @@ class MonicaApplication : Application() {
     /** The name the person gave the phone, so the web settings can tell their phones apart. */
     private fun deviceName(): String = Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
 }
-
-/** How many field pictures are kept in memory (specs/011-contact-template-pages, research R7). */
-private const val PICTURES_KEPT = 30

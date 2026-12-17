@@ -148,6 +148,37 @@ class ProfileRepositoryTest {
         }
 
     @Test
+    fun `opened offline after a restart, the photo address kept on the phone is used`() =
+        runTest {
+            graph.signIn(monica)
+            monica.person = monica.person.copy(photo = byteArrayOf(1))
+            repository.refresh()
+            val restarted =
+                ProfileRepository(graph.sessionManager, graph.avatarRepository, copy = graph.offlineCopy.account, clock = { graph.now })
+            monica.overrides["/api/v1/me"] = { FakeMonica.json("{}", code = 500) }
+
+            restarted.refresh()
+
+            val profile = checkNotNull(restarted.profile.first())
+            assertEquals("${monica.url}/api/v1/me/photo/96", profile.photoUrl)
+            assertTrue(profile.isCopy)
+        }
+
+    @Test
+    fun `opened offline after a restart, a person without photo has none`() =
+        runTest {
+            graph.signIn(monica)
+            repository.refresh()
+            val restarted =
+                ProfileRepository(graph.sessionManager, graph.avatarRepository, copy = graph.offlineCopy.account, clock = { graph.now })
+            monica.overrides["/api/v1/me"] = { FakeMonica.json("{}", code = 500) }
+
+            restarted.refresh()
+
+            assertNull(checkNotNull(restarted.profile.first()).photoUrl)
+        }
+
+    @Test
     fun `a photo is sent in the photo field and its address is kept`() =
         runTest {
             graph.signIn(monica)

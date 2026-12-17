@@ -180,10 +180,13 @@ offline/   OfflineCopy (interface), RoomOfflineCopy (Room + SQLCipher), OfflineD
 - Adding a resource: its table with the five columns, a migration tested against `app/schemas/`, a
   `cachedX()` read and a write after success in its repository, `staleSince` in its ViewModel,
   `StaleNotice` on its screen.
-- Contacts' photos are never kept: `contact/AvatarRepository` fetches them with `ApiClient.getImage`
-  (only on the instance's origin, with the token), holds them in memory for an hour, per session,
-  and nothing writes them to disk (the HTTP client has no cache). The copy keeps faces without their
-  photo address, so offline every face shows initials (specs/005-vaults-list-details, R4 and R7).
+- Contacts' photos are fetched by `contact/AvatarRepository` with `ApiClient.getImage` (only on the
+  instance's origin, with the token) and looked for in memory (an hour, per session), then in the
+  copy's `photos` table (the bytes as served, by address; the latest 200 faces and the latest 30 field
+  pictures, `PhotoKind`), then on the instance. Offline, a photo already kept shows however old it is.
+  The copy keeps the photo addresses so the rows can ask for their photos, and the address of the
+  signed-in person's own photo as the `photo` part of the account copy
+  (specs/030-offline-photos, which replaces R4 and R7 of specs/005-vaults-list-details).
 - A screen made of parts that load on their own keeps one row per part, so each has its own
   freshness: the vault dashboard stores each section as one JSON row of `vault_sections`
   (`vaultId:kind`), deleted with its vault (specs/006-vault-detail, R4).

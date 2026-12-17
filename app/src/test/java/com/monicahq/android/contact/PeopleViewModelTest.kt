@@ -418,8 +418,8 @@ class PeopleViewModelTest {
             assertEquals(1_800_000_000_000, (state.list as ListState.Loaded).staleSince)
             assertEquals(5, state.rows().size)
             assertEquals(5, state.counts.everybody)
-            // Photos are never kept: offline, the rows have no address.
-            assertTrue(state.rows().all { it.avatarUrl == null })
+            // The photo addresses are kept, so the photos kept with them show offline.
+            assertTrue(state.rows().any { it.avatarUrl != null })
         }
 
     @Test

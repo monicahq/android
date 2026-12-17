@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -313,8 +314,8 @@ class VaultViewModelTest {
             assertEquals(1_800_000_000_000, state.staleSince)
             assertEquals("Personal", (state.vault as VaultState.Loaded).vault.name)
             assertEquals(1, state.content(SectionKind.Timeline).total)
-            // Photos are never kept: offline, the rows have no address and no photo is asked for.
-            assertNull((state.content(SectionKind.Favourites).rows.single() as PersonRow).avatarUrl)
+            // The photo address is kept, so the photo kept with it shows offline.
+            assertNotNull((state.content(SectionKind.Favourites).rows.single() as PersonRow).avatarUrl)
         }
 
     @Test

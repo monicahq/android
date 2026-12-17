@@ -110,28 +110,6 @@ class ContactPageTest {
         )
 
     @Test
-    fun `the relationships of the offline copy keep no photo address but keep the colour`() {
-        val links =
-            listOf(
-                Link(
-                    "l1",
-                    "Spouse",
-                    Behaviour.Romantic,
-                    true,
-                    true,
-                    LinkedPerson("p1", "Lorraine", "spouse", avatarColour = "#22c55e", avatarUrl = "https://x/avatar"),
-                ),
-                Link("l2", "Friend", Behaviour.Other, true, true, LinkedPerson("p2", "Joey", "friend")),
-            )
-
-        val copy = ContactRelationships("c1", links, total = 2).withoutPhotos() as ContactRelationships
-
-        assertEquals(listOf(null, null), copy.links.map { it.other.avatarUrl })
-        assertEquals(listOf("#22c55e", null), copy.links.map { it.other.avatarColour })
-        assertEquals(listOf("Lorraine", "Joey"), copy.links.map { it.other.name })
-    }
-
-    @Test
     fun `every part reads back as written, every value set`() {
         everything.forEach { assertEquals(it, roundTrip(it)) }
     }
@@ -144,11 +122,5 @@ class ContactPageTest {
     @Test
     fun `each part says which part it is`() {
         assertEquals(ContactPart.entries, everything.map { it.part })
-    }
-
-    @Test
-    fun `only the header drops its photo address, the other parts hold none`() {
-        assertNull((everything[0].withoutPhotos() as ContactHeader).avatarUrl)
-        everything.drop(1).forEach { assertEquals(it, it.withoutPhotos()) }
     }
 }

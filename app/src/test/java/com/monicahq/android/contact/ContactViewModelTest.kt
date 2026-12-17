@@ -28,6 +28,7 @@ import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -460,8 +461,8 @@ class ContactViewModelTest {
             assertEquals(1_800_000_000_000, state.staleSince)
             val header = (state.header as HeaderState.Loaded).header
             assertEquals("Chandler Bing", header.name)
-            // Photos are never kept.
-            assertNull(header.avatarUrl)
+            // The photo address is kept, so the photo kept with it shows offline.
+            assertNotNull(header.avatarUrl)
             assertEquals(listOf(QuickAction.Call, QuickAction.Message, QuickAction.Email), state.quickActions)
         }
 

@@ -34,6 +34,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -285,7 +286,7 @@ class OfflineDatabaseTest {
         )
 
     @Test
-    fun theCardDetailsReadBackWithoutAnyPhotoAddress() =
+    fun theCardDetailsReadBackWithTheirPhotoAddress() =
         runBlocking {
             copy.openOrErase(jane, now)
 
@@ -296,7 +297,7 @@ class OfflineDatabaseTest {
                     .all()
                     ?.value
                     ?.single()
-            assertEquals(detailed.copy(faces = listOf(Face("c1", "Pam Beesly"), Face("c2", "Dwight Schrute"))), kept)
+            assertEquals(detailed, kept)
             assertEquals(kept, copy.vaults.one("v1")?.value)
         }
 
@@ -381,7 +382,7 @@ class OfflineDatabaseTest {
         FavouritesSection(1, listOf(PersonRow("c1", "Rachel Green", avatarUrl = "https://monica.test/api/v1/vaults/v1/contacts/c1/avatar")))
 
     @Test
-    fun aSectionReadsBackWithoutAnyPhotoAddress() =
+    fun aSectionReadsBackWithItsPhotoAddresses() =
         runBlocking {
             copy.openOrErase(jane, now)
             copy.vaults.replaceAll(jane, listOf(personal), now)
@@ -391,7 +392,7 @@ class OfflineDatabaseTest {
 
             assertEquals(Cached<SectionContent>(timeline, now), copy.sections.one("v1", SectionKind.Timeline))
             assertEquals(
-                Cached<SectionContent>(FavouritesSection(1, listOf(PersonRow("c1", "Rachel Green"))), now + 1),
+                Cached<SectionContent>(favourites, now + 1),
                 copy.sections.one("v1", SectionKind.Favourites),
             )
             assertNull(copy.sections.one("v1", SectionKind.Recent))
@@ -478,14 +479,14 @@ class OfflineDatabaseTest {
         )
 
     @Test
-    fun aPeopleListReadsBackWithoutAnyPhotoAddress() =
+    fun aPeopleListReadsBackWithItsPhotoAddresses() =
         runBlocking {
             copy.openOrErase(jane, now)
             copy.vaults.replaceAll(jane, listOf(personal), now)
 
             copy.people.replace(jane, "v1", everybody, now)
 
-            assertEquals(Cached(everybody.withoutPhotos(), now), copy.people.one("v1", PeopleFilter.Everybody))
+            assertEquals(Cached(everybody, now), copy.people.one("v1", PeopleFilter.Everybody))
             assertNull(copy.people.one("v1", PeopleFilter.Favourites))
         }
 
@@ -511,7 +512,7 @@ class OfflineDatabaseTest {
             copy.vaults.replaceAll(jane, listOf(personal, work), now + 1)
             copy.vaults.remove(jane, "v3")
 
-            assertEquals(Cached(everybody.withoutPhotos(), now), copy.people.one("v1", PeopleFilter.Everybody))
+            assertEquals(Cached(everybody, now), copy.people.one("v1", PeopleFilter.Everybody))
             assertNull(copy.people.one("v2", PeopleFilter.Everybody))
             assertNull(copy.people.one("v3", PeopleFilter.Everybody))
         }
@@ -531,7 +532,7 @@ class OfflineDatabaseTest {
         ContactTimeline(listOf(LifeEventShown("e1", "A walk", "2010-05-15", DatePrecision.Day, participants = listOf("Monica"))), 5)
 
     @Test
-    fun aContactPartReadsBackWithoutAnyPhotoAddress() =
+    fun aContactPartReadsBackWithItsPhotoAddress() =
         runBlocking {
             copy.openOrErase(jane, now)
             copy.vaults.replaceAll(jane, listOf(personal), now)
@@ -540,11 +541,53 @@ class OfflineDatabaseTest {
             copy.contacts.replace(jane, "v1", "c1", chandlerTimeline, now + 1)
 
             assertEquals(
-                Cached<ContactPartContent>(chandler.copy(avatarUrl = null), now),
+                Cached<ContactPartContent>(chandler, now),
                 copy.contacts.one("v1", "c1", ContactPart.Contact),
             )
             assertEquals(Cached<ContactPartContent>(chandlerTimeline, now + 1), copy.contacts.one("v1", "c1", ContactPart.Timeline))
             assertNull(copy.contacts.one("v1", "c1", ContactPart.Pages))
+        }
+
+    @Test
+    fun aPhotoReadsBackAsKeptAndTheOldestGoPastTheLimit() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+
+            repeat(
+                PhotoKind.Face.kept + 1,
+            ) { n -> copy.photos.replace(jane, "https://monica.test/p$n", PhotoKind.Face, byteArrayOf(n.toByte()), now + n) }
+
+            assertNull(copy.photos.one("https://monica.test/p0"))
+            val last = checkNotNull(copy.photos.one("https://monica.test/p${PhotoKind.Face.kept}"))
+            assertEquals(listOf(PhotoKind.Face.kept.toByte()), last.value.toList())
+            assertEquals(now + PhotoKind.Face.kept, last.syncedAt)
+            copy.photos.remove(jane, "https://monica.test/p1")
+            assertNull(copy.photos.one("https://monica.test/p1"))
+        }
+
+    @Test
+    fun picturesAndFacesAreLimitedApart() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+            copy.photos.replace(jane, "https://monica.test/face", PhotoKind.Face, byteArrayOf(1), now)
+
+            repeat(PhotoKind.Picture.kept + 1) { n ->
+                copy.photos.replace(jane, "https://monica.test/pic$n", PhotoKind.Picture, byteArrayOf(2), now + 1 + n)
+            }
+
+            assertNotNull(copy.photos.one("https://monica.test/face"))
+            assertNull(copy.photos.one("https://monica.test/pic0"))
+            assertNotNull(copy.photos.one("https://monica.test/pic${PhotoKind.Picture.kept}"))
+        }
+
+    @Test
+    fun aPhotoForAnotherOwnerIsDropped() =
+        runBlocking {
+            copy.openOrErase(jane, now)
+
+            copy.photos.replace(Owner("https://elsewhere.test", "7"), "https://monica.test/p", PhotoKind.Face, byteArrayOf(1), now)
+
+            assertNull(copy.photos.one("https://monica.test/p"))
         }
 
     @Test
@@ -572,7 +615,7 @@ class OfflineDatabaseTest {
             copy.vaults.replaceAll(jane, listOf(personal, work), now + 1)
             copy.vaults.remove(jane, "v3")
 
-            assertEquals(chandler.copy(avatarUrl = null), copy.contacts.one("v1", "c1", ContactPart.Contact)?.value)
+            assertEquals(chandler, copy.contacts.one("v1", "c1", ContactPart.Contact)?.value)
             assertNull(copy.contacts.one("v1", "c2", ContactPart.Contact))
             assertNull(copy.contacts.one("v2", "c3", ContactPart.Contact))
             assertNull(copy.contacts.one("v3", "c4", ContactPart.Contact))

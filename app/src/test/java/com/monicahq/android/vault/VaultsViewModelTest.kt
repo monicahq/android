@@ -391,7 +391,7 @@ class VaultsViewModelTest {
         }
 
     @Test
-    fun `offline, the faces of the copy ask for no photo`() =
+    fun `offline, the faces of the copy show their photo kept, asking for none`() =
         runTest {
             withFaces(FakeMonica.Face("c1", "Pam Beesly", avatarUrl = monica.avatarUrl("vault-1", "c1")))
             monica.avatars["c1"] = byteArrayOf(1)
@@ -405,8 +405,11 @@ class VaultsViewModelTest {
             reopened.onShown()
             val stale = reopened.awaitState { it.staleSince != null }
 
-            assertEquals(listOf(Face("c1", "Pam Beesly", avatarUrl = null)), (stale.content as VaultsContent.Loaded).vaults.single().faces)
-            assertTrue(stale.avatars.isEmpty())
+            assertEquals(
+                listOf(Face("c1", "Pam Beesly", avatarUrl = monica.avatarUrl("vault-1", "c1"))),
+                (stale.content as VaultsContent.Loaded).vaults.single().faces,
+            )
+            reopened.awaitState { it.avatars.isNotEmpty() }
             assertEquals(0, photoRequests())
         }
 }

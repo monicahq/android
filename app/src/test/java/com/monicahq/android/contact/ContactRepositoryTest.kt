@@ -25,6 +25,7 @@ import kotlinx.serialization.json.put
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -357,14 +358,14 @@ class ContactRepositoryTest {
         }
 
     @Test
-    fun `the copy keeps the header without its photo address`() =
+    fun `the copy keeps the header with its photo address`() =
         runTest {
             signedIn(chandler(ContactJson.contact("c1", "Chandler Bing", hasAvatar = true)))
 
             load(ContactPart.Contact)
 
             val kept = repository.cachedPart("vault-1", "c1", ContactPart.Contact)
-            assertNull((kept?.value as ContactHeader).avatarUrl)
+            assertNotNull((kept?.value as ContactHeader).avatarUrl)
             assertEquals(graph.now, kept.syncedAt)
         }
 

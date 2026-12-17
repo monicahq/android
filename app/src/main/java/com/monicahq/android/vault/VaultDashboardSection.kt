@@ -32,9 +32,6 @@ sealed interface SectionContent {
 
     val kind: SectionKind
 
-    /** The same section with no photo address, as the offline copy keeps it. */
-    fun withoutPhotos(): SectionContent
-
     companion object {
         /** The most rows a card shows, as in the design. */
         const val ROWS_SHOWN = 3
@@ -51,8 +48,6 @@ data class TimelineSection(
     override val rows: List<TimelineEntry>,
 ) : SectionContent {
     override val kind: SectionKind get() = SectionKind.Timeline
-
-    override fun withoutPhotos(): SectionContent = this
 }
 
 @Serializable
@@ -62,8 +57,6 @@ data class AttentionSection(
     override val rows: List<AttentionDate>,
 ) : SectionContent {
     override val kind: SectionKind get() = SectionKind.Attention
-
-    override fun withoutPhotos(): SectionContent = this
 }
 
 @Serializable
@@ -73,8 +66,6 @@ data class FavouritesSection(
     override val rows: List<PersonRow>,
 ) : SectionContent {
     override val kind: SectionKind get() = SectionKind.Favourites
-
-    override fun withoutPhotos(): SectionContent = copy(rows = rows.map { it.copy(avatarUrl = null) })
 }
 
 @Serializable
@@ -84,8 +75,6 @@ data class RecentSection(
     override val rows: List<PersonRow>,
 ) : SectionContent {
     override val kind: SectionKind get() = SectionKind.Recent
-
-    override fun withoutPhotos(): SectionContent = copy(rows = rows.map { it.copy(avatarUrl = null) })
 }
 
 /** A past life event of the vault. */

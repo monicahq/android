@@ -246,7 +246,7 @@ class VaultDashboardRepositoryTest {
         }
 
     @Test
-    fun `an answer is kept on the phone without photo addresses`() =
+    fun `an answer is kept on the phone with its photo addresses`() =
         runTest {
             signedIn().contacts["vault-1"] = listOf(FakeMonica.Contact("c1", "Rachel Green", isFavourite = true, hasAvatar = true))
             graph.now = 1_800_000_000_000
@@ -254,7 +254,10 @@ class VaultDashboardRepositoryTest {
             load(SectionKind.Favourites)
 
             val cached = repository.cachedSection("vault-1", SectionKind.Favourites)
-            assertEquals(FavouritesSection(1, listOf(PersonRow("c1", "Rachel Green"))), cached?.value)
+            assertEquals(
+                FavouritesSection(1, listOf(PersonRow("c1", "Rachel Green", avatarUrl = monica.avatarUrl("vault-1", "c1")))),
+                cached?.value,
+            )
             assertEquals(1_800_000_000_000, cached?.syncedAt)
         }
 

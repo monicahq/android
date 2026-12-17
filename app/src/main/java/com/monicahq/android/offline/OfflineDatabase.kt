@@ -25,7 +25,8 @@ import androidx.room.Upsert
  * lists (specs/007-people-list/data-model.md); version 5 the parts of contact pages
  * (specs/009-contact-page/data-model.md); version 6 the account's logs and emails sent
  * (specs/019-account-logs/data-model.md); version 7 the vaults' Knowledge
- * (specs/020-knowledge-folders-notes/data-model.md).
+ * (specs/020-knowledge-folders-notes/data-model.md), and the contacts' photos, in the same version since the app
+ * was not released yet (specs/030-offline-photos/data-model.md).
  */
 @Database(
     entities = [
@@ -35,6 +36,7 @@ import androidx.room.Upsert
         ContactPartEntity::class,
         AccountPartEntity::class,
         KnowledgePartEntity::class,
+        PhotoEntity::class,
         SyncMetaEntity::class,
         SessionMetaEntity::class,
     ],
@@ -61,6 +63,8 @@ abstract class OfflineDatabase : RoomDatabase() {
     abstract fun accountParts(): AccountPartDao
 
     abstract fun knowledgeParts(): KnowledgePartDao
+
+    abstract fun photos(): PhotoDao
 
     abstract fun syncMeta(): SyncMetaDao
 
@@ -290,6 +294,43 @@ interface KnowledgePartDao {
 
     @Query("DELETE FROM knowledge_parts WHERE vault_id NOT IN (:vaultIds) AND sync_state = 'synced'")
     suspend fun deleteForVaultsOtherThan(vaultIds: List<String>)
+}
+
+/** A contact's photo as the instance served it, by its address: small, so it is kept as it came. */
+@Entity(tableName = "photos", indices = [Index(value = ["server_id"], unique = true)])
+data class PhotoEntity(
+    /** The photo's address on the instance. */
+    @PrimaryKey @ColumnInfo(name = "local_id") override val localId: String,
+    @ColumnInfo(name = "server_id") override val serverId: String?,
+    @ColumnInfo(name = "sync_state", defaultValue = "synced") override val syncState: String,
+    /** Always null: the endpoint gives no version. */
+    @ColumnInfo(name = "server_updated_at") val serverUpdatedAt: Long?,
+    @ColumnInfo(name = "synced_at") val syncedAt: Long,
+    /** One of `PhotoKind.stored`. */
+    val kind: String,
+    @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val content: ByteArray,
+) : SyncedRow
+
+@Dao
+interface PhotoDao {
+    @Query("SELECT * FROM photos WHERE local_id = :localId")
+    suspend fun byLocalId(localId: String): PhotoEntity?
+
+    @Upsert
+    suspend fun upsert(rows: List<PhotoEntity>)
+
+    @Query("DELETE FROM photos WHERE local_id = :localId")
+    suspend fun delete(localId: String)
+
+    /** Of [kind], only the [keep] latest received stay. */
+    @Query(
+        "DELETE FROM photos WHERE kind = :kind AND local_id NOT IN " +
+            "(SELECT local_id FROM photos WHERE kind = :kind ORDER BY synced_at DESC LIMIT :keep)",
+    )
+    suspend fun deleteOlderThanLatest(
+        kind: String,
+        keep: Int,
+    )
 }
 
 /** When a collection (`vaults`) or a record (`vault:<id>`) was last answered by the instance. */

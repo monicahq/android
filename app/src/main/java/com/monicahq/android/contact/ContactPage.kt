@@ -34,9 +34,6 @@ enum class ContactPart(
 @Serializable
 sealed interface ContactPartContent {
     val part: ContactPart
-
-    /** The same part with no photo address, as the offline copy keeps it. */
-    fun withoutPhotos(): ContactPartContent = this
 }
 
 /** Who the contact is: the top bar, the header and the facts the product imposes. */
@@ -67,8 +64,6 @@ data class ContactHeader(
     val otherNameWays: Boolean = false,
 ) : ContactPartContent {
     override val part: ContactPart get() = ContactPart.Contact
-
-    override fun withoutPhotos(): ContactPartContent = copy(avatarUrl = null)
 }
 
 /**
@@ -295,8 +290,6 @@ data class ContactRelationships(
     val total: Int,
 ) : ContactPartContent {
     override val part: ContactPart get() = ContactPart.Relationships
-
-    override fun withoutPhotos(): ContactPartContent = copy(links = links.map { it.copy(other = it.other.copy(avatarUrl = null)) })
 }
 
 @Serializable

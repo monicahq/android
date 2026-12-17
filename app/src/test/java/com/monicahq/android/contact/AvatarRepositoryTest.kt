@@ -6,10 +6,12 @@ package com.monicahq.android.contact
 
 import com.monicahq.android.FakeMonica
 import com.monicahq.android.TestGraph
+import com.monicahq.android.offline.PhotoKind
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.util.concurrent.TimeUnit
@@ -135,12 +137,9 @@ class AvatarRepositoryTest {
             // Used again, so the second one is now the least recent.
             repository.avatar(urls[0])
             repository.avatar(urls.last())
-            monica.requests.clear()
 
-            repository.avatar(urls[0])
-            repository.avatar(urls[1])
-
-            assertEquals(1, photoRequests())
+            assertNotNull(repository.peek(urls[0]))
+            assertNull(repository.peek(urls[1]))
         }
 
     @Test
@@ -155,6 +154,141 @@ class AvatarRepositoryTest {
             pictures.avatar(urls[0])
 
             assertEquals(1, photoRequests())
+        }
+
+    @Test
+    fun `a photo is kept in the offline copy`() =
+        runTest {
+            val url = signedInWithPhotos().single()
+
+            repository.avatar(url)
+
+            assertEquals(1, graph.offlineCopy.photoCount)
+        }
+
+    @Test
+    fun `after a restart, a photo less than an hour old comes from the copy without the instance`() =
+        runTest {
+            val url = signedInWithPhotos().single()
+            repository.avatar(url)
+            val restarted = AvatarRepository(graph.sessionManager, clock = { graph.now }, copy = graph.offlineCopy.photos)
+            graph.now += TimeUnit.MINUTES.toMillis(30)
+
+            assertEquals(Avatar(byteArrayOf(1)), restarted.avatar(url))
+            assertEquals(1, photoRequests())
+        }
+
+    @Test
+    fun `offline, an old photo from the copy is still shown`() =
+        runTest {
+            val url = signedInWithPhotos().single()
+            repository.avatar(url)
+            val restarted = AvatarRepository(graph.sessionManager, clock = { graph.now }, copy = graph.offlineCopy.photos)
+            graph.now += TimeUnit.DAYS.toMillis(3)
+            monica.overrides["/api/v1/vaults/vault-1/contacts/c1/avatar"] = { FakeMonica.json("{}", code = 500) }
+
+            assertEquals(Avatar(byteArrayOf(1)), restarted.avatar(url))
+        }
+
+    @Test
+    fun `an old photo is replaced when the instance serves a new one`() =
+        runTest {
+            val url = signedInWithPhotos().single()
+            repository.avatar(url)
+            graph.now += TimeUnit.HOURS.toMillis(2)
+            monica.avatars["c1"] = photo
+
+            assertEquals(Avatar(photo), repository.avatar(url))
+            val restarted = AvatarRepository(graph.sessionManager, clock = { graph.now }, copy = graph.offlineCopy.photos)
+            monica.requests.clear()
+            assertEquals(Avatar(photo), restarted.avatar(url))
+            assertEquals(0, photoRequests())
+        }
+
+    @Test
+    fun `a photo removed on the instance is dropped from the copy`() =
+        runTest {
+            val url = signedInWithPhotos().single()
+            repository.avatar(url)
+            graph.now += TimeUnit.HOURS.toMillis(2)
+            monica.avatars.remove("c1")
+
+            assertNull(repository.avatar(url))
+            assertEquals(0, graph.offlineCopy.photoCount)
+        }
+
+    @Test
+    fun `a forgotten photo leaves the copy`() =
+        runTest {
+            val url = signedInWithPhotos().single()
+            repository.avatar(url)
+
+            repository.forget(url)
+
+            assertEquals(0, graph.offlineCopy.photoCount)
+        }
+
+    @Test
+    fun `the end of the session erases the photos`() =
+        runTest {
+            val url = signedInWithPhotos().single()
+            repository.avatar(url)
+
+            graph.sessionManager.logOut()
+
+            assertEquals(0, graph.offlineCopy.photoCount)
+        }
+
+    @Test
+    fun `the copy keeps only the latest photos`() =
+        runTest {
+            val urls = signedInWithPhotos(PhotoKind.Face.kept + 1)
+            urls.forEach {
+                repository.avatar(it)
+                graph.now += 1
+            }
+
+            assertEquals(PhotoKind.Face.kept, graph.offlineCopy.photoCount)
+        }
+
+    @Test
+    fun `field pictures kept in the copy do not push faces out of it`() =
+        runTest {
+            val urls = signedInWithPhotos(PhotoKind.Picture.kept + 2)
+            val pictures =
+                AvatarRepository(graph.sessionManager, clock = { graph.now }, copy = graph.offlineCopy.photos, kind = PhotoKind.Picture)
+            repository.avatar(urls.first())
+            urls.drop(1).forEach {
+                graph.now += 1
+                pictures.avatar(it)
+            }
+
+            // The face stays; of the pictures only the latest ones remain.
+            assertEquals(PhotoKind.Picture.kept + 1, graph.offlineCopy.photoCount)
+        }
+
+    @Test
+    fun `peek gives a photo already in memory and nothing else`() =
+        runTest {
+            val url = signedInWithPhotos().single()
+            assertNull(repository.peek(url))
+
+            repository.avatar(url)
+
+            assertEquals(Avatar(byteArrayOf(1)), repository.peek(url))
+            graph.now += TimeUnit.MINUTES.toMillis(61)
+            assertNull(repository.peek(url))
+        }
+
+    @Test
+    fun `pictures kept in memory only write nothing to the copy`() =
+        runTest {
+            val pictures = AvatarRepository(graph.sessionManager, clock = { graph.now })
+            val url = signedInWithPhotos().single()
+
+            pictures.avatar(url)
+
+            assertEquals(0, graph.offlineCopy.photoCount)
         }
 
     @Test
